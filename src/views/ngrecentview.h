@@ -128,6 +128,7 @@ private:
     bool m_whoChosen = false; // whether m_who was chosen here (else the address says whose changes are listed)
     int m_generation = 0; // goes up with every reload: answers about the members of an older list are dropped
     static int whoOf(const QUrl &url);
+    void leaveOut(const QString &line); // a line more in the file change service's exclusions of this user
     QUrl listUrl() const; // the list asked of ng-recent for m_who
     QHash<QString, QList<Entry>> m_members; // operation -> the files ng-recent lists for it
     QSet<QString> m_membersAsked;

@@ -876,15 +876,8 @@ void NgRecentView::act(const Button &button)
         if (!entry.path.startsWith(home + QLatin1Char('/'))) {
             break;
         }
-        const QString folder = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/ng-fsevents");
-        QDir().mkpath(folder);
-        QFile file(folder + QStringLiteral("/exclude"));
-        if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
-            file.write((QLatin1Char('\n') + entry.path.mid(home.size() + 1) + QStringLiteral("/\n")).toUtf8());
-            file.close();
-        }
         m_toggled.remove(entry.id);
-        QTimer::singleShot(3500, this, &NgRecentView::reload); // (the service reads the file again, and ng-recent keeps its list for three seconds)
+        leaveOut(entry.path.mid(home.size() + 1) + QLatin1Char('/'));
         break;
     }
     }
@@ -949,6 +942,19 @@ void NgRecentView::mouseDoubleClickEvent(QMouseEvent *event)
     }
 }
 
+void NgRecentView::leaveOut(const QString &line)
+{
+    // a line more in what the file change service leaves out for this user: it reads the file again at once
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/ng-fsevents");
+    QDir().mkpath(folder);
+    QFile file(folder + QStringLiteral("/exclude"));
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        file.write((QLatin1Char('\n') + line + QLatin1Char('\n')).toUtf8());
+        file.close();
+    }
+    QTimer::singleShot(3500, this, &NgRecentView::reload); // (the service reads the file again, and ng-recent keeps its list for three seconds)
+}
+
 void NgRecentView::contextMenuEvent(QContextMenuEvent *event)
 {
     const int index = rowAt(event->pos());
@@ -973,6 +979,26 @@ void NgRecentView::contextMenuEvent(QContextMenuEvent *event)
     menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), ngTr("Copy the path", "Copia il percorso"), this, [entry] {
         QApplication::clipboard()->setText(entry.path);
     });
+    // what the list should stop telling about: this kind of file by its ending, or this folder (a line more in the
+    // file change service's exclusions; only what is in the home can be left out there)
+    const QString home = QDir::homePath();
+    if (entry.path.startsWith(home + QLatin1Char('/'))) {
+        menu.addSeparator();
+        if (entry.group || entry.folder) {
+            menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), ngTr("Always leave this folder out", "Escludi sempre questa cartella"), this, [this, entry, home] {
+                leaveOut(entry.path.mid(home.size() + 1) + QLatin1Char('/'));
+            });
+        } else {
+            static const QRegularExpression plain(QStringLiteral("^[A-Za-z0-9_+-]{1,16}$"));
+            const QString ending = QFileInfo(entry.path).suffix().toLower();
+            if (plain.match(ending).hasMatch()) {
+                menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")),
+                               ngTr("Always leave this type of file out (*.%1)", "Escludi sempre questo tipo di file (*.%1)").arg(ending), this, [this, ending] {
+                                   leaveOut(QStringLiteral("*.") + ending);
+                               });
+            }
+        }
+    }
     menu.exec(event->globalPos());
 }
 
