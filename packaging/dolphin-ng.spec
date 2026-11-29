@@ -59,6 +59,8 @@ BuildRequires:  cmake(packagekitqt6)
 
 # what the quick actions call (resize and convert images, audio and video, PDF pages and text)
 Recommends:     ImageMagick
+# "Recent Files" as what happened to the files, not only what was opened
+Recommends:     ng-recent
 Recommends:     ffmpeg-free
 Recommends:     poppler-utils
 # ng-job shows quick actions in Plasma's notifications
