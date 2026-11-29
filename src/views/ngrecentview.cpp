@@ -148,6 +148,9 @@ void NgRecentView::setUrl(const QUrl &url)
         return;
     }
     m_url = url;
+    if (!m_whoChosen) {
+        m_who = whoOf(url); // (nobody chose whose changes to show: the address asked for says it)
+    }
     m_stamp.clear();
     m_selected.clear();
     verticalScrollBar()->setValue(0);
@@ -183,9 +186,16 @@ QUrl NgRecentView::listUrl() const
     return url;
 }
 
+int NgRecentView::whoOf(const QUrl &url)
+{
+    return url.path() == QLatin1String("/automatic") ? 2 : url.path() == QLatin1String("/all") ? 3 : 1;
+}
+
 void NgRecentView::setFilters(int events, int kinds, int who)
 {
-    who = who == 2 || who == 3 ? who : 1;
+    // (0: no choice was made in this view. Then the list is the one its address names, "ngrecent:/automatic" too)
+    m_whoChosen = who >= 1 && who <= 3;
+    who = m_whoChosen ? who : whoOf(m_url);
     if (events == m_events && kinds == m_kinds && who == m_who) {
         return;
     }
@@ -336,6 +346,7 @@ void NgRecentView::reload()
         m_listed = *fresh;
         m_members.clear(); // (the operations may hold other files now: read again)
         m_membersAsked.clear();
+        ++m_generation;
         applyKinds();
         Q_EMIT contentChanged();
     });
@@ -347,6 +358,7 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         return;
     }
     m_membersAsked.insert(id);
+    const int generation = m_generation; // (an answer to a question of before the last reload is not this list's)
     auto fresh = std::make_shared<QList<Entry>>();
     KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
     connect(job, &KIO::ListJob::entries, this, [fresh](KIO::Job *, const KIO::UDSEntryList &list) {
@@ -366,8 +378,8 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
             fresh->append(e);
         });
     });
-    connect(job, &KJob::result, this, [this, fresh, id] {
-        if (!m_membersAsked.contains(id)) {
+    connect(job, &KJob::result, this, [this, fresh, id, generation] {
+        if (generation != m_generation || !m_membersAsked.contains(id)) {
             return; // (the list was read again meanwhile: asked anew)
         }
         std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
@@ -732,7 +744,7 @@ void NgRecentView::paintEvent(QPaintEvent *)
     const QPalette pal = palette();
     const bool dark = ngIsDark(pal);
     m_buttons.clear();
-    if (m_entries.isEmpty()) {
+    if (m_rows.isEmpty()) { // (no entries, or only operations none of whose files is of the kinds asked for)
         painter.setPen(faded(pal.color(QPalette::Text), 0.6));
         painter.drawText(QRect(0, offset, viewport()->width(), viewport()->height()), Qt::AlignCenter,
                          m_loading ? ngTr("Reading what happened lately…", "Lettura di ciò che è successo di recente…")
@@ -908,6 +920,9 @@ void NgRecentView::mousePressEvent(QMouseEvent *event)
         }
         if (wasOpen) {
             m_showAll.remove(id);
+        } else {
+            // (closed until now: the pictures of its first files were never asked for)
+            requestPreviews(m_entries.at(row.entry).children.mid(0, s_shownChildren));
         }
         layoutRows();
         return;

@@ -125,6 +125,9 @@ private:
     int m_events = 0;
     int m_kinds = 0;
     int m_who = 1;
+    bool m_whoChosen = false; // whether m_who was chosen here (else the address says whose changes are listed)
+    int m_generation = 0; // goes up with every reload: answers about the members of an older list are dropped
+    static int whoOf(const QUrl &url);
     QUrl listUrl() const; // the list asked of ng-recent for m_who
     QHash<QString, QList<Entry>> m_members; // operation -> the files ng-recent lists for it
     QSet<QString> m_membersAsked;
