@@ -90,10 +90,13 @@ static int ngDateGlyph(const QString &text)
 
 static void ngPaintDateGlyph(QPainter *painter, int which, const QPointF &baseline, const QFontMetricsF &metrics, const QColor &ink)
 {
-    // (drawn on a 16 x 16 grid, as tall as the letters next to it)
-    const qreal side = metrics.ascent() * 1.02;
+    // (drawn on a 16 x 16 grid whose middle is the middle of a capital letter: the circle stands on the line the text
+    // stands on and ends where its capitals and figures end. Measured from the ascent, which also holds the room for
+    // accents, the drawing sat lower than the text beside it)
+    const qreal capital = metrics.capHeight();
+    const qreal side = capital * 1.42;
     const qreal unit = side / 16.0;
-    const QPointF origin(baseline.x(), baseline.y() - side * 0.93);
+    const QPointF origin(baseline.x(), baseline.y() - capital / 2.0 - side / 2.0);
     const auto at = [&](qreal x, qreal y) {
         return QPointF(origin.x() + x * unit, origin.y() + y * unit);
     };
