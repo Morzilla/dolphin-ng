@@ -21,13 +21,13 @@ override_dh_auto_install:
 	install -Dm755 ng/ng-job debian/dolphin-ng$(NGPREFIX)/bin/ng-job
 	install -Dm755 ng/ng-transcribe debian/dolphin-ng$(NGPREFIX)/bin/ng-transcribe
 	install -Dm644 ng/dolphinui.rc.example debian/dolphin-ng$(NGPREFIX)/share/kxmlgui5/dolphin/dolphinui.rc
-	install -Dm644 ng/icons/dolphin-ng.svg debian/dolphin-ng/usr/share/icons/hicolor/scalable/apps/dolphin-ng.svg
+	install -Dm644 ng/icons/dolphin-ng.svg debian/dolphin-ng/usr/share/icons/hicolor/scalable/apps/dolphinng.svg
 	mkdir -p debian/dolphin-ng/usr/bin debian/dolphin-ng/usr/share/applications
 	printf '#!/bin/sh\nDOLPHIN_NG_PREFIX=%s exec %s/bin/dolphin-ng-launch "$$@"\n' $(NGPREFIX) $(NGPREFIX) > debian/dolphin-ng/usr/bin/dolphin-ng
 	chmod 755 debian/dolphin-ng/usr/bin/dolphin-ng
 	ln -s $(NGPREFIX)/bin/ng-job debian/dolphin-ng/usr/bin/ng-job
 	ln -s $(NGPREFIX)/bin/ng-transcribe debian/dolphin-ng/usr/bin/ng-transcribe
-	printf '[Desktop Entry]\nType=Application\nName=Dolphin NG\nGenericName=File Manager\nComment=A fork of Dolphin with cards, quick filters and quick actions\nExec=/usr/bin/dolphin-ng %%u\nIcon=dolphin-ng\nTerminal=false\nCategories=Qt;KDE;System;FileTools;FileManager;\nMimeType=inode/directory;\nStartupWMClass=dolphin-ng\n' > debian/dolphin-ng/usr/share/applications/dolphin-ng.desktop
+	printf '[Desktop Entry]\nType=Application\nName=Dolphin NG\nGenericName=File Manager\nComment=A fork of Dolphin with cards, quick filters and quick actions\nExec=/usr/bin/dolphin-ng %%u\nIcon=dolphinng\nTerminal=false\nCategories=Qt;KDE;System;FileTools;FileManager;\nMimeType=inode/directory;\nStartupWMClass=dolphin-ng\n' > debian/dolphin-ng/usr/share/applications/dolphin-ng.desktop
 
 # its private libraries are not for other packages: no shlibs, no symbols checks, no ldconfig triggers
 override_dh_makeshlibs:

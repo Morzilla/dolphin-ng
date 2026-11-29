@@ -120,7 +120,9 @@ int main(int argc, char **argv)
         app.installEventFilter(new NgNativeProbe);
     }
     // dolphin-ng: its own icon (the folder with a fin), Dolphin's when the icon is not installed
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("dolphin-ng"), QIcon::fromTheme(QStringLiteral("org.kde.dolphin"), app.windowIcon())));
+    // (the icon is named without a dash: for "dolphin-ng" an icon theme that has "dolphin" answers with that one, as
+    // the lookup drops what follows the last dash before it looks in hicolor, and the task manager showed Dolphin's)
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("dolphinng"), QIcon::fromTheme(QStringLiteral("org.kde.dolphin"), app.windowIcon())));
 
 #if HAVE_STYLE_MANAGER
     /**
