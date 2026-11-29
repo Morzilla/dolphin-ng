@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      d97811a881ebf9fa13898aa592dae2d7b551d014
+%global commit      9aec6c95c2d8cb7f03fb4e5ff0ac2f31ebcfa478
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611261359
+%global snapdate    202611292157
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -59,6 +59,8 @@ BuildRequires:  cmake(packagekitqt6)
 
 # what the quick actions call (resize and convert images, audio and video, PDF pages and text)
 Recommends:     ImageMagick
+# "Recent Files" as what happened to the files, not only what was opened
+Recommends:     ng-recent
 Recommends:     ffmpeg-free
 Recommends:     poppler-utils
 # ng-job shows quick actions in Plasma's notifications
@@ -96,7 +98,7 @@ ln -s %{ngprefix}/bin/ng-job %{buildroot}%{_bindir}/ng-job
 ln -s %{ngprefix}/bin/ng-transcribe %{buildroot}%{_bindir}/ng-transcribe
 # the NG toolbar (New Folder, Up, Root): found in the prefix's data folder, which the launcher puts first
 install -Dm644 ng/dolphinui.rc.example %{buildroot}%{ngprefix}/share/kxmlgui5/dolphin/dolphinui.rc
-install -Dm644 ng/icons/dolphin-ng.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/dolphin-ng.svg
+install -Dm644 ng/icons/dolphin-ng.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 mkdir -p %{buildroot}%{_datadir}/applications
 cat > %{buildroot}%{_datadir}/applications/dolphin-ng.desktop <<EOT
 [Desktop Entry]
@@ -105,7 +107,7 @@ Name=Dolphin NG
 GenericName=File Manager
 Comment=A fork of Dolphin with cards, quick filters and quick actions
 Exec=%{_bindir}/dolphin-ng %u
-Icon=dolphin-ng
+Icon=dolphinng
 Terminal=false
 Categories=Qt;KDE;System;FileTools;FileManager;
 MimeType=inode/directory;
@@ -129,9 +131,16 @@ fi
 %{_bindir}/ng-job
 %{_bindir}/ng-transcribe
 %{_datadir}/applications/dolphin-ng.desktop
-%{_datadir}/icons/hicolor/scalable/apps/dolphin-ng.svg
+%{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Sun Nov 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611292157git9aec6c9-1
+- Recent Files: a view of its own that tells what happened to the files, things done in one go as one line that opens, filters by event, by who did it and by kind
+- Faster scrolling and start; the zoom of the details view enlarges the rows
+- The sidebar scrolls to the place shown; the disk of a /home partition opens the home folder
+- The task manager shows Dolphin NG's icon (it is named dolphinng now)
+- Recommends ng-recent
+
 * Thu Nov 26 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611261359gitd97811a-1
 - The pipeline: a Jobs button and a Jobs tab with what is at work, the queue and the history of quick actions, copies, moves, deletions and downloads, shared by every window
 - A file made by a quick action says where it comes from, on its card and in the information panel

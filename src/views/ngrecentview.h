@@ -35,12 +35,15 @@ public:
      * What to see. @p events: a sum of 1 what is new (made, downloaded, added), 2 what was modified, 4 what was only
      * opened; 0: everything that was made or changed. @p kinds: a sum of 1 << NgKind::Category (pictures, documents…);
      * 0: every kind. Within each the choices add up (new or modified); the two together narrow (… that are pictures).
+     * @p who: 1 what the user did, 2 what was done by things that work on their own (a synchronisation, an updater),
+     * 3 both.
      */
-    void setFilters(int events, int kinds);
+    void setFilters(int events, int kinds, int who = 1);
     int eventFilter() const;
     int kindFilter() const;
-    /** the kinds of file the list holds (before the filter by kind), as a sum of 1 << NgKind::Category */
-    int kindsPresent() const;
+    /** how many files and folders of each NgKind::Category the list holds, the ones inside the operations too
+     *  (before the filter by kind) */
+    QList<int> kindCounts() const;
     QUrl url() const;
 
 Q_SIGNALS:
@@ -78,6 +81,7 @@ private:
         QString id; // for an operation: its number
         QList<Entry> children;
         bool loaded = false;
+        int listed = 0; // an operation: how many of its files ng-recent listed (before the filter by kind)
     };
     struct Row {
         enum Type { Day, File, Group, Foot } type = File;
@@ -93,7 +97,7 @@ private:
     };
 
     void reload();
-    void loadChildren(int entry);
+    void loadChildren(const QString &id, const QUrl &url);
     void layoutRows();
     void applyKinds();
     void requestPreviews(const QList<Entry> &entries);
@@ -108,7 +112,8 @@ private:
     QList<Entry> m_entries;
     QList<Row> m_rows;
     QList<Button> m_buttons;
-    QSet<QString> m_expanded; // operations open at the moment
+    QSet<QString> m_toggled; // the operations clicked: closed when they start open, open when they start closed
+    bool isOpen(const QString &id) const;
     QSet<QString> m_showAll;
     QHash<QString, QPixmap> m_previews; // path -> picture
     QSet<QString> m_previewAsked;
@@ -119,7 +124,10 @@ private:
     bool m_loading = false;
     int m_events = 0;
     int m_kinds = 0;
-    int m_present = 0;
+    int m_who = 1;
+    QUrl listUrl() const; // the list asked of ng-recent for m_who
+    QHash<QString, QList<Entry>> m_members; // operation -> the files ng-recent lists for it
+    QSet<QString> m_membersAsked;
     QList<Entry> m_listed; // what the list holds, before the filter by kind
     QString m_stamp;
     QTimer *m_refresh;

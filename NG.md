@@ -31,7 +31,7 @@ sudo add-apt-repository ppa:mori-daniele/desktop-ng
 sudo apt install dolphin-ng breeze-ng
 ```
 
-The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng` and `neoline-icons` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
+The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons`, `ng-recent` and `ng-fsevents` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
 
 **Try it with the graphical installer: [how it works and how to run it](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once).**
 It sets up Dolphin NG and lets you pick the other parts of the NG desktop (the Breeze NG style, the NeoLine icons,
@@ -201,6 +201,9 @@ own (a synchronisation, an updater) is a list apart, "Automatic" among the sideb
 [ng-fsevents](https://github.com/Morzilla/ng-fsevents) service the list has what programs changed anywhere in the
 home, and which program.
 
+An operation shows its first four files from the start, so that what changed is in sight at a glance;
+`RECENT_GROUPS=closed` keeps each one line until it is clicked.
+
 Settings (Configure › NG › Sidebar, or `dolphinrc [DolphinNG]`): `RECENT_LOOK=classic` shows the list in the item
 view, `RECENT_LEGACY=1` brings KDE's own "Recent Files" back, `RECENT_LOCATIONS=1` its "Recent Locations".
 
@@ -221,8 +224,11 @@ filters with their counts, groups, the items pinned here, and the glass sidebar.
 ## Install
 
 The easiest way is the **graphical installer** of the NG desktop: pick the parts (Dolphin NG alone, or with the
-Breeze NG style, the NeoLine icons and Dialog NG), pick a look, and watch it build. What it does, step by step:
-[Breeze NG → Everything at once](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once).
+Breeze NG style, the NeoLine icons, Dialog NG and Recent Files), pick a look, and watch it build. Everything goes
+into your home folder, next to the stock Dolphin, and **Uninstall** on its first page removes it again. What each
+page and each part does: [Breeze NG → The graphical installer](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#the-graphical-installer).
+
+<img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-welcome.png" width="400" alt="The graphical installer: welcome page with a gallery of what gets installed"> <img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-parts.png" width="400" alt="The graphical installer: the parts to install, as tiles">
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-gui.sh)

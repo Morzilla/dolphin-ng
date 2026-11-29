@@ -97,6 +97,7 @@
 #include <QScrollBar>
 #include <QStyle>
 #include <QScopeGuard>
+#include <QCheckBox>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <QUrl>
@@ -714,6 +715,122 @@ private:
     const QColor *m_sheet;
 };
 
+// dolphin-ng: a choice that can be on with others (the filters of the recent list), as a word: nothing round it; off
+// it is dimmed, on it is in the accent, a little bolder, on a faint fill and with a tick before it. (The colours
+// come from the application's palette: this bar's own may be another one, and gave black on a dark window)
+class NgWordChip : public QAbstractButton
+{
+public:
+    NgWordChip(const QString &text, QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setText(text);
+        setCheckable(true);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setAttribute(Qt::WA_Hover);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    }
+
+    QSize sizeHint() const override
+    {
+        // (as wide as it is written: on, it is bolder and has its tick. The bar is laid out again when one is
+        // clicked, so the others make room)
+        QFont shown = font();
+        shown.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
+        return QSize(7 + (isChecked() ? 13 : 0) + QFontMetrics(shown).horizontalAdvance(label()) + 7, qMax(28, QFontMetrics(shown).height() + 10));
+    }
+
+    // (the desktop writes a keyboard accelerator into a button's text, "&Modified": not drawn here)
+    QString label() const
+    {
+        QString shown = text();
+        shown.replace(QLatin1String("&&"), QStringLiteral("\x01")).remove(QLatin1Char('&')).replace(QLatin1Char('\x01'), QLatin1Char('&'));
+        return shown;
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QPalette pal = QApplication::palette();
+        const bool dark = ngIsDark(pal);
+        const QColor ink = pal.color(QPalette::WindowText);
+        const QColor accent = ngAccent(pal.color(QPalette::Highlight), dark);
+        const bool hovered = underMouse();
+        const QRectF body = QRectF(rect()).adjusted(0.5, 2.5, -0.5, -2.5);
+        if (isChecked() || hovered) {
+            QColor fill = isChecked() ? accent : ink;
+            fill.setAlphaF(isChecked() ? (hovered ? 0.22 : 0.15) : 0.07);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fill);
+            painter.drawRoundedRect(body, 8, 8);
+        }
+        QFont f = font();
+        f.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
+        painter.setFont(f);
+        QColor textInk = isChecked() ? accent : ink;
+        textInk.setAlphaF(isChecked() ? 1.0 : (hovered ? 0.92 : 0.66));
+        qreal x = 7;
+        if (isChecked()) {
+            painter.setPen(QPen(accent, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            const qreal mid = height() / 2.0;
+            painter.drawPolyline(QPolygonF{QPointF(x, mid + 0.5), QPointF(x + 3.2, mid + 3.8), QPointF(x + 9, mid - 3.5)});
+            x += 13;
+        } else {
+            x = 7;
+        }
+        painter.setPen(textInk);
+        painter.drawText(QRectF(x, 0, width() - x, height()), Qt::AlignVCenter | Qt::AlignLeft, label());
+        if (hasFocus()) {
+            QColor ring = accent;
+            ring.setAlphaF(0.8);
+            painter.setPen(QPen(ring, 1.4));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(body, 8, 8);
+        }
+    }
+};
+
+// A hairline between two groups of such words
+class NgWordSeparator : public QWidget
+{
+public:
+    explicit NgWordSeparator(QWidget *parent)
+        : QWidget(parent)
+    {
+        setFixedSize(7, 28);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        QColor line = QApplication::palette().color(QPalette::WindowText);
+        line.setAlphaF(0.16);
+        painter.fillRect(QRectF(3, 7, 1, height() - 14), line);
+    }
+};
+
+// A menu that stays open while its boxes are ticked: several kinds are chosen in one go
+class NgStayMenu : public QMenu
+{
+public:
+    using QMenu::QMenu;
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        QAction *action = activeAction();
+        if (action && action->isCheckable() && action->isEnabled()) {
+            action->trigger();
+            return;
+        }
+        QMenu::mouseReleaseEvent(event);
+    }
+};
+
 class NgSortBar : public QWidget
 {
 public:
@@ -1106,17 +1223,39 @@ public:
     QList<FilterEntry> filters() const
     {
         QList<FilterEntry> entries;
-        // dolphin-ng: the list of what happened lately is two lists, what you did and what was done by things that
-        // work on their own (a synchronisation, an updater): ng-recent says how many lines each has
-        if (m_view && m_view->url().scheme() == QLatin1String("ngrecent") && !m_view->url().path().startsWith(QLatin1String("/op/"))) {
-            const KIO::UDSEntry root = m_view->rootItem().entry();
-            const int byHand = root.stringValue(KIO::UDSEntry::UDS_EXTRA + 12).toInt();
-            const int onItsOwn = root.stringValue(KIO::UDSEntry::UDS_EXTRA + 13).toInt();
-            const bool automatic = m_view->url().path().startsWith(QLatin1String("/automatic"));
-            if (onItsOwn > 0 || automatic) {
-                entries.append({ngTr("Yours", "Tuoi"), byHand, ByHand, !automatic, QStringLiteral("user-identity")});
-                entries.append({ngTr("Automatic", "Automatici"), onItsOwn, OnItsOwn, automatic, QStringLiteral("view-refresh")});
+        // The list of what happened lately in its own view: the kinds and their numbers are that view's (the files
+        // inside the operations count; the operations themselves are not a kind), and the rows that are on are the
+        // kinds chosen, here or in the bar
+        if (recentStory()) {
+            const auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
+            if (!recentView) {
+                return entries;
             }
+            const QString names[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
+                                                          ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
+                                                          ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            static const char *const pictures[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip",
+                                                                        "video-x-generic", "application-json", "application-x-rpm", "unknown"};
+            const QList<int> counts = recentView->kindCounts();
+            const int kinds = m_view->property("_ng_recent_kinds").toInt();
+            int total = 0;
+            for (int count : counts) {
+                total += count;
+            }
+            if (total == 0) {
+                return entries;
+            }
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            entries.append({ngTr("All", "Tutti"), total, All, kinds == 0, QStringLiteral("view-grid")});
+            if (counts.at(NgKind::Folder) > 0 && counts.at(NgKind::Folder) < total) {
+                entries.append({ngTr("Files", "File"), total - counts.at(NgKind::Folder), FilesOnly, kinds == filesMask, QStringLiteral("text-plain")});
+            }
+            for (int i = 0; i < NgKind::CategoryCount; ++i) {
+                if (counts.at(i) > 0 || (kinds & (1 << i))) {
+                    entries.append({names[i], counts.at(i), i, kinds != filesMask && (kinds & (1 << i)), QString::fromLatin1(pictures[i])});
+                }
+            }
+            return entries;
         }
         if (!m_view || m_total == 0 || m_total > 4000) {
             return entries;
@@ -1146,6 +1285,17 @@ public:
             }
             return;
         }
+        if (recentStory()) {
+            // (that view filters by kind itself: the item view underneath is left as it is)
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            const int kinds = id == All ? 0 : id == FilesOnly ? filesMask : (id >= 0 && id < NgKind::CategoryCount) ? (1 << id) : 0;
+            m_view->setProperty("_ng_recent_kinds", kinds);
+            if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), kinds, m_view->property("_ng_recent_who").toInt());
+            }
+            rebuild();
+            return;
+        }
         setActive(id);
     }
     std::function<void(const QUrl &)> onOpenUrl;
@@ -1159,7 +1309,6 @@ private:
             && ngSetting("RECENT_LOOK").toLower() != QLatin1String("classic");
     }
     bool m_recentBar = false;
-    int m_recentPresent = 0;
     bool m_recentRetry = false;
     QPointer<NgRecentView> m_recentWatched;
 
@@ -1538,82 +1687,120 @@ private:
             auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
             const int events = m_view->property("_ng_recent_events").toInt();
             const int kinds = m_view->property("_ng_recent_kinds").toInt();
-            auto choose = [this](int newEvents, int newKinds) {
+            const int who = m_view->property("_ng_recent_who").toInt() == 0 ? 1 : m_view->property("_ng_recent_who").toInt();
+            auto choose = [this, who](int newEvents, int newKinds, int newWho = 0) {
+                newWho = newWho == 0 ? who : newWho;
                 m_view->setProperty("_ng_recent_events", newEvents);
                 m_view->setProperty("_ng_recent_kinds", newKinds);
+                m_view->setProperty("_ng_recent_who", newWho);
                 if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
-                    view->setFilters(newEvents, newKinds);
+                    view->setFilters(newEvents, newKinds, newWho);
                 }
                 rebuild();
             };
-            // (a pill of buttons that are on or off each on its own: the choices add up)
-            auto pillOf = [this] {
-                auto *pill = new QWidget(this);
-                pill->setObjectName(QStringLiteral("sortPill"));
-                pill->setAttribute(Qt::WA_StyledBackground);
-                auto *segments = new QHBoxLayout(pill);
-                segments->setContentsMargins(3, 0, 3, 0);
-                segments->setSpacing(1);
-                m_flow->addWidget(pill);
-                return segments;
+            // Words, no frames: "Everything" clears; then what happened, by whom, and the kinds of file one looks
+            // for most; the other kinds in a menu
+            auto word = [this](const QString &text, bool on) {
+                auto *chip = new NgWordChip(text, this);
+                chip->setChecked(on);
+                m_flow->addWidget(chip);
+                return chip;
             };
-            auto toggle = [this](QHBoxLayout *segments, const QString &text, const char *icon, bool on, bool named) {
-                QToolButton *button = chip(text, on);
-                m_flow->removeWidget(button);
-                button->setParent(segments->parentWidget());
-                button->setIcon(QIcon::fromTheme(QString::fromLatin1(icon)));
-                button->setToolButtonStyle(named ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
-                button->setToolTip(text);
-                segments->addWidget(button);
-                return button;
+            auto separator = [this] {
+                m_flow->addWidget(new NgWordSeparator(this));
             };
-            caption(ngTr("Show", "Mostra"));
-            QHBoxLayout *what = pillOf();
-            m_sortPill = what->parentWidget();
-            connect(toggle(what, ngTr("Everything", "Tutto"), "view-list-details", events == 0 && kinds == 0, true), &QToolButton::clicked, this, [choose] {
+            m_sortPill = nullptr;
+            connect(word(ngTr("Everything", "Tutto"), events == 0 && kinds == 0), &QAbstractButton::clicked, this, [choose] {
                 choose(0, 0);
             });
+            separator();
             const struct {
                 int bit;
                 QString text;
-                const char *icon;
-            } happened[] = {{1, ngTr("Created", "Creati"), "document-new"}, {2, ngTr("Modified", "Modificati"), "document-edit"}, {4, ngTr("Opened", "Aperti"), "document-open"}};
+            } happened[] = {{1, ngTr("Created", "Creati")}, {2, ngTr("Modified", "Modificati")}, {4, ngTr("Opened", "Aperti")}};
             for (const auto &one : happened) {
                 const int bit = one.bit;
-                connect(toggle(what, one.text, one.icon, events & bit, true), &QToolButton::clicked, this, [choose, events, kinds, bit] {
+                connect(word(one.text, events & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
                     choose(events ^ bit, kinds);
                 });
             }
-            // the kinds of file there are in the list (the ones chosen stay, also when the list no longer has any)
-            const int present = (recentView ? recentView->kindsPresent() : 0) | kinds;
-            if (present != 0) {
-                const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
-                                                               ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
-                                                               ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
-                static const char *const icons[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip",
-                                                                         "video-x-generic", "application-json", "application-x-rpm", "unknown"};
-                    QHBoxLayout *which = pillOf();
-                for (int category = 0; category < NgKind::CategoryCount; ++category) {
-                    const int bit = 1 << category;
-                    if (!(present & bit)) {
-                        continue;
+            separator();
+            // by whom: the user, or things that work on their own (a synchronisation, an updater, the desktop's own
+            // services; ng-fsevents tells them apart). One of the two is always on
+            connect(word(ngTr("By me", "Da me"), who & 1), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+                choose(events, kinds, (who ^ 1) == 0 ? 2 : (who ^ 1));
+            });
+            connect(word(ngTr("By others", "Da altri"), who & 2), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+                choose(events, kinds, (who ^ 2) == 0 ? 1 : (who ^ 2));
+            });
+            separator();
+            const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
+                                                           ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
+                                                           ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            for (const NgKind::Category category : {NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder}) {
+                const int bit = 1 << int(category);
+                connect(word(labels[category], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+                    choose(events, kinds ^ bit);
+                });
+            }
+            // the kinds asked for less often: a menu of boxes, which says on its button what is chosen
+            const QList<NgKind::Category> rare{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
+            auto rareTitle = [labels, rare](int chosenKinds) {
+                QStringList chosen;
+                for (const NgKind::Category category : rare) {
+                    if (chosenKinds & (1 << int(category))) {
+                        chosen.append(labels[category]);
                     }
-                    connect(toggle(which, labels[category], icons[category], kinds & bit, true), &QToolButton::clicked, this, [choose, events, kinds, bit] {
-                        choose(events, kinds ^ bit);
+                }
+                return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
+            };
+            auto *more = new QToolButton(this);
+            more->setAutoRaise(true);
+            more->setProperty("ngPill", true);
+            more->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            more->setPopupMode(QToolButton::InstantPopup);
+            more->setText(rareTitle(kinds));
+            auto *menu = new NgStayMenu(more);
+            for (const NgKind::Category category : rare) {
+                const int bit = 1 << int(category);
+                QAction *action = menu->addAction(labels[category]);
+                action->setCheckable(true);
+                action->setChecked(kinds & bit);
+                // (no rebuild of the bar here: the menu would go with it. The view is told, the button says what is on)
+                connect(action, &QAction::toggled, this, [this, more, rareTitle, bit](bool on) {
+                    const int now = on ? (m_view->property("_ng_recent_kinds").toInt() | bit) : (m_view->property("_ng_recent_kinds").toInt() & ~bit);
+                    m_view->setProperty("_ng_recent_kinds", now);
+                    if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                        view->setFilters(m_view->property("_ng_recent_events").toInt(), now, m_view->property("_ng_recent_who").toInt());
+                    }
+                    more->setText(rareTitle(now));
+                    more->setChecked(false);
+                });
+            }
+            more->setMenu(menu);
+            menuButton(more);
+            m_flow->addWidget(more);
+            // (the words of "Everything" and the rest follow what the menu did when it closes)
+            connect(menu, &QMenu::aboutToHide, this, [this, kinds] {
+                if (m_view && m_view->property("_ng_recent_kinds").toInt() != kinds) {
+                    QTimer::singleShot(0, this, [this] {
+                        rebuild();
                     });
                 }
-            }
-            m_recentPresent = present;
+            });
+            const int present = 0;
+            Q_UNUSED(present)
+            // the sidebar's filters show that view's kinds and numbers, which come a moment after the list (and its
+            // operations' files after that): they follow what it reads
             if (recentView && recentView != m_recentWatched) {
-                // (another list was read: other kinds may be in it)
                 m_recentWatched = recentView;
-                connect(recentView, &NgRecentView::contentChanged, this, [this, recentView] {
-                    if (m_recentBar && (recentView->kindsPresent() | recentView->kindFilter()) != m_recentPresent) {
-                        rebuild();
+                connect(recentView, &NgRecentView::contentChanged, this, [this] {
+                    if (m_recentBar && onFiltersChanged) {
+                        onFiltersChanged();
                     }
                 });
             } else if (!recentView && !m_recentRetry) {
-                // (the view is made a moment after the list is entered: the kinds are added when it is there)
+                // (the view is made a moment after the list is entered)
                 m_recentRetry = true;
                 QTimer::singleShot(250, this, [this] {
                     m_recentRetry = false;
@@ -3609,7 +3796,8 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
         if (recentView) {
             recentView->setVisible(recent);
             if (recent) {
-                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), m_view->property("_ng_recent_kinds").toInt());
+                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), m_view->property("_ng_recent_kinds").toInt(),
+                                       m_view->property("_ng_recent_who").toInt());
                 recentView->setUrl(url);
             }
         }
