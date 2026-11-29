@@ -3688,6 +3688,21 @@ static QUrl ngRecentPlace(const QUrl &url)
         recent.setQuery(query);
         return recent;
     }
+    // dolphin-ng: the disk the home folder is on, where it is not the system's (a partition mounted at /home), opens
+    // the home folder: its mount point holds the users' folders and nothing else, and one clicked "Home"
+    if (url.isLocalFile()) {
+        const QString mount = QDir::cleanPath(url.toLocalFile());
+        const QString home = QDir::homePath();
+        if (mount != QLatin1String("/") && home.startsWith(mount + QLatin1Char('/'))) {
+            const KFilePlacesModel *places = DolphinPlacesModelSingleton::instance().placesModel();
+            for (int row = 0; row < places->rowCount(); ++row) {
+                const QModelIndex place = places->index(row, 0);
+                if (places->isDevice(place) && places->url(place).matches(url, QUrl::StripTrailingSlash)) {
+                    return QUrl::fromLocalFile(home);
+                }
+            }
+        }
+    }
     return url;
 }
 
