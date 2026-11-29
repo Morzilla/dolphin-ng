@@ -80,6 +80,7 @@ private:
         QString id; // for an operation: its number
         QList<Entry> children;
         bool loaded = false;
+        int listed = 0; // an operation: how many of its files ng-recent listed (before the filter by kind)
     };
     struct Row {
         enum Type { Day, File, Group, Foot } type = File;

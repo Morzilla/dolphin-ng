@@ -227,15 +227,18 @@ static int kindBit(const QString &name, bool folder)
 
 void NgRecentView::applyKinds()
 {
+    // A file or a folder is kept by its own kind. Things done in one go are not a kind of file: one is kept when
+    // files of the kinds asked for are among the ones it holds, and shows only those (known once its files are
+    // read: until then it is there, and goes if it has none)
     m_entries.clear();
     for (const Entry &entry : std::as_const(m_listed)) {
-        if (m_kinds == 0 || (m_kinds & kindBit(entry.name, entry.folder || entry.group))) {
+        if (m_kinds == 0 || entry.group || (m_kinds & kindBit(entry.name, entry.folder))) {
             m_entries.append(entry);
         }
     }
     m_hover = -1;
     for (int i = 0; i < m_entries.size(); ++i) {
-        if (m_entries.at(i).group && isOpen(m_entries.at(i).id)) {
+        if (m_entries.at(i).group && (m_kinds != 0 || isOpen(m_entries.at(i).id))) {
             loadChildren(i);
         }
     }
@@ -355,6 +358,13 @@ void NgRecentView::loadChildren(int index)
                 std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
                     return a.name.localeAwareCompare(b.name) < 0;
                 });
+                entry.listed = fresh->size();
+                if (m_kinds != 0) {
+                    const int kinds = m_kinds;
+                    fresh->removeIf([kinds](const Entry &child) {
+                        return !(kinds & kindBit(child.name, false));
+                    });
+                }
                 entry.children = *fresh;
                 entry.loaded = true;
                 requestPreviews(entry.children.mid(0, m_showAll.contains(id) ? 300 : s_shownChildren));
@@ -403,6 +413,9 @@ void NgRecentView::layoutRows()
     int y = 4;
     for (int i = 0; i < m_entries.size(); ++i) {
         const Entry &entry = m_entries.at(i);
+        if (entry.group && m_kinds != 0 && entry.loaded && entry.children.isEmpty()) {
+            continue; // (none of its files is of the kinds asked for; before the day's title, which it must not leave alone)
+        }
         const QDate date = QDateTime::fromSecsSinceEpoch(entry.when).date();
         if (date != day) {
             day = date;
@@ -642,12 +655,16 @@ void NgRecentView::paintFoot(QPainter &painter, const Row &row, const Entry &ent
     const int midY = row.rect.center().y();
     const bool all = m_showAll.contains(entry.id);
     const int shown = all ? entry.children.size() : qMin(s_shownChildren, int(entry.children.size()));
-    const int more = qMax(0, entry.count - shown);
+    const int more = qMax(0, (m_kinds != 0 ? int(entry.children.size()) : entry.count) - shown);
     QString lead;
     if (!entry.loaded) {
         lead = ngTr("Reading…", "Lettura…");
     } else if (more > 0) {
-        lead = ngTr("and %1 more files", "e altri %1 file").arg(QLocale().toString(more));
+        lead = m_kinds != 0 ? ngTr("and %1 more of this kind", "e altri %1 di questo tipo").arg(QLocale().toString(more))
+                            : ngTr("and %1 more files", "e altri %1 file").arg(QLocale().toString(more));
+    } else if (m_kinds != 0 && entry.listed < entry.count) {
+        // (the first files of a long operation are listed one by one: the kinds were looked for among those)
+        lead = ngTr("looked for among the first %1 files", "cercati tra i primi %1 file").arg(QLocale().toString(entry.listed));
     }
     if (!lead.isEmpty()) {
         painter.setPen(faded(ink, 0.62));
