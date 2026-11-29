@@ -56,6 +56,8 @@
 > [how it works and how to run it](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once) (it sets up
 > Dolphin NG and, if you want, the rest of the NG desktop, all in your home folder, next to the stock Dolphin).
 >
+> <img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-parts.png" width="420" alt="The graphical installer: the parts to install, as tiles">
+>
 > Like Dolphin, dolphin-ng is free software under the GNU General Public License, version 2 or (at your option) any
 > later version (GPL-2.0-or-later): see [LICENSE](LICENSE), [COPYING](COPYING) and [LICENSES/](LICENSES/). The rest of
 > this file is Dolphin's own README.

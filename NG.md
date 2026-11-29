@@ -224,8 +224,11 @@ filters with their counts, groups, the items pinned here, and the glass sidebar.
 ## Install
 
 The easiest way is the **graphical installer** of the NG desktop: pick the parts (Dolphin NG alone, or with the
-Breeze NG style, the NeoLine icons and Dialog NG), pick a look, and watch it build. What it does, step by step:
-[Breeze NG → Everything at once](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once).
+Breeze NG style, the NeoLine icons, Dialog NG and Recent Files), pick a look, and watch it build. Everything goes
+into your home folder, next to the stock Dolphin, and **Uninstall** on its first page removes it again. What each
+page and each part does: [Breeze NG → The graphical installer](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#the-graphical-installer).
+
+<img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-welcome.png" width="400" alt="The graphical installer: welcome page with a gallery of what gets installed"> <img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-parts.png" width="400" alt="The graphical installer: the parts to install, as tiles">
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-gui.sh)
