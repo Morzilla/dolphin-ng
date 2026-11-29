@@ -14,7 +14,7 @@
 > sudo apt install dolphin-ng
 > ```
 >
-> The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng` and `neoline-icons` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
+> The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons`, `ng-recent` and `ng-fsevents` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
 >
 > **This is dolphin-ng**, a fork of KDE's Dolphin that rethinks how you work with your files. File operations are
 > Dolphin's own; what changes is how files are shown and how quickly you get to what you need.
