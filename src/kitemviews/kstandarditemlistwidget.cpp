@@ -75,6 +75,57 @@ static QString ngHappened(const KFileItem &item)
 // (ng-recent's kind in UDS_EXTRA + 8; for things done in one go, 6, what they did in + 14; + 11 when it was done by
 // something that works on its own). -1 for any other item; else 0 new, 1 added, 2 modified, 3 downloaded, 4 made by
 // an action, 5 opened, 7 automatic
+// dolphin-ng: which date a line shows is said by a small drawing in place of a word: a pencil for the last change, a
+// plus in a circle for the creation, a clock for the last use (and for when something happened, in the recent list).
+// In the lists of texts a drawing travels as a string of its own: an em space, as wide as the drawing, and a mark
+// nobody sees that tells which one it is. Whatever paints the texts draws it in place of the string.
+static const QString ngGlyphModified = QStringLiteral("\u2003\u200B");
+static const QString ngGlyphCreated = QStringLiteral("\u2003\u200C");
+static const QString ngGlyphUsed = QStringLiteral("\u2003\u200D");
+
+static int ngDateGlyph(const QString &text)
+{
+    return text == ngGlyphModified ? 1 : text == ngGlyphCreated ? 2 : text == ngGlyphUsed ? 3 : 0;
+}
+
+static void ngPaintDateGlyph(QPainter *painter, int which, const QPointF &baseline, const QFontMetricsF &metrics, const QColor &ink)
+{
+    // (drawn on a 16 x 16 grid, as tall as the letters next to it)
+    const qreal side = metrics.ascent() * 1.02;
+    const qreal unit = side / 16.0;
+    const QPointF origin(baseline.x(), baseline.y() - side * 0.93);
+    const auto at = [&](qreal x, qreal y) {
+        return QPointF(origin.x() + x * unit, origin.y() + y * unit);
+    };
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(QPen(ink, qMax(1.0, 1.35 * unit), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    QPainterPath path;
+    if (which == 1) { // a pencil
+        path.moveTo(at(10.6, 2.6));
+        path.lineTo(at(13.4, 5.4));
+        path.lineTo(at(5.6, 13.2));
+        path.lineTo(at(2.8, 13.2));
+        path.lineTo(at(2.8, 10.4));
+        path.closeSubpath();
+    } else {
+        path.addEllipse(at(8, 8), 5.6 * unit, 5.6 * unit);
+        if (which == 2) { // a plus in a circle
+            path.moveTo(at(8, 5.4));
+            path.lineTo(at(8, 10.6));
+            path.moveTo(at(5.4, 8));
+            path.lineTo(at(10.6, 8));
+        } else { // a clock
+            path.moveTo(at(8, 4.9));
+            path.lineTo(at(8, 8));
+            path.lineTo(at(10.2, 9.4));
+        }
+    }
+    painter->drawPath(path);
+    painter->restore();
+}
+
 static int ngRecentHue(const KFileItem &item, bool *group = nullptr)
 {
     if (group) {
@@ -1441,7 +1492,11 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
         for (const NgTimeLine &line : std::as_const(m_ngTime)) {
             painter->setFont(m_ngObjectRow ? small : mono);
             painter->setPen(dim);
-            painter->drawText(line.letterPos, line.letter);
+            if (const int glyph = ngDateGlyph(line.letter)) {
+                ngPaintDateGlyph(painter, glyph, line.letterPos, QFontMetricsF(small), dim);
+            } else {
+                painter->drawText(line.letterPos, line.letter);
+            }
             painter->setFont(small);
             painter->setPen(m_additionalInfoTextColor);
             painter->drawText(line.textPos, line.text);
@@ -2915,12 +2970,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             QFont small = m_customizedFont;
             small.setPointSizeF(small.pointSizeF() * 0.9);
             const QFontMetricsF smallMetrics(small);
-            const QString createdLabel = (usedFirst && eventRow) ? (m_ngObjectRow ? ngTr("When", "Quando") : QStringLiteral("Q"))
-                : usedFirst ? (m_ngObjectRow ? ngTr("Used", "Usato") : QStringLiteral("U"))
-                                                   : (m_ngObjectRow ? ngTr("Created", "Creato") : QStringLiteral("C"));
-            const QString modifiedLabel = m_ngObjectRow ? ngTr("Modified", "Modificato") : QStringLiteral("M");
-            const qreal letterWidth = m_ngObjectRow ? qMax(smallMetrics.horizontalAdvance(createdLabel), smallMetrics.horizontalAdvance(modifiedLabel)) + 10
-                                                    : monoMetrics.horizontalAdvance(QStringLiteral("M")) + 8;
+            // (which date: a drawing, not a word nor a letter. See ngPaintDateGlyph)
+            const QString createdLabel = usedFirst ? ngGlyphUsed : ngGlyphCreated;
+            const QString modifiedLabel = ngGlyphModified;
+            const qreal letterWidth = smallMetrics.horizontalAdvance(modifiedLabel) + 7;
             auto line = [&](const QString &letter, const QDateTime &when, qreal y, bool clock = false) {
                 NgTimeLine entry;
                 entry.letter = letter;
@@ -2928,8 +2981,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 const bool today = clock && when.date() == QDate::currentDate();
                 entry.text = QStringLiteral("%1 · %2").arg(today ? locale.toString(when.time(), QLocale::ShortFormat) : locale.toString(when.date(), QLocale::ShortFormat), ngAgoText(when));
                 entry.text = smallMetrics.elidedText(entry.text, Qt::ElideRight, timeWidth - letterWidth);
-                entry.letterPos = m_ngObjectRow ? QPointF(timeLeft, y + smallMetrics.ascent())
-                                                : QPointF(timeLeft, y + monoMetrics.ascent() + (smallMetrics.height() - monoMetrics.height()) / 2);
+                entry.letterPos = QPointF(timeLeft, y + smallMetrics.ascent());
                 entry.textPos = QPointF(timeLeft + letterWidth, y + smallMetrics.ascent());
                 m_ngTime.append(entry);
             };
@@ -4391,17 +4443,17 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     QDateTime modified = ngDateTimeOf(values.value("modificationtime"));
     QDateTime created = ngDateTimeOf(values.value("creationtime"));
     // in Recent Files the first date is when the file was last used (what the view is sorted by)
-    QString createdCaption = ngTr("Created", "Creato");
+    QString createdCaption = ngGlyphCreated; // (a drawing in place of the word: see ngPaintDateGlyph)
     if (ngSortedByUse()) {
         const QDateTime used = ngDateTimeOf(values.value("accesstime"));
         if (used.isValid()) {
             created = used;
-            createdCaption = ngTr("Used", "Usato");
+            createdCaption = ngGlyphUsed;
             // (in the list of what happened lately that date is the event's, of whatever kind)
             if (auto *fileView = qobject_cast<KFileItemListView *>(parentWidget())) {
                 if (auto *fileModel = qobject_cast<KFileItemModel *>(fileView->model())) {
                     if (!ngHappened(fileModel->fileItem(index())).isEmpty()) {
-                        createdCaption = ngTr("When", "Quando");
+                        createdCaption = ngGlyphUsed;
                     }
                 }
             }
@@ -4766,7 +4818,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             lines.append({createdCaption, dateLine(created), false});
         }
         if (modified.isValid()) {
-            lines.append({ngTr("Modified", "Modificato"), dateLine(modified), false});
+            lines.append({ngGlyphModified, dateLine(modified), false});
         }
         if (fullInfo) {
             lines.append({ngTr("Type", "Tipo"), typeText, false});
@@ -4776,10 +4828,12 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         }
         const qreal lineHeight = smallFm.height() + 2;
         qreal labelWidth = 0;
+        bool wordLabels = false; // (only drawings in front of the dates: they need less room than a column of words)
         for (const Line &line : std::as_const(lines)) {
             labelWidth = qMax(labelWidth, smallFm.horizontalAdvance(line.label));
+            wordLabels = wordLabels || !ngDateGlyph(line.label);
         }
-        labelWidth += 10;
+        labelWidth += wordLabels ? 10 : 3;
         const qreal actionsHeight = 0; // the actions are on the band now: the lines have the card down to its foot
         const int fit = qBound(0, int((card.bottom() - pad - actionsHeight - y) / lineHeight), int(lines.count()));
         qreal lineY = y; // the lines follow the chips
@@ -4813,7 +4867,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             lines.append({createdCaption, dateLine(created)});
         }
         if (modified.isValid()) {
-            lines.append({ngTr("Modified", "Modificato"), dateLine(modified)});
+            lines.append({ngGlyphModified, dateLine(modified)});
         }
         const qreal lineHeight = smallFm.height() + 1;
         const qreal blockHeight = nameFm.height() + 2 + smallFm.height() + 5 + lines.count() * lineHeight;
@@ -4833,7 +4887,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         for (const auto &line : std::as_const(lines)) {
             labelWidth = qMax(labelWidth, smallFm.horizontalAdvance(line.first));
         }
-        labelWidth += 9;
+        labelWidth += 3; // (the labels are drawings: see ngPaintDateGlyph)
         const bool shortDates = right - x1 - labelWidth < smallFm.horizontalAdvance(QStringLiteral("00/00/00 · ") + ngAgoText(QDateTime::currentDateTime().addDays(-12)));
         int lineIndex = 0;
         for (const auto &line : std::as_const(lines)) {
@@ -4906,13 +4960,15 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 }
                 return text;
             };
-            QString createdText = created.isValid() ? ngTr("created %1", "creato %1").arg(ngAgoText(created)) : QString();
-            const QString modifiedText = modified.isValid() ? ngTr("Modified", "Modificato") + QLatin1Char(' ') + when(modified) : QString();
+            // (each date after its drawing: a pencil, a plus in a circle. See ngPaintDateGlyph)
+            QString createdText = created.isValid() ? ngAgoText(created) : QString();
+            const QString modifiedText = modified.isValid() ? when(modified) : QString();
             // both whole: in a smaller type when the card is narrow, and without the creation when even that is not enough
             QFont datesFont = small;
             auto needed = [&](const QFont &font) {
                 const QFontMetricsF fm(font);
-                return fm.horizontalAdvance(modifiedText) + (createdText.isEmpty() ? 0 : 12 + fm.horizontalAdvance(createdText));
+                const qreal glyph = fm.horizontalAdvance(ngGlyphModified) + 4;
+                return glyph + fm.horizontalAdvance(modifiedText) + (createdText.isEmpty() ? 0 : 14 + glyph + fm.horizontalAdvance(createdText));
             };
             for (qreal k = 0.95; needed(datesFont) > right - x0 && k >= 0.8; k -= 0.05) {
                 datesFont.setPointSizeF(small.pointSizeF() * k);
@@ -4920,13 +4976,17 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             if (needed(datesFont) > right - x0 && !modifiedText.isEmpty()) {
                 createdText.clear();
             }
-            const qreal createdWidth = QFontMetricsF(datesFont).horizontalAdvance(createdText);
+            const QFontMetricsF datesFm(datesFont);
+            const qreal glyphWidth = datesFm.horizontalAdvance(ngGlyphModified) + 4;
+            const qreal createdWidth = createdText.isEmpty() ? 0 : glyphWidth + datesFm.horizontalAdvance(createdText);
             if (!createdText.isEmpty()) {
-                putText(createdText, QPointF(right - createdWidth, datesTop + smallFm.ascent()), datesFont, 2);
+                putText(ngGlyphCreated, QPointF(right - createdWidth, datesTop + smallFm.ascent()), datesFont, 2);
+                putText(createdText, QPointF(right - createdWidth + glyphWidth, datesTop + smallFm.ascent()), datesFont, 2);
             }
             if (modified.isValid()) {
-                putRich(ngTr("Modified", "Modificato") + QStringLiteral(" \x01") + when(modified) + QStringLiteral("\x02"), x0, datesTop + smallFm.ascent(),
-                        right - x0 - createdWidth - (createdText.isEmpty() ? 0 : 12), datesFont, 2);
+                putText(ngGlyphModified, QPointF(x0, datesTop + smallFm.ascent()), datesFont, 2);
+                putRich(QStringLiteral("\x01") + when(modified) + QStringLiteral("\x02"), x0 + glyphWidth, datesTop + smallFm.ascent(),
+                        right - x0 - glyphWidth - createdWidth - (createdText.isEmpty() ? 0 : 14), datesFont, 2);
             }
         }
 
@@ -6242,6 +6302,11 @@ void KStandardItemListWidget::paintNgCard(QPainter *painter, QWidget *widget)
     for (const NgCardText &entry : std::as_const(m_ngCardTexts)) {
         painter->setFont(entry.font);
         QColor ink = entry.tone == 1 ? strong : entry.tone == 2 ? dim : entry.tone == 3 ? QColor(232, 192, 72) : m_additionalInfoTextColor;
+        if (const int glyph = ngDateGlyph(entry.text)) {
+            // (which date the line beside is: drawn, see ngPaintDateGlyph)
+            ngPaintDateGlyph(painter, glyph, entry.pos, QFontMetricsF(entry.font), ngHaloCards ? ngHaloInk(ink, styleOption().palette) : ink);
+            continue;
+        }
         if (ngHaloCards) {
             // the details (kind, dates, facts): solid, and a shadow nearly as full as the names' (see-through and
             // half shaded, they vanished over a white window behind the glass)
@@ -6268,7 +6333,11 @@ void KStandardItemListWidget::paintNgCard(QPainter *painter, QWidget *widget)
         for (const NgTimeLine &line : std::as_const(m_ngTime)) {
             painter->setFont(mono);
             painter->setPen(dim);
-            painter->drawText(line.letterPos, line.letter);
+            if (const int glyph = ngDateGlyph(line.letter)) {
+                ngPaintDateGlyph(painter, glyph, line.letterPos, QFontMetricsF(small), dim);
+            } else {
+                painter->drawText(line.letterPos, line.letter);
+            }
             painter->setFont(small);
             painter->setPen(m_additionalInfoTextColor);
             painter->drawText(line.textPos, line.text);
