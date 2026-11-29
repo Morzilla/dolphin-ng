@@ -41,8 +41,9 @@ public:
     void setFilters(int events, int kinds, int who = 1);
     int eventFilter() const;
     int kindFilter() const;
-    /** the kinds of file the list holds (before the filter by kind), as a sum of 1 << NgKind::Category */
-    int kindsPresent() const;
+    /** how many files and folders of each NgKind::Category the list holds, the ones inside the operations too
+     *  (before the filter by kind) */
+    QList<int> kindCounts() const;
     QUrl url() const;
 
 Q_SIGNALS:
@@ -96,7 +97,7 @@ private:
     };
 
     void reload();
-    void loadChildren(int entry);
+    void loadChildren(const QString &id, const QUrl &url);
     void layoutRows();
     void applyKinds();
     void requestPreviews(const QList<Entry> &entries);
@@ -125,7 +126,8 @@ private:
     int m_kinds = 0;
     int m_who = 1;
     QUrl listUrl() const; // the list asked of ng-recent for m_who
-    int m_present = 0;
+    QHash<QString, QList<Entry>> m_members; // operation -> the files ng-recent lists for it
+    QSet<QString> m_membersAsked;
     QList<Entry> m_listed; // what the list holds, before the filter by kind
     QString m_stamp;
     QTimer *m_refresh;

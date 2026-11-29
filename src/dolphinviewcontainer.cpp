@@ -1223,8 +1223,40 @@ public:
     QList<FilterEntry> filters() const
     {
         QList<FilterEntry> entries;
-        // (the list of what happened lately: by whom, the user or things that work on their own, is chosen in the
-        // bar, with what happened and the kinds of file)
+        // The list of what happened lately in its own view: the kinds and their numbers are that view's (the files
+        // inside the operations count; the operations themselves are not a kind), and the rows that are on are the
+        // kinds chosen, here or in the bar
+        if (recentStory()) {
+            const auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
+            if (!recentView) {
+                return entries;
+            }
+            const QString names[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
+                                                          ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
+                                                          ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            static const char *const pictures[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip",
+                                                                        "video-x-generic", "application-json", "application-x-rpm", "unknown"};
+            const QList<int> counts = recentView->kindCounts();
+            const int kinds = m_view->property("_ng_recent_kinds").toInt();
+            int total = 0;
+            for (int count : counts) {
+                total += count;
+            }
+            if (total == 0) {
+                return entries;
+            }
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            entries.append({ngTr("All", "Tutti"), total, All, kinds == 0, QStringLiteral("view-grid")});
+            if (counts.at(NgKind::Folder) > 0 && counts.at(NgKind::Folder) < total) {
+                entries.append({ngTr("Files", "File"), total - counts.at(NgKind::Folder), FilesOnly, kinds == filesMask, QStringLiteral("text-plain")});
+            }
+            for (int i = 0; i < NgKind::CategoryCount; ++i) {
+                if (counts.at(i) > 0 || (kinds & (1 << i))) {
+                    entries.append({names[i], counts.at(i), i, kinds != filesMask && (kinds & (1 << i)), QString::fromLatin1(pictures[i])});
+                }
+            }
+            return entries;
+        }
         if (!m_view || m_total == 0 || m_total > 4000) {
             return entries;
         }
@@ -1253,6 +1285,17 @@ public:
             }
             return;
         }
+        if (recentStory()) {
+            // (that view filters by kind itself: the item view underneath is left as it is)
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            const int kinds = id == All ? 0 : id == FilesOnly ? filesMask : (id >= 0 && id < NgKind::CategoryCount) ? (1 << id) : 0;
+            m_view->setProperty("_ng_recent_kinds", kinds);
+            if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), kinds, m_view->property("_ng_recent_who").toInt());
+            }
+            rebuild();
+            return;
+        }
         setActive(id);
     }
     std::function<void(const QUrl &)> onOpenUrl;
@@ -1266,6 +1309,8 @@ private:
             && ngSetting("RECENT_LOOK").toLower() != QLatin1String("classic");
     }
     bool m_recentBar = false;
+    bool m_recentRetry = false;
+    QPointer<NgRecentView> m_recentWatched;
 
     // A button that opens a menu: while the menu is open the button loses its own highlight and takes the colour
     // of the menu, so that the two read as one piece (the style joins them, see Breeze NG).
@@ -1745,7 +1790,25 @@ private:
             });
             const int present = 0;
             Q_UNUSED(present)
-            Q_UNUSED(recentView)
+            // the sidebar's filters show that view's kinds and numbers, which come a moment after the list (and its
+            // operations' files after that): they follow what it reads
+            if (recentView && recentView != m_recentWatched) {
+                m_recentWatched = recentView;
+                connect(recentView, &NgRecentView::contentChanged, this, [this] {
+                    if (m_recentBar && onFiltersChanged) {
+                        onFiltersChanged();
+                    }
+                });
+            } else if (!recentView && !m_recentRetry) {
+                // (the view is made a moment after the list is entered)
+                m_recentRetry = true;
+                QTimer::singleShot(250, this, [this] {
+                    m_recentRetry = false;
+                    if (recentStory()) {
+                        rebuild();
+                    }
+                });
+            }
             m_flow->invalidate();
             return;
         }

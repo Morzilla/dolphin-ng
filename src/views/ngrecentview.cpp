@@ -214,11 +214,6 @@ int NgRecentView::kindFilter() const
     return m_kinds;
 }
 
-int NgRecentView::kindsPresent() const
-{
-    return m_present;
-}
-
 // the kind of a line: a file's by its name; things done in one go count as a folder
 static int kindBit(const QString &name, bool folder)
 {
@@ -237,9 +232,27 @@ void NgRecentView::applyKinds()
         }
     }
     m_hover = -1;
-    for (int i = 0; i < m_entries.size(); ++i) {
-        if (m_entries.at(i).group && (m_kinds != 0 || isOpen(m_entries.at(i).id))) {
-            loadChildren(i);
+    // (the files of every operation are read once, open or not: the filter by kind and the numbers of each kind
+    // need them all)
+    for (Entry &entry : m_entries) {
+        if (!entry.group) {
+            continue;
+        }
+        const auto members = m_members.constFind(entry.id);
+        if (members == m_members.cend()) {
+            loadChildren(entry.id, entry.url);
+            continue;
+        }
+        entry.listed = members->size();
+        entry.loaded = true;
+        entry.children.clear();
+        for (const Entry &child : *members) {
+            if (m_kinds == 0 || (m_kinds & kindBit(child.name, false))) {
+                entry.children.append(child);
+            }
+        }
+        if (isOpen(entry.id)) {
+            requestPreviews(entry.children.mid(0, m_showAll.contains(entry.id) ? 300 : s_shownChildren));
         }
     }
     requestPreviews(m_entries);
@@ -321,20 +334,21 @@ void NgRecentView::reload()
             return a.when > b.when;
         });
         m_listed = *fresh;
-        m_present = 0;
-        for (const Entry &entry : std::as_const(m_listed)) {
-            m_present |= kindBit(entry.name, entry.folder || entry.group);
-        }
+        m_members.clear(); // (the operations may hold other files now: read again)
+        m_membersAsked.clear();
         applyKinds();
         Q_EMIT contentChanged();
     });
 }
 
-void NgRecentView::loadChildren(int index)
+void NgRecentView::loadChildren(const QString &id, const QUrl &url)
 {
-    const QString id = m_entries.at(index).id;
+    if (m_membersAsked.contains(id)) {
+        return;
+    }
+    m_membersAsked.insert(id);
     auto fresh = std::make_shared<QList<Entry>>();
-    KIO::ListJob *job = KIO::listDir(m_entries.at(index).url, KIO::HideProgressInfo);
+    KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
     connect(job, &KIO::ListJob::entries, this, [fresh](KIO::Job *, const KIO::UDSEntryList &list) {
         readEntries(list, nullptr, [&fresh](const KIO::UDSEntry &entry, int hue) {
             if (entry.isDir()) {
@@ -353,26 +367,34 @@ void NgRecentView::loadChildren(int index)
         });
     });
     connect(job, &KJob::result, this, [this, fresh, id] {
-        for (Entry &entry : m_entries) {
-            if (entry.group && entry.id == id) {
-                std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
-                    return a.name.localeAwareCompare(b.name) < 0;
-                });
-                entry.listed = fresh->size();
-                if (m_kinds != 0) {
-                    const int kinds = m_kinds;
-                    fresh->removeIf([kinds](const Entry &child) {
-                        return !(kinds & kindBit(child.name, false));
-                    });
-                }
-                entry.children = *fresh;
-                entry.loaded = true;
-                requestPreviews(entry.children.mid(0, m_showAll.contains(id) ? 300 : s_shownChildren));
-                break;
-            }
+        if (!m_membersAsked.contains(id)) {
+            return; // (the list was read again meanwhile: asked anew)
         }
-        layoutRows();
+        std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
+            return a.name.localeAwareCompare(b.name) < 0;
+        });
+        m_members.insert(id, *fresh);
+        applyKinds();
+        Q_EMIT contentChanged();
     });
+}
+
+QList<int> NgRecentView::kindCounts() const
+{
+    // the files and folders of the list by kind, with the ones inside the operations (which are not a kind
+    // themselves)
+    QList<int> counts(int(NgKind::CategoryCount), 0);
+    for (const Entry &entry : std::as_const(m_listed)) {
+        if (!entry.group) {
+            ++counts[int(ngKindFor(entry.name, entry.folder).category)];
+        }
+    }
+    for (const QList<Entry> &members : std::as_const(m_members)) {
+        for (const Entry &child : members) {
+            ++counts[int(ngKindFor(child.name, false).category)];
+        }
+    }
+    return counts;
 }
 
 void NgRecentView::requestPreviews(const QList<Entry> &entries)
@@ -850,7 +872,7 @@ void NgRecentView::act(const Button &button)
             file.close();
         }
         m_toggled.remove(entry.id);
-        QTimer::singleShot(1500, this, &NgRecentView::reload);
+        QTimer::singleShot(3500, this, &NgRecentView::reload); // (the service reads the file again, and ng-recent keeps its list for three seconds)
         break;
     }
     }
@@ -886,8 +908,6 @@ void NgRecentView::mousePressEvent(QMouseEvent *event)
         }
         if (wasOpen) {
             m_showAll.remove(id);
-        } else if (!m_entries.at(row.entry).loaded) {
-            loadChildren(row.entry);
         }
         layoutRows();
         return;
