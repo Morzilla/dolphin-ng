@@ -202,6 +202,8 @@ ENTRY
 install -Dm644 "$ROOT/ng/icons/dolphin-ng.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/dolphinng.svg"
 rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/dolphin-ng.svg" # (the name it had before)
 touch "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+# (the running desktop is told that there are new icons: asked for before, a name stays "not there" for it)
+dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null || true
 if [ ! -e "$HOME/.local/share/kxmlgui5/dolphin/dolphinui.rc" ]; then
     mkdir -p "$HOME/.local/share/kxmlgui5/dolphin"
     cp "$ROOT/ng/dolphinui.rc.example" "$HOME/.local/share/kxmlgui5/dolphin/dolphinui.rc" # toolbar with New Folder, Up and Root
