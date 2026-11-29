@@ -437,6 +437,7 @@ if(HAVE_BALOO)
         panels/information/informationpanel.cpp
         panels/information/informationpanelcontent.cpp
         panels/information/nginfoview.cpp
+        panels/information/ngrecentoverview.cpp
         panels/information/pixmapviewer.cpp
         panels/information/mediawidget.cpp
         settings/interface/panelsettingspage.cpp

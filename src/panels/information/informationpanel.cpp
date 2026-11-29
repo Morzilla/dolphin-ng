@@ -8,6 +8,7 @@
 
 #include "informationpanelcontent.h"
 #include "nginfoview.h"
+#include "ngrecentoverview.h"
 #include "kitemviews/kitemlistwidget.h" // ngSetting
 
 #define HAVE_KDIRNOTIFY __has_include(<KDirNotify>)
@@ -253,6 +254,18 @@ void InformationPanel::showItemInfo()
     //qDebug() << "showItemInfo" << m_fileItem;
 
     bool canShowHoverItem = !m_isSelectionActive && !m_hoveredItem.isNull() && ngShowHovered();
+    // dolphin-ng: over the list of what happened lately, with nothing selected, there is more to show than "a folder":
+    // a calendar of the days, what one was working on (see NgRecentOverview)
+    if (m_ngView && m_ngRecent) {
+        const bool overview = url().scheme() == QLatin1String("ngrecent") && m_selection.isEmpty() && !canShowHoverItem;
+        m_ngRecent->setVisible(overview);
+        m_ngView->setVisible(!overview);
+        if (overview) {
+            m_shownUrl = url();
+            m_ngRecent->refresh();
+            return;
+        }
+    }
     if (m_selection.count() > 1 && !canShowHoverItem) {
         // The information for a selection of items should be shown
         if (m_ngView) {
@@ -480,6 +493,10 @@ void InformationPanel::init()
             m_ngView->setPinnedQuery(m_ngPinnedQuery);
         }
         layout->addWidget(m_ngView);
+        m_ngRecent = new NgRecentOverview(this);
+        m_ngRecent->hide();
+        connect(m_ngRecent, &NgRecentOverview::folderRequested, this, &InformationPanel::urlActivated);
+        layout->addWidget(m_ngRecent);
         m_initialized = true;
         return;
     }

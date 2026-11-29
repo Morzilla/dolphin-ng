@@ -7,6 +7,7 @@
 #include "dolphin_export.h"
 
 #include <QAbstractScrollArea>
+#include <QDate>
 #include <QHash>
 #include <QPixmap>
 #include <QSet>
@@ -45,6 +46,10 @@ public:
      *  (before the filter by kind) */
     QList<int> kindCounts() const;
     QUrl url() const;
+    /** scrolls to what happened on @p day (to the nearest earlier day when the list has nothing of that one) */
+    void showDay(const QDate &day);
+    /** only what is in @p folder (a path) shows, under a line that says so and takes the limit away; empty: everything */
+    void setFolder(const QString &folder);
 
 Q_SIGNALS:
     /** the list was read again: other kinds of file may be in it */
@@ -84,7 +89,8 @@ private:
         int listed = 0; // an operation: how many of its files ng-recent listed (before the filter by kind)
     };
     struct Row {
-        enum Type { Day, File, Group, Foot } type = File;
+        enum Type { Day, File, Group, Foot, Banner } type = File;
+        QDate date; // Day: which one
         QRect rect;
         int entry = -1; // index into m_entries
         int child = -1; // index into its children, or -1
@@ -126,6 +132,7 @@ private:
     int m_kinds = 0;
     int m_who = 1;
     bool m_whoChosen = false; // whether m_who was chosen here (else the address says whose changes are listed)
+    QString m_folder; // only what is in this folder shows (see setFolder)
     int m_generation = 0; // goes up with every reload: answers about the members of an older list are dropped
     static int whoOf(const QUrl &url);
     void leaveOut(const QString &line); // a line more in the file change service's exclusions of this user

@@ -445,8 +445,19 @@ void NgRecentView::layoutRows()
     const QDate today = QDate::currentDate();
     QDate day;
     int y = 4;
+    if (!m_folder.isEmpty()) {
+        // only one folder shows: said in a line of its own, with the way back
+        Row banner;
+        banner.type = Row::Banner;
+        banner.rect = QRect(6, y + 2, width, metrics.height() + 20);
+        m_rows.append(banner);
+        y = banner.rect.bottom() + 5;
+    }
     for (int i = 0; i < m_entries.size(); ++i) {
         const Entry &entry = m_entries.at(i);
+        if (!m_folder.isEmpty() && entry.path != m_folder && !entry.path.startsWith(m_folder + QLatin1Char('/'))) {
+            continue;
+        }
         if (entry.group && m_kinds != 0 && entry.loaded && entry.children.isEmpty()) {
             continue; // (none of its files is of the kinds asked for; before the day's title, which it must not leave alone)
         }
@@ -455,6 +466,7 @@ void NgRecentView::layoutRows()
             day = date;
             Row title;
             title.type = Row::Day;
+            title.date = date;
             const int ago = date.daysTo(today);
             title.text = ago == 0 ? ngTr("Today", "Oggi") : ago == 1 ? ngTr("Yesterday", "Ieri") : QLocale().toString(date, QStringLiteral("dddd d MMMM"));
             title.rect = QRect(6, y + 6, width, metrics.height() + 8);
@@ -508,7 +520,7 @@ int NgRecentView::rowAt(const QPoint &pos) const
 {
     const QPoint at = pos + QPoint(0, verticalScrollBar()->value());
     for (int i = 0; i < m_rows.size(); ++i) {
-        if (m_rows.at(i).type != Row::Day && m_rows.at(i).rect.contains(at)) {
+        if (m_rows.at(i).type != Row::Day && m_rows.at(i).type != Row::Banner && m_rows.at(i).rect.contains(at)) {
             return i;
         }
     }
@@ -766,6 +778,29 @@ void NgRecentView::paintEvent(QPaintEvent *)
             painter.drawText(row.rect.adjusted(8, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, row.text);
             continue;
         }
+        if (row.type == Row::Banner) {
+            const QColor ink = pal.color(QPalette::Text);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(faded(pal.color(QPalette::Highlight), dark ? 0.22 : 0.14));
+            painter.drawRoundedRect(QRectF(row.rect), 10, 10);
+            painter.setFont(font());
+            const QFontMetrics metrics(font());
+            const QString text = ngTr("Only what is in %1", "Solo ciò che è in %1").arg(homed(m_folder));
+            const QString back = ngTr("Show everything", "Mostra tutto");
+            const int w = metrics.horizontalAdvance(back) + 24, h = metrics.height() + 10;
+            const QRect button(row.rect.right() - w - 8, row.rect.center().y() - h / 2, w, h);
+            painter.setPen(ink);
+            painter.drawText(row.rect.adjusted(12, 0, -w - 20, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                             metrics.elidedText(text, Qt::ElideMiddle, row.rect.width() - w - 32));
+            painter.setPen(QPen(faded(ink, 0.24), 1));
+            painter.setBrush(faded(ink, dark ? 0.10 : 0.06));
+            painter.drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), h / 2.0, h / 2.0);
+            painter.setPen(ink);
+            painter.drawText(button, Qt::AlignCenter, back);
+            m_buttons.append({button, -1, 5});
+            continue;
+        }
         const Entry &owner = m_entries.at(row.entry);
         if (row.type == Row::Foot) {
             paintFoot(painter, row, owner);
@@ -844,8 +879,35 @@ void NgRecentView::open(const Entry &entry)
     job->start();
 }
 
+void NgRecentView::showDay(const QDate &day)
+{
+    // (the days come newest first: the one asked for, or the first that is earlier)
+    for (const Row &row : std::as_const(m_rows)) {
+        if (row.type == Row::Day && row.date <= day) {
+            verticalScrollBar()->setValue(qMax(0, row.rect.top() - 6));
+            return;
+        }
+    }
+    verticalScrollBar()->setValue(verticalScrollBar()->maximum());
+}
+
+void NgRecentView::setFolder(const QString &folder)
+{
+    if (folder == m_folder) {
+        return;
+    }
+    m_folder = folder;
+    m_selected.clear();
+    verticalScrollBar()->setValue(0);
+    layoutRows();
+}
+
 void NgRecentView::act(const Button &button)
 {
+    if (button.action == 5) {
+        setFolder(QString()); // (the line over a list narrowed to one folder: back to everything)
+        return;
+    }
     if (button.entry < 0 || button.entry >= m_entries.size()) {
         return;
     }
