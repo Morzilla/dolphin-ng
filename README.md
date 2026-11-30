@@ -43,6 +43,11 @@
 >
 >   ![Recent Files: the event and the program under each file](ng/screenshots/readme/recent-list.png)
 >
+>   Beside the list, a panel to move around it: a calendar that takes the list to a day, the projects one was
+>   working on (a click narrows the list to one), the files one came back to most.
+>
+>   ![Recent Files with its panel: calendar, the day chosen, projects](ng/screenshots/readme/recent-panel.png)
+>
 > - **A glass sidebar**: places, recent files, pinned items, filters with their counts, every disk with its usage.
 > - **Selections that read as one**: neighbouring selected items share one outline.
 > - **The same look in every app's Open/Save window** with [Dialog NG](https://github.com/Morzilla/dialog-ng), and
