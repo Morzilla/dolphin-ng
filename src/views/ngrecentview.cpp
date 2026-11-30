@@ -914,6 +914,11 @@ void NgRecentView::showDay(const QDate &day)
     m_glide->start();
 }
 
+QString NgRecentView::folder() const
+{
+    return m_folder;
+}
+
 void NgRecentView::setFolder(const QString &folder)
 {
     if (folder == m_folder) {
@@ -931,6 +936,7 @@ void NgRecentView::setFolder(const QString &folder)
         }
     }
     layoutRows();
+    Q_EMIT folderChanged();
 }
 
 void NgRecentView::act(const Button &button)

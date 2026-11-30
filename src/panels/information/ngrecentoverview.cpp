@@ -9,7 +9,9 @@
 #include "kitemviews/kitemlistwidget.h"
 #include "views/ngrecentview.h"
 
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/ListJob>
+#include <KIO/OpenUrlJob>
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -262,7 +264,7 @@ void NgRecentOverview::digest()
             ++project.today;
         }
         if (project.files.size() < 3) {
-            project.files.append(seen.path.mid(root.size() + 1));
+            project.files.append({seen.path, seen.path.mid(root.size() + 1), seen.when});
         }
     }
     std::sort(m_projects.begin(), m_projects.end(), [](const Project &a, const Project &b) {
@@ -312,9 +314,18 @@ void NgRecentOverview::act(const Hit &hit)
         return;
     case 6:
         if (NgRecentView *view = listView(); view && hit.index < m_projects.size()) {
-            view->setFolder(m_projects.at(hit.index).root);
+            // (the card of the project the list is narrowed to gives the whole list back)
+            const QString root = m_projects.at(hit.index).root;
+            view->setFolder(view->folder() == root ? QString() : root);
         }
         break;
+    case 8:
+        if (hit.index / 100 < m_projects.size() && hit.index % 100 < m_projects.at(hit.index / 100).files.size()) {
+            auto *job = new KIO::OpenUrlJob(QUrl::fromLocalFile(m_projects.at(hit.index / 100).files.at(hit.index % 100).path));
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
+            job->start();
+        }
+        return;
     case 7:
         if (hit.index < m_again.size()) {
             Q_EMIT folderRequested(QUrl::fromLocalFile(QFileInfo(m_again.at(hit.index).path).path()));
@@ -585,50 +596,137 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         y += height + 16;
     }
 
-    // ---- what one was working on
+    // ---- what one was working on. A card is the thing to click: it narrows the list to its project (and stays lit
+    // while it does; a second click gives the whole list back). Its files are rows that open; the folder opens from
+    // the mark that comes with the pointer
     if (!m_projects.isEmpty()) {
         heading(ngTr("You were working on", "Stavi lavorando su"));
+        NgRecentView *list = listView();
+        const QString narrowed = list ? list->folder() : QString();
+        if (list && list != m_watched) {
+            m_watched = list;
+            connect(list, &NgRecentView::folderChanged, viewport(), qOverload<>(&QWidget::update));
+        }
         for (int i = 0; i < m_projects.size(); ++i) {
             const Project &project = m_projects.at(i);
-            const int buttonHeight = fm.height() + 14;
-            const int height = inner + boldFm.height() + 1 + smallFm.height() + 7 + project.files.size() * (smallFm.height() + 3) + 7 + buttonHeight + inner;
-            sheet(y, height);
-            int yy = y + inner;
+            const int headHeight = qMax(54, boldFm.height() + smallFm.height() + 22);
+            const int rowHeight = qMax(34, smallFm.height() + 16);
+            const int height = headHeight + project.files.size() * rowHeight + 8;
+            const QRect card(x0, y, width, height);
+            const bool on = !narrowed.isEmpty() && narrowed == project.root;
+            const bool over = (hovered.action == 5 || hovered.action == 6) ? hovered.index == i : hovered.action == 8 && hovered.index / 100 == i;
+            painter.setPen(on ? QPen(accent, 2) : over ? QPen(faded(ink, 0.22), 1) : Qt::NoPen);
+            painter.setBrush(on ? faded(accent, dark ? 0.22 : 0.16) : over ? faded(QColor(255, 255, 255), sheetColour.alphaF() + (dark ? 0.05 : 0.22)) : sheetColour);
+            painter.drawRoundedRect(QRectF(card).adjusted(on ? 1 : 0.5, on ? 1 : 0.5, on ? -1 : -0.5, on ? -1 : -0.5), 12, 12);
+
+            // the head: a folder on its tile, the name, how much of it today and where; the time, or the mark that
+            // opens the folder while the pointer is on the card
+            const QRectF tile(x0 + inner, y + (headHeight - 36) / 2.0, 36, 36);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(faded(accent, dark ? 0.24 : 0.16));
+            painter.drawRoundedRect(tile, 9, 9);
+            {
+                const QColor glyph = dark ? accent.lighter(150) : accent.darker(115);
+                const qreal u = 20.0 / 18.0;
+                const QPointF o(tile.center().x() - 10, tile.center().y() - 10);
+                QPainterPath folder;
+                folder.moveTo(o.x() + 2.5 * u, o.y() + 5.5 * u);
+                folder.lineTo(o.x() + 2.5 * u, o.y() + 13.7 * u);
+                folder.lineTo(o.x() + 15.5 * u, o.y() + 13.7 * u);
+                folder.lineTo(o.x() + 15.5 * u, o.y() + 6.3 * u);
+                folder.lineTo(o.x() + 8.3 * u, o.y() + 6.3 * u);
+                folder.lineTo(o.x() + 6.7 * u, o.y() + 4.5 * u);
+                folder.lineTo(o.x() + 2.5 * u, o.y() + 4.5 * u);
+                folder.closeSubpath();
+                painter.setPen(QPen(glyph, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPath(folder);
+            }
             const QDateTime last = QDateTime::fromMSecsSinceEpoch(project.last);
             const QString when = last.date() == today ? locale.toString(last.time(), QStringLiteral("HH:mm")) : locale.toString(last.date(), QStringLiteral("d MMM"));
             const QString count = project.today > 0 ? (project.today == 1 ? ngTr("1 file today", "1 file oggi") : ngTr("%1 files today", "%1 file oggi").arg(locale.toString(project.today)))
                                                     : (project.count == 1 ? ngTr("1 file", "1 file") : ngTr("%1 files", "%1 file").arg(locale.toString(project.count)));
-            const int right = qMax(boldFm.horizontalAdvance(when), smallFm.horizontalAdvance(count)) + 10;
-            painter.setFont(bold);
-            painter.setPen(ink);
+            const int mark = 34; // the square of the mark that opens the folder
+            const int right = over ? mark + 4 : boldFm.horizontalAdvance(when) + 10;
+            const int textLeft = int(tile.right()) + 11;
+            const int textWidth = x0 + width - inner - right - textLeft;
+            const int textTop = y + (headHeight - boldFm.height() - 1 - smallFm.height()) / 2;
             QString name = QFileInfo(project.root).fileName();
             if (project.root == QDir::homePath()) {
                 name = ngTr("Home", "Home");
             }
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner - right, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                             boldFm.elidedText(name, Qt::ElideMiddle, width - 2 * inner - right));
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, boldFm.height()), Qt::AlignRight | Qt::AlignVCenter, when);
-            yy += boldFm.height() + 1;
+            painter.setFont(bold);
+            painter.setPen(ink);
+            painter.drawText(QRect(textLeft, textTop, textWidth, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, boldFm.elidedText(name, Qt::ElideMiddle, textWidth));
             painter.setFont(small);
             painter.setPen(quiet);
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner - right, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                             smallFm.elidedText(homed(project.root), Qt::ElideMiddle, width - 2 * inner - right));
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, smallFm.height()), Qt::AlignRight | Qt::AlignVCenter, count);
-            yy += smallFm.height() + 7;
-            painter.setPen(faded(ink, 0.84));
-            for (const QString &file : project.files) {
-                painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                                 smallFm.elidedText(file, Qt::ElideMiddle, width - 2 * inner));
-                yy += smallFm.height() + 3;
+            painter.drawText(QRect(textLeft, textTop + boldFm.height() + 1, textWidth, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                             smallFm.elidedText(count + QStringLiteral(" · ") + homed(QFileInfo(project.root).path()), Qt::ElideMiddle, textWidth));
+            QList<Hit> inside; // (what is in the card is asked before the card itself)
+            if (over) {
+                const QRect open(x0 + width - inner - mark + 4, y + (headHeight - mark) / 2, mark, mark);
+                const bool onMark = hovered.action == 5 && hovered.index == i;
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(faded(ink, onMark ? 0.20 : 0.10));
+                painter.drawRoundedRect(QRectF(open), 9, 9);
+                // (a sheet with an arrow leaving it: "open this elsewhere")
+                const QPointF c = QRectF(open).center();
+                QPainterPath out;
+                out.moveTo(c.x() - 1.5, c.y() - 5.5);
+                out.lineTo(c.x() - 5.5, c.y() - 5.5);
+                out.lineTo(c.x() - 5.5, c.y() + 5.5);
+                out.lineTo(c.x() + 5.5, c.y() + 5.5);
+                out.lineTo(c.x() + 5.5, c.y() + 1.5);
+                out.moveTo(c.x() + 1.5, c.y() - 6);
+                out.lineTo(c.x() + 6, c.y() - 6);
+                out.lineTo(c.x() + 6, c.y() - 1.5);
+                out.moveTo(c.x() + 6, c.y() - 6);
+                out.lineTo(c.x() - 0.5, c.y() + 0.5);
+                painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPath(out);
+                inside.append({open, 5, i});
+            } else {
+                painter.setFont(bold);
+                painter.setPen(faded(ink, 0.86));
+                painter.drawText(QRect(x0 + inner, y, width - 2 * inner, headHeight), Qt::AlignRight | Qt::AlignVCenter, when);
             }
-            yy += 4;
-            const QString open = ngTr("Open the folder", "Apri la cartella"), only = ngTr("Only these", "Solo questi");
-            const int openWidth = boldFm.horizontalAdvance(open) + 26;
-            button(QRect(x0 + inner, yy, openWidth, buttonHeight), open, true, 5, i);
-            const int onlyWidth = qMin(fm.horizontalAdvance(only) + 26, width - 2 * inner - openWidth - 8);
-            if (onlyWidth > 60) {
-                button(QRect(x0 + inner + openWidth + 8, yy, onlyWidth, buttonHeight), only, false, 6, i);
+
+            // its latest files: the kind in its colour, the name, when; each opens
+            int yy = y + headHeight;
+            for (int f = 0; f < project.files.size(); ++f) {
+                const ProjectFile &file = project.files.at(f);
+                const QRect row(x0 + 6, yy, width - 12, rowHeight);
+                if (hovered.action == 8 && hovered.index == i * 100 + f) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(faded(ink, dark ? 0.10 : 0.07));
+                    painter.drawRoundedRect(QRectF(row), 8, 8);
+                }
+                const QFileInfo info(file.path);
+                const QColor tint = ngCategoryTint(ngKindFor(info.fileName(), false).category);
+                const QString ending = info.suffix().isEmpty() ? QStringLiteral("·") : info.suffix().left(4).toUpper();
+                const QRectF chip(row.left() + 8, row.center().y() - 9, 36, 18);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(faded(tint, dark ? 0.30 : 0.20));
+                painter.drawRoundedRect(chip, 5, 5);
+                painter.setFont(tiny);
+                painter.setPen(dark ? tint.lighter(165) : tint.darker(150));
+                painter.drawText(chip, Qt::AlignCenter, ending);
+                const QDateTime changed = QDateTime::fromMSecsSinceEpoch(file.when);
+                const QString time = changed.date() == today ? locale.toString(changed.time(), QStringLiteral("HH:mm")) : locale.toString(changed.date(), QStringLiteral("d MMM"));
+                const int timeWidth = smallFm.horizontalAdvance(time) + 8;
+                const int nameLeft = int(chip.right()) + 9;
+                const int nameWidth = row.right() - 8 - timeWidth - nameLeft;
+                painter.setFont(small);
+                painter.setPen(faded(ink, 0.92));
+                painter.drawText(QRect(nameLeft, row.top(), nameWidth, row.height()), Qt::AlignLeft | Qt::AlignVCenter, smallFm.elidedText(file.shown, Qt::ElideMiddle, nameWidth));
+                painter.setPen(quiet);
+                painter.drawText(QRect(row.left(), row.top(), row.width() - 8, row.height()), Qt::AlignRight | Qt::AlignVCenter, time);
+                inside.append({row, 8, i * 100 + f});
+                yy += rowHeight;
             }
+            m_hits.append(inside);
+            m_hits.append({card, 6, i});
             y += height + 8;
         }
         y += 8;

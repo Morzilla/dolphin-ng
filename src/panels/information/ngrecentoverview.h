@@ -12,6 +12,7 @@
 #include <QHash>
 #include <QList>
 #include <QMap>
+#include <QPointer>
 #include <QUrl>
 
 class NgRecentView;
@@ -50,12 +51,17 @@ private:
         qint64 when = 0; // milliseconds
         bool created = false;
     };
+    struct ProjectFile {
+        QString path;
+        QString shown; // from the project's root
+        qint64 when = 0;
+    };
     struct Project {
         QString root;
         qint64 last = 0;
         int count = 0;
         int today = 0;
-        QStringList files; // its latest, as paths from the root
+        QList<struct ProjectFile> files; // its latest
     };
     struct Again {
         QString path;
@@ -64,7 +70,8 @@ private:
     struct Hit {
         QRect rect;
         int action = 0; // 1 the month before, 2 the month after, 3 a day (the list goes to it), 5 open a project's folder,
-                        // 6 only that project in the list, 7 the folder of a file one came back to
+                        // 6 only that project in the list (or all of it again), 7 the folder of a file one came back to,
+                        // 8 open a file of a project (index: project * 100 + file)
         int index = 0;
     };
 
@@ -89,7 +96,8 @@ private:
     QList<Hit> m_hits;
     int m_hover = -1;
     int m_height = 0;
-    int m_head = 0; // the height of the title, which does not scroll
+    int m_head = 0;
+    QPointer<NgRecentView> m_watched; // the list whose narrowing to a folder this panel follows // the height of the title, which does not scroll
 };
 
 #endif

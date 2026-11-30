@@ -52,8 +52,11 @@ public:
     void showDay(const QDate &day);
     /** only what is in @p folder (a path) shows, under a line that says so and takes the limit away; empty: everything */
     void setFolder(const QString &folder);
+    QString folder() const;
 
 Q_SIGNALS:
+    /** the list was narrowed to a folder, or shows everything again (see setFolder) */
+    void folderChanged();
     /** the list was read again: other kinds of file may be in it */
     void contentChanged();
 
