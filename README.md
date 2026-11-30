@@ -41,7 +41,7 @@
 >   GIMP"), with [ng-recent](https://github.com/Morzilla/ng-recent) and, for changes anywhere in the home, the
 >   [ng-fsevents](https://github.com/Morzilla/ng-fsevents) service. KDE's own list is an option away.
 >
->   ![Recent Files: the event and the program under each file](ng/screenshots/readme/recent-list.png)
+>   ![Recent Files: the event and the program beside each file, operations on many files gathered into one](ng/screenshots/readme/recent-list.png)
 >
 >   Beside the list, a panel to move around it: a calendar that takes the list to a day, the projects one was
 >   working on (a click narrows the list to one), the files one came back to most.
