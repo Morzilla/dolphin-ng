@@ -957,7 +957,8 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(darkGlass ? QColor(255, 255, 255, 44) : QColor(0, 0, 0, 36));
                     painter.drawRoundedRect(groove, barHeight / 2, barHeight / 2);
-                    painter.setBrush(used > 0.9 ? QColor(224, 145, 79) : palette().color(QPalette::Highlight));
+                    // (amber when the disk is filling up, red when it is nearly full: from 95 %, as the Places panel of KDE does)
+                    painter.setBrush(used >= 0.95 ? QColor(218, 68, 83) : used > 0.9 ? QColor(224, 145, 79) : palette().color(QPalette::Highlight));
                     painter.drawRoundedRect(QRectF(groove.topLeft(), QSizeF(qMax(barHeight, groove.width() * used), groove.height())), barHeight / 2, barHeight / 2);
                 }
             }
