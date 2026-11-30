@@ -67,6 +67,9 @@ NgRecentOverview::NgRecentOverview(QWidget *parent)
     viewport()->setAutoFillBackground(false);
     viewport()->setMouseTracking(true);
     verticalScrollBar()->setSingleStep(28); // (a notch of the wheel is three of these)
+    // the panel's sheet is drawn 6 pixels inside the dock, with round corners (DolphinDockWidget::ngCardRect): what
+    // scrolls stays inside it, at the foot too
+    setViewportMargins(0, 6, 0, 12);
     const QDate today = QDate::currentDate();
     m_month = QDate(today.year(), today.month(), 1);
     m_selected = today;
@@ -383,7 +386,8 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     // made for selections in a view and can be a tint of the accent itself)
     const QColor onAccent = accent.lightnessF() < 0.62 ? QColor(Qt::white) : QColor(0x16, 0x18, 0x1d);
     // (the same veil as the cards of the list beside: white, more of it on a light desktop. See NgRecentView::paintEntry)
-    const QColor sheetColour = dark ? faded(QColor(255, 255, 255), 0.075) : faded(QColor(255, 255, 255), 0.42 + 0.055 * 4);
+    // The panel is itself a veil on the window, so the same white on it reads whiter than on the list: less of it here.
+    const QColor sheetColour = dark ? faded(QColor(255, 255, 255), 0.075) : faded(QColor(255, 255, 255), 0.40);
     const QLocale locale;
     const QDate today = QDate::currentDate();
     const int hoverBefore = m_hover;
