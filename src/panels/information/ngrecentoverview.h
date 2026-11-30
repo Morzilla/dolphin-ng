@@ -89,6 +89,7 @@ private:
     QList<Hit> m_hits;
     int m_hover = -1;
     int m_height = 0;
+    int m_head = 0; // the height of the title, which does not scroll
 };
 
 #endif

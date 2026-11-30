@@ -66,6 +66,7 @@ NgRecentOverview::NgRecentOverview(QWidget *parent)
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     viewport()->setAutoFillBackground(false);
     viewport()->setMouseTracking(true);
+    verticalScrollBar()->setSingleStep(28); // (a notch of the wheel is three of these)
     const QDate today = QDate::currentDate();
     m_month = QDate(today.year(), today.month(), 1);
     m_selected = today;
@@ -325,6 +326,9 @@ void NgRecentOverview::mousePressEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
+    if (event->pos().y() < m_head) {
+        return; // (the title, which does not scroll: nothing of what is under it)
+    }
     const QPoint at = event->pos() + QPoint(0, verticalScrollBar()->value());
     for (const Hit &hit : std::as_const(m_hits)) {
         if (hit.rect.contains(at)) {
@@ -338,7 +342,7 @@ void NgRecentOverview::mouseMoveEvent(QMouseEvent *event)
 {
     const QPoint at = event->pos() + QPoint(0, verticalScrollBar()->value());
     int hover = -1;
-    for (int i = 0; i < m_hits.size(); ++i) {
+    for (int i = 0; i < m_hits.size() && event->pos().y() >= m_head; ++i) {
         if (m_hits.at(i).rect.contains(at)) {
             hover = i;
             break;
@@ -370,7 +374,6 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
 {
     QPainter painter(viewport());
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.translate(0, -verticalScrollBar()->value());
     const QPalette pal = palette();
     const bool dark = ngIsDark(pal);
     const QColor ink = pal.color(QPalette::WindowText);
@@ -399,7 +402,14 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     const QFontMetrics fm(base), boldFm(bold), smallFm(small), tinyFm(tiny), titleFm(title);
     const int pad = 14, inner = 13;
     const int x0 = pad, width = viewport()->width() - 2 * pad;
-    int y = 14;
+    // the title stays where it is while the rest scrolls under it and is cut at its lower edge: what scrolled went
+    // on up beside the window's buttons, over the top of the panel
+    const int headHeight = 14 + titleFm.height() + 10;
+    m_head = headHeight;
+    int y = headHeight;
+    painter.save();
+    painter.setClipRect(QRect(0, headHeight, viewport()->width(), viewport()->height() - headHeight));
+    painter.translate(0, -verticalScrollBar()->value());
 
     const auto sheet = [&](int top, int height) {
         painter.setPen(Qt::NoPen);
@@ -426,18 +436,6 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         painter.drawText(QRect(x0 + 2, y, width, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
         y += boldFm.height() + 7;
     };
-
-    // ---- the title, and how much happened today
-    painter.setFont(title);
-    painter.setPen(ink);
-    painter.drawText(QRect(x0 + 2, y, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent", "Recenti"));
-    if (const uint count = m_days.value(today)) {
-        painter.setFont(small);
-        painter.setPen(quiet);
-        painter.drawText(QRect(x0, y, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
-                         count == 1 ? ngTr("1 change today", "1 modifica oggi") : ngTr("%1 changes today", "%1 modifiche oggi").arg(locale.toString(count)));
-    }
-    y += titleFm.height() + 12;
 
     // ---- the month: each day as full of colour as it is of changes, with how many under its number
     {
@@ -674,6 +672,18 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         const QRect box = smallFm.boundingRect(QRect(x0 + 2, y, width - 4, 1000), Qt::TextWordWrap, note);
         painter.drawText(box, Qt::TextWordWrap, note);
         y += box.height() + 10;
+    }
+
+    painter.restore();
+    // ---- the title, and how much happened today
+    painter.setFont(title);
+    painter.setPen(ink);
+    painter.drawText(QRect(x0 + 2, 14, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent", "Recenti"));
+    if (const uint count = m_days.value(today)) {
+        painter.setFont(small);
+        painter.setPen(quiet);
+        painter.drawText(QRect(x0, 14, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
+                         count == 1 ? ngTr("1 change today", "1 modifica oggi") : ngTr("%1 changes today", "%1 modifiche oggi").arg(locale.toString(count)));
     }
 
     y += 6;
