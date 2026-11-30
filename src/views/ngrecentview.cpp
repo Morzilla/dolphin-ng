@@ -25,6 +25,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPropertyAnimation>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QSettings>
@@ -32,6 +33,7 @@
 #include <QStyle>
 #include <QTimer>
 #include <QUrlQuery>
+#include <QWheelEvent>
 
 namespace
 {
@@ -882,13 +884,32 @@ void NgRecentView::open(const Entry &entry)
 void NgRecentView::showDay(const QDate &day)
 {
     // (the days come newest first: the one asked for, or the first that is earlier)
+    int target = verticalScrollBar()->maximum();
     for (const Row &row : std::as_const(m_rows)) {
         if (row.type == Row::Day && row.date <= day) {
-            verticalScrollBar()->setValue(qMax(0, row.rect.top() - 6));
-            return;
+            target = qMin(target, qMax(0, row.rect.top() - 6));
+            break;
         }
     }
-    verticalScrollBar()->setValue(verticalScrollBar()->maximum());
+    // the list glides there, so that one sees which way and how far it went; at once where animations are off
+    QScrollBar *bar = verticalScrollBar();
+    if (m_glide) {
+        m_glide->stop();
+    }
+    const int distance = qAbs(target - bar->value());
+    if (distance == 0 || style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) <= 0) {
+        bar->setValue(target);
+        return;
+    }
+    if (!m_glide) {
+        m_glide = new QPropertyAnimation(bar, "value", this);
+        m_glide->setEasingCurve(QEasingCurve::OutCubic);
+    }
+    // (longer for a longer way, within bounds: a jump across two weeks is not a blur, a step to yesterday not a wait)
+    m_glide->setDuration(qBound(220, 180 + distance / 12, 520));
+    m_glide->setStartValue(bar->value());
+    m_glide->setEndValue(target);
+    m_glide->start();
 }
 
 void NgRecentView::setFolder(const QString &folder)
@@ -943,6 +964,14 @@ void NgRecentView::act(const Button &button)
         break;
     }
     }
+}
+
+void NgRecentView::wheelEvent(QWheelEvent *event)
+{
+    if (m_glide) {
+        m_glide->stop(); // (the wheel takes over from a glide under way)
+    }
+    QAbstractScrollArea::wheelEvent(event);
 }
 
 void NgRecentView::mousePressEvent(QMouseEvent *event)

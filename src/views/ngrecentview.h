@@ -15,6 +15,8 @@
 
 class QTimer;
 
+class QPropertyAnimation;
+
 /**
  * dolphin-ng: the list of what happened lately (ng-recent, ngrecent:/) as a story of the days: one card per file
  * with what happened to it, which application did it, its size and the time; things done in one go (an archive
@@ -63,6 +65,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
@@ -132,6 +135,7 @@ private:
     int m_kinds = 0;
     int m_who = 1;
     bool m_whoChosen = false; // whether m_who was chosen here (else the address says whose changes are listed)
+    QPropertyAnimation *m_glide = nullptr; // the scrolling of showDay()
     QString m_folder; // only what is in this folder shows (see setFolder)
     int m_generation = 0; // goes up with every reload: answers about the members of an older list are dropped
     static int whoOf(const QUrl &url);
