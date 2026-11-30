@@ -382,8 +382,8 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     // (what is written on the accent: white or nearly black, whichever reads; the palette's own colour for that is
     // made for selections in a view and can be a tint of the accent itself)
     const QColor onAccent = accent.lightnessF() < 0.62 ? QColor(Qt::white) : QColor(0x16, 0x18, 0x1d);
-    // (on a light desktop the sheets are white paper on the panel, not a shade of the text: that read as grey)
-    const QColor sheetColour = dark ? faded(ink, 0.07) : QColor(255, 255, 255, 178);
+    // (the same veil as the cards of the list beside: white, more of it on a light desktop. See NgRecentView::paintEntry)
+    const QColor sheetColour = dark ? faded(QColor(255, 255, 255), 0.075) : faded(QColor(255, 255, 255), 0.42 + 0.055 * 4);
     const QLocale locale;
     const QDate today = QDate::currentDate();
     const int hoverBefore = m_hover;
