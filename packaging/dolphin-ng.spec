@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      9aec6c95c2d8cb7f03fb4e5ff0ac2f31ebcfa478
+%global commit      a4a2f6edaccca796cfefd1143ea863aa7429e208
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611292157
+%global snapdate    202611301012
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,12 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301012gita4a2f6e-1
+- The task manager of Plasma 6.8 shows Dolphin NG's windows as Dolphin NG's: the program is installed and started as dolphin-ng
+- Recent Files: the information panel shows a calendar of the days, what one was working on and the files one came back to; a click on a day takes the list there
+- Dates on cards and rows say which they are with a drawing (pencil, plus, clock)
+- Recent Files: Always leave this type of file out in the context menu; review fixes
+
 * Sun Nov 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611292157git9aec6c9-1
 - Recent Files: a view of its own that tells what happened to the files, things done in one go as one line that opens, filters by event, by who did it and by kind
 - Faster scrolling and start; the zoom of the details view enlarges the rows
