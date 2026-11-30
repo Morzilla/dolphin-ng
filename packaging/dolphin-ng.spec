@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      a4a2f6edaccca796cfefd1143ea863aa7429e208
+%global commit      42fe6a119b39f1cbe56c5ad88b85edbdbe2bd1bf
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611301012
+%global snapdate    202611301342
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301342git42fe6a1-1
+- Recent Files panel: project cards to click, calendar merged with the list, days with nothing not clickable, text shadow on glass
+- Recent Files: filter bar on one line, menu of its button's colour
+
 * Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301012gita4a2f6e-1
 - The task manager of Plasma 6.8 shows Dolphin NG's windows as Dolphin NG's: the program is installed and started as dolphin-ng
 - Recent Files: the information panel shows a calendar of the days, what one was working on and the files one came back to; a click on a day takes the list there
