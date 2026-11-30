@@ -296,6 +296,10 @@ void NgRecentOverview::act(const Hit &hit)
         break;
     case 3:
         m_selected = QDate(m_month.year(), m_month.month(), hit.index);
+        // (a day clicked is a day one wants to see: the list goes there at once, the button under it does the same again)
+        if (NgRecentView *view = listView()) {
+            view->showDay(m_selected);
+        }
         break;
     case 4:
         if (NgRecentView *view = listView()) {
