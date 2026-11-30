@@ -37,6 +37,12 @@
 #include <QPainter>
 #include <QPluginLoader>
 #include <QScopedValueRollback>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDateTime>
+#include <QSet>
 #include <QTimer>
 #include <chrono>
 
@@ -143,6 +149,12 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
             setModelData(index, data);
         }
     });
+
+    m_ngAskedAt = QDateTime::currentSecsSinceEpoch();
+    m_ngChangesTimer = new QTimer(this);
+    m_ngChangesTimer->setInterval(5000);
+    connect(m_ngChangesTimer, &QTimer::timeout, this, &KFileItemModelRolesUpdater::ngAskWhatChanged);
+    m_ngChangesTimer->start();
 
     const auto plugins = KPluginMetaData::findPlugins(QStringLiteral("kf6/overlayicon"), {}, KPluginMetaData::AllowEmptyMetaData);
     for (const KPluginMetaData &data : plugins) {
@@ -1586,6 +1598,79 @@ void KFileItemModelRolesUpdater::recountDirectoryItems(const QList<QUrl> &direct
             startDirectorySizeCounting(item, index);
         }
     }
+}
+
+// dolphin-ng: live sizes. Dolphin counts a folder again when something is added to or removed from the folder on
+// show; what happens deeper (a download into a subfolder, a build) left the size and the "newest inside" date of
+// the folder as they were until the view was reloaded. The ng-fsevents service knows which folders of the home
+// changed since a given second: every five seconds it is asked, and the folders on show that hold one of them are
+// counted again. Nothing happens without the service (one failed call and the asking stops), while the view is
+// paused, when neither the size nor the newest date is shown, or outside local folders. A folder that changes all
+// the time (a build) is counted at most every 15 seconds.
+void KFileItemModelRolesUpdater::ngAskWhatChanged()
+{
+    if (m_ngAsking || m_state == Paused || !(m_roles.contains("size") || m_roles.contains("ngNewest")) || !m_model->directory().isLocalFile()) {
+        return;
+    }
+    m_ngAsking = true;
+    const qint64 askedAt = QDateTime::currentSecsSinceEpoch();
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.ng.FsEvents1"), QStringLiteral("/org/ng/FsEvents1"), QStringLiteral("org.ng.FsEvents1"),
+                                                       QStringLiteral("ChangedSince"));
+    call << qlonglong(m_ngAskedAt);
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call, 2000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, askedAt](QDBusPendingCallWatcher *watcher) {
+        watcher->deleteLater();
+        m_ngAsking = false;
+        const QDBusPendingReply<QStringList> reply = *watcher;
+        if (reply.isError()) {
+            m_ngChangesTimer->stop(); // (no service here: nothing to ask)
+            return;
+        }
+        m_ngAskedAt = askedAt;
+        const QUrl shown = m_model->directory();
+        if (!shown.isLocalFile()) {
+            return;
+        }
+        // (the service speaks of real paths: a home reached through a link is compared by its real path)
+        QString root = QFileInfo(shown.toLocalFile()).canonicalFilePath();
+        if (root.isEmpty()) {
+            return;
+        }
+        if (!root.endsWith(QLatin1Char('/'))) {
+            root += QLatin1Char('/');
+        }
+        QSet<QString> names;
+        const QStringList changed = reply.value();
+        for (const QString &folder : changed) {
+            if (folder.startsWith(root)) {
+                names.insert(folder.mid(root.size()).section(QLatin1Char('/'), 0, 0));
+            }
+        }
+        names.unite(m_ngWaiting);
+        m_ngWaiting.clear();
+        QList<QUrl> again;
+        for (const QString &name : std::as_const(names)) {
+            if (name.isEmpty()) {
+                continue;
+            }
+            qint64 &countedAt = m_ngCountedAt[name];
+            if (askedAt - countedAt < 15) {
+                m_ngWaiting.insert(name); // (too soon: at a later turn)
+                continue;
+            }
+            countedAt = askedAt;
+            QUrl url = shown;
+            url.setPath(shown.path() + (shown.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + name);
+            again.append(url);
+        }
+        if (m_ngCountedAt.size() > 2000) {
+            m_ngCountedAt.clear();
+        }
+        if (!again.isEmpty()) {
+            qCDebug(DolphinDebug) << "ng: changed below, counted again:" << again;
+            recountDirectoryItems(again);
+        }
+    });
 }
 
 #include "moc_kfileitemmodelrolesupdater.cpp"
