@@ -530,13 +530,13 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             painter.setPen(Qt::NoPen);
             painter.setBrush(count ? faded(accent, strength) : faded(ink, dark ? 0.05 : 0.035));
             painter.drawRoundedRect(QRectF(rect), 8, 8);
-            if (date == m_selected || date == today || (!future && isHovered(3, day))) {
+            if (date == m_selected || date == today || (count && isHovered(3, day))) {
                 // the day chosen: a ring in the colour of the text; today: an amber one
                 painter.setPen(QPen(date == m_selected ? ink : date == today ? QColor(0xf2, 0xb4, 0x5c) : faded(ink, 0.4), date == m_selected ? 2 : 1.6));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRoundedRect(QRectF(rect).adjusted(1, 1, -1, -1), 7, 7);
             }
-            const QColor number = future ? faded(ink, 0.35) : strength > 0.62 ? onAccent : ink;
+            const QColor number = future ? faded(ink, 0.35) : !count ? faded(ink, 0.55) : strength > 0.62 ? onAccent : ink;
             painter.setFont(bold);
             painter.setPen(number);
             if (count) {
@@ -548,7 +548,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             } else {
                 painter.drawText(rect, Qt::AlignCenter, QString::number(day));
             }
-            if (!future) {
+            if (count) { // (a day nothing happened on is not a place to go to: its number is fainter, no click)
                 m_hits.append({rect, 3, day});
             }
         }
