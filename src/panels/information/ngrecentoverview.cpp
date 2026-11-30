@@ -13,6 +13,7 @@
 #include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
 
+#include <QApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -415,6 +416,23 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     const QColor sheetColour = dark ? faded(QColor(255, 255, 255), 0.075) : faded(QColor(255, 255, 255), 0.40);
     const QLocale locale;
     const QDate today = QDate::currentDate();
+    // text on the panel's glass gets the shadow the sidebar's text has there (a bright window behind the glass left
+    // light text unreadable); what is written on the accent or on a chip of its own colour needs none
+    const bool halo = ngSidebarHalo() || ngTextHalo();
+    const auto text = [&](const QRectF &rect, int flags, const QString &string) {
+        if (halo) {
+            // (a dimmed label solid and well shaded: see-through, it vanished over a white window behind the glass)
+            painter.setPen(ngHaloInk(painter.pen().color(), QApplication::palette()));
+            ngPaintTextHalo(
+                &painter,
+                painter.pen().color(),
+                [&](const QPointF &offset) {
+                    painter.drawText(rect.translated(offset), flags, string);
+                },
+                0.85);
+        }
+        painter.drawText(rect, flags, string);
+    };
     const int hoverBefore = m_hover;
     const Hit hovered = hoverBefore >= 0 && hoverBefore < m_hits.size() ? m_hits.at(hoverBefore) : Hit();
     m_hits.clear();
@@ -453,20 +471,24 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         return hovered.action == action && hovered.index == index;
     };
     // a button: filled in the accent when it is the thing to do, a quiet sheet otherwise
-    const auto button = [&](const QRect &rect, const QString &text, bool primary, int action, int index) {
+    const auto button = [&](const QRect &rect, const QString &label, bool primary, int action, int index) {
         const bool over = isHovered(action, index);
         painter.setPen(Qt::NoPen);
         painter.setBrush(primary ? (over ? accent.lighter(112) : accent) : faded(ink, (dark ? 0.10 : 0.07) + (over ? 0.06 : 0)));
         painter.drawRoundedRect(QRectF(rect), 9, 9);
         painter.setFont(primary ? bold : base);
         painter.setPen(primary ? onAccent : ink);
-        painter.drawText(rect, Qt::AlignCenter, QFontMetrics(painter.font()).elidedText(text, Qt::ElideRight, rect.width() - 12));
+        if (primary) {
+            painter.drawText(rect, Qt::AlignCenter, QFontMetrics(painter.font()).elidedText(label, Qt::ElideRight, rect.width() - 12));
+        } else {
+            text(rect, Qt::AlignCenter, QFontMetrics(painter.font()).elidedText(label, Qt::ElideRight, rect.width() - 12));
+        }
         m_hits.append({rect, action, index});
     };
-    const auto heading = [&](const QString &text) {
+    const auto heading = [&](const QString &title) {
         painter.setFont(bold);
         painter.setPen(quiet);
-        painter.drawText(QRect(x0 + 2, y, width, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
+        text(QRect(x0 + 2, y, width, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, title);
         y += boldFm.height() + 7;
     };
 
@@ -506,13 +528,13 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         }
         painter.setFont(bold);
         painter.setPen(ink);
-        painter.drawText(QRect(x0, yy, width, navHeight), Qt::AlignCenter, capitalised(locale.toString(m_month, QStringLiteral("MMMM yyyy"))));
+        text(QRect(x0, yy, width, navHeight), Qt::AlignCenter, capitalised(locale.toString(m_month, QStringLiteral("MMMM yyyy"))));
         yy += navHeight + 8;
         painter.setFont(small);
         painter.setPen(quiet);
         for (int column = 0; column < 7; ++column) {
             const int weekday = (first - 1 + column) % 7 + 1;
-            painter.drawText(QRect(x0 + inner + column * (cell + gap), yy, cell, smallFm.height()), Qt::AlignCenter,
+            text(QRect(x0 + inner + column * (cell + gap), yy, cell, smallFm.height()), Qt::AlignCenter,
                              locale.dayName(weekday, QLocale::NarrowFormat).toUpper());
         }
         yy += smallFm.height() + 6;
@@ -540,13 +562,23 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             painter.setFont(bold);
             painter.setPen(number);
             if (count) {
-                painter.drawText(QRect(rect.left(), rect.top() + 3, rect.width(), rect.height() / 2), Qt::AlignHCenter | Qt::AlignBottom, QString::number(day));
+                const bool onColour = strength > 0.62; // (on a day full of the accent: written on the accent, no shadow)
+                if (onColour) {
+                    painter.drawText(QRect(rect.left(), rect.top() + 3, rect.width(), rect.height() / 2), Qt::AlignHCenter | Qt::AlignBottom, QString::number(day));
+                } else {
+                    text(QRect(rect.left(), rect.top() + 3, rect.width(), rect.height() / 2), Qt::AlignHCenter | Qt::AlignBottom, QString::number(day));
+                }
                 painter.setFont(tiny);
                 painter.setPen(strength > 0.62 ? faded(onAccent, 0.9) : faded(ink, 0.75));
-                painter.drawText(QRect(rect.left(), rect.center().y() + 1, rect.width(), rect.height() / 2 - 2), Qt::AlignHCenter | Qt::AlignTop,
-                                 count > 9999 ? QStringLiteral("9999+") : QString::number(count));
+                const QRect under(rect.left(), rect.center().y() + 1, rect.width(), rect.height() / 2 - 2);
+                const QString number = count > 9999 ? QStringLiteral("9999+") : QString::number(count);
+                if (onColour) {
+                    painter.drawText(under, Qt::AlignHCenter | Qt::AlignTop, number);
+                } else {
+                    text(under, Qt::AlignHCenter | Qt::AlignTop, number);
+                }
             } else {
-                painter.drawText(rect, Qt::AlignCenter, QString::number(day));
+                text(rect, Qt::AlignCenter, QString::number(day));
             }
             if (count) { // (a day nothing happened on is not a place to go to: its number is fainter, no click)
                 m_hits.append({rect, 3, day});
@@ -597,13 +629,13 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         painter.setFont(bold);
         painter.setPen(ink);
         const int ago = m_selected.daysTo(today);
-        painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+        text(QRect(x0 + inner, yy, width - 2 * inner, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                          ago == 0 ? ngTr("Today", "Oggi") : ago == 1 ? ngTr("Yesterday", "Ieri") : capitalised(locale.toString(m_selected, QStringLiteral("dddd d MMMM"))));
         yy += boldFm.height() + 6;
         painter.setFont(small);
         painter.setPen(quiet);
         for (const QString &line : std::as_const(lines)) {
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+            text(QRect(x0 + inner, yy, width - 2 * inner, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                              smallFm.elidedText(line, Qt::ElideRight, width - 2 * inner));
             yy += smallFm.height() + 3;
         }
@@ -671,10 +703,10 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             }
             painter.setFont(bold);
             painter.setPen(ink);
-            painter.drawText(QRect(textLeft, textTop, textWidth, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, boldFm.elidedText(name, Qt::ElideMiddle, textWidth));
+            text(QRect(textLeft, textTop, textWidth, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter, boldFm.elidedText(name, Qt::ElideMiddle, textWidth));
             painter.setFont(small);
             painter.setPen(quiet);
-            painter.drawText(QRect(textLeft, textTop + boldFm.height() + 1, textWidth, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+            text(QRect(textLeft, textTop + boldFm.height() + 1, textWidth, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                              smallFm.elidedText(count + QStringLiteral(" · ") + homed(QFileInfo(project.root).path()), Qt::ElideMiddle, textWidth));
             QList<Hit> inside; // (what is in the card is asked before the card itself)
             if (over) {
@@ -703,7 +735,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             } else {
                 painter.setFont(bold);
                 painter.setPen(faded(ink, 0.86));
-                painter.drawText(QRect(x0 + inner, y, width - 2 * inner, headHeight), Qt::AlignRight | Qt::AlignVCenter, when);
+                text(QRect(x0 + inner, y, width - 2 * inner, headHeight), Qt::AlignRight | Qt::AlignVCenter, when);
             }
 
             // its latest files: the kind in its colour, the name, when; each opens
@@ -733,9 +765,9 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                 const int nameWidth = row.right() - 8 - timeWidth - nameLeft;
                 painter.setFont(small);
                 painter.setPen(faded(ink, 0.92));
-                painter.drawText(QRect(nameLeft, row.top(), nameWidth, row.height()), Qt::AlignLeft | Qt::AlignVCenter, smallFm.elidedText(file.shown, Qt::ElideMiddle, nameWidth));
+                text(QRect(nameLeft, row.top(), nameWidth, row.height()), Qt::AlignLeft | Qt::AlignVCenter, smallFm.elidedText(file.shown, Qt::ElideMiddle, nameWidth));
                 painter.setPen(quiet);
-                painter.drawText(QRect(row.left(), row.top(), row.width() - 8, row.height()), Qt::AlignRight | Qt::AlignVCenter, time);
+                text(QRect(row.left(), row.top(), row.width() - 8, row.height()), Qt::AlignRight | Qt::AlignVCenter, time);
                 inside.append({row, 8, i * 100 + f});
                 yy += rowHeight;
             }
@@ -766,15 +798,15 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             const QFileInfo info(again.path);
             painter.setFont(bold);
             painter.setPen(ink);
-            painter.drawText(QRect(x0 + inner, yy + 4, width - 2 * inner - right, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+            text(QRect(x0 + inner, yy + 4, width - 2 * inner - right, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                              boldFm.elidedText(info.fileName(), Qt::ElideMiddle, width - 2 * inner - right));
             painter.setFont(small);
             painter.setPen(quiet);
-            painter.drawText(QRect(x0 + inner, yy + 4 + boldFm.height() + 1, width - 2 * inner - right, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+            text(QRect(x0 + inner, yy + 4 + boldFm.height() + 1, width - 2 * inner - right, smallFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                              smallFm.elidedText(homed(info.path()), Qt::ElideMiddle, width - 2 * inner - right));
             painter.setFont(base);
             painter.setPen(faded(ink, 0.84));
-            painter.drawText(QRect(x0 + inner, yy, width - 2 * inner, rowHeight), Qt::AlignRight | Qt::AlignVCenter, times);
+            text(QRect(x0 + inner, yy, width - 2 * inner, rowHeight), Qt::AlignRight | Qt::AlignVCenter, times);
             m_hits.append({row, 7, i});
             yy += rowHeight;
         }
@@ -790,7 +822,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                                   "Queste cifre vengono dalla lista. Con il servizio in tempo reale (ng-fsevents) il calendario conta ogni file di due settimane "
                                   "e dice su quali sei tornato più volte.");
         const QRect box = smallFm.boundingRect(QRect(x0 + 2, y, width - 4, 1000), Qt::TextWordWrap, note);
-        painter.drawText(box, Qt::TextWordWrap, note);
+        text(box, Qt::TextWordWrap, note);
         y += box.height() + 10;
     }
 
@@ -798,11 +830,11 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     // ---- the title, and how much happened today
     painter.setFont(title);
     painter.setPen(ink);
-    painter.drawText(QRect(x0 + 2, 14, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent", "Recenti"));
+    text(QRect(x0 + 2, 14, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent", "Recenti"));
     if (const uint count = m_days.value(today)) {
         painter.setFont(small);
         painter.setPen(quiet);
-        painter.drawText(QRect(x0, 14, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
+        text(QRect(x0, 14, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
                          count == 1 ? ngTr("1 change today", "1 modifica oggi") : ngTr("%1 changes today", "%1 modifiche oggi").arg(locale.toString(count)));
     }
 
