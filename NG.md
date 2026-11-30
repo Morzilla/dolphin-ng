@@ -204,6 +204,36 @@ home, and which program.
 An operation shows its first four files from the start, so that what changed is in sight at a glance;
 `RECENT_GROUPS=closed` keeps each one line until it is clicked.
 
+The bar stays on one line: where the window is too narrow for every word, the kinds of file go into the menu of
+the other kinds. A right click on a file can leave its type out for good ("Always leave this type of file out"),
+on a folder or an operation the folder; both add a line to the service's exclusions.
+
+### The panel beside the list
+
+With nothing selected, the Information panel does not say "a folder, modified today": it is the way around the
+list.
+
+| Dark | Light |
+|---|---|
+| <img src="ng/screenshots/readme/recent-panel.png" width="420" alt="Recent Files with its panel, dark: a calendar of the month, the day chosen, the projects one was working on"> | <img src="ng/screenshots/readme/recent-panel-light.png" width="420" alt="The same on a light desktop"> |
+
+- **A calendar** of the month: each day is as full of colour as it is of changes, with their number under it.
+  A click on a day takes the list there, gliding; a day nothing happened on cannot be clicked. Under it, the day
+  chosen: how many files, how many of them new, in which projects mostly.
+- **You were working on**: the projects of the latest days (the nearest git repository above a file, else its
+  folder), the one touched last first, each with its last files. A click on the card narrows the list to that
+  project, shown whole, and the card stays lit until a second click; a click on a file opens it; the mark that
+  comes with the pointer opens the folder.
+- **The files you came back to most**, in the last seven days, with how many times (changes less than a minute
+  apart are one time).
+
+<img src="ng/screenshots/readme/recent-panel-detail.png" width="760" alt="The panel alone, from its top and scrolled down, dark and light: calendar, day, projects, the files one came back to">
+
+The figures come from the [ng-fsevents](https://github.com/Morzilla/ng-fsevents) service together with the list:
+the service knows every file it saw change since it runs and counts how often each was worked on, the list also
+has what the dates of the files tell. Without the service the calendar and the projects still work, from the
+list alone, and the files one came back to are not shown.
+
 Settings (Configure › NG › Sidebar, or `dolphinrc [DolphinNG]`): `RECENT_LOOK=classic` shows the list in the item
 view, `RECENT_LEGACY=1` brings KDE's own "Recent Files" back, `RECENT_LOCATIONS=1` its "Recent Locations".
 
