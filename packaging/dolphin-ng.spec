@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      42fe6a119b39f1cbe56c5ad88b85edbdbe2bd1bf
+%global commit      348ade10e4d4c79107cfecdd0daebe1f45dbba1e
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611301342
+%global snapdate    202611301428
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301428git348ade1-1
+- Sidebar: the disk's bar turns red when the disk is nearly full
+
 * Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301342git42fe6a1-1
 - Recent Files panel: project cards to click, calendar merged with the list, days with nothing not clickable, text shadow on glass
 - Recent Files: filter bar on one line, menu of its button's colour
