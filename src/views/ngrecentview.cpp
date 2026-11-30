@@ -177,7 +177,8 @@ bool NgRecentView::isOpen(const QString &id) const
         seen = generation;
         current = ngSetting("RECENT_GROUPS").toLower() != QLatin1String("closed");
     }
-    return current != m_toggled.contains(id);
+    // (a list narrowed to one folder is there to be read whole: its operations are open, a click closes one)
+    return (current || !m_folder.isEmpty()) != m_toggled.contains(id);
 }
 
 QUrl NgRecentView::listUrl() const
@@ -482,7 +483,8 @@ void NgRecentView::layoutRows()
         m_rows.append(row);
         y += fileHeight + s_gap;
         if (entry.group && isOpen(entry.id)) {
-            const int shown = m_showAll.contains(entry.id) ? entry.children.size() : qMin(s_shownChildren, int(entry.children.size()));
+            // (every file where the list is narrowed to one folder: that is what one asked to see)
+            const int shown = (m_showAll.contains(entry.id) || !m_folder.isEmpty()) ? entry.children.size() : qMin(s_shownChildren, int(entry.children.size()));
             for (int c = 0; c < shown; ++c) {
                 Row child;
                 child.entry = i;
@@ -701,7 +703,7 @@ void NgRecentView::paintFoot(QPainter &painter, const Row &row, const Entry &ent
     painter.setFont(small);
     int x = row.rect.left() + 12;
     const int midY = row.rect.center().y();
-    const bool all = m_showAll.contains(entry.id);
+    const bool all = m_showAll.contains(entry.id) || !m_folder.isEmpty();
     const int shown = all ? entry.children.size() : qMin(s_shownChildren, int(entry.children.size()));
     const int more = qMax(0, (m_kinds != 0 ? int(entry.children.size()) : entry.count) - shown);
     QString lead;
@@ -920,6 +922,14 @@ void NgRecentView::setFolder(const QString &folder)
     m_folder = folder;
     m_selected.clear();
     verticalScrollBar()->setValue(0);
+    if (!m_folder.isEmpty()) {
+        // (its operations show all their files now: the pictures of those that were not on show are asked for)
+        for (const Entry &entry : std::as_const(m_entries)) {
+            if (entry.group && (entry.path == m_folder || entry.path.startsWith(m_folder + QLatin1Char('/')))) {
+                requestPreviews(entry.children.mid(0, 300));
+            }
+        }
+    }
     layoutRows();
 }
 

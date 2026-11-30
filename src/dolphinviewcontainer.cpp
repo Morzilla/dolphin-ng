@@ -705,7 +705,11 @@ public:
                 painter.setCompositionMode(QPainter::CompositionMode_Clear);
                 painter.fillPath(path, Qt::black);
                 painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                painter.fillPath(path, *m_sheet);
+                // the colour of the menu itself, as Breeze NG tells the button it joins: the one worked out here for
+                // it went its own way every time the style changed how see-through a menu is. That one only where the
+                // style says nothing (the first paint, another style)
+                const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
+                painter.fillPath(path, told.isValid() ? told : *m_sheet);
             }
         }
         return false;
@@ -1019,6 +1023,10 @@ protected:
             QTimer::singleShot(0, this, [this] {
                 m_fitPending = false;
                 fitSorting();
+                // (the recent list's bar: more or fewer of its words fit now)
+                if (m_recentBar && recentStory() && recentFit() != m_recentFit) {
+                    rebuild();
+                }
             });
         }
     }
@@ -1310,6 +1318,26 @@ private:
     }
     bool m_recentBar = false;
     bool m_recentRetry = false;
+    // the recent list's bar: how wide what is always there is, and each of the four kinds that are words while they fit
+    int m_recentFixedWidth = 0;
+    QList<int> m_recentKindWidths;
+    int m_recentFit = 4;
+    int recentFit() const
+    {
+        const int room = m_flow->geometry().width();
+        if (room <= 0) {
+            return m_recentKindWidths.size(); // (not laid out yet: the resize that follows asks again)
+        }
+        int used = m_recentFixedWidth, fit = 0;
+        for (const int width : m_recentKindWidths) {
+            if (used + width > room) {
+                break;
+            }
+            used += width;
+            ++fit;
+        }
+        return fit;
+    }
     QPointer<NgRecentView> m_recentWatched;
 
     // A button that opens a menu: while the menu is open the button loses its own highlight and takes the colour
@@ -1737,14 +1765,35 @@ private:
             const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
                                                            ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
                                                            ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
-            for (const NgKind::Category category : {NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder}) {
-                const int bit = 1 << int(category);
-                connect(word(labels[category], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+            // The kinds one looks for most are words as long as the bar has the room on one line; where it has not,
+            // they go into the menu of the other kinds, the last first, rather than onto a second line
+            const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
+            m_recentKindWidths.clear();
+            for (const NgKind::Category category : frequent) {
+                NgWordChip probe(labels[category], nullptr);
+                probe.setFont(font());
+                probe.setChecked(kinds & (1 << int(category)));
+                m_recentKindWidths.append(probe.sizeHint().width() + 4);
+            }
+            // (what is in the bar so far, each with the space after it; and the button of the menu, with room for a
+            // longer title than "Other kinds")
+            m_recentFixedWidth = 0;
+            for (int i = 0; i < m_flow->count(); ++i) {
+                if (QWidget *widget = m_flow->itemAt(i)->widget()) {
+                    m_recentFixedWidth += widget->sizeHint().width() + 4;
+                }
+            }
+            m_recentFixedWidth += 4 + QFontMetrics(font()).horizontalAdvance(ngTr("Other kinds: 9", "Altri tipi: 9")) + 44;
+            m_recentFit = recentFit();
+            for (int i = 0; i < m_recentFit; ++i) {
+                const int bit = 1 << int(frequent.at(i));
+                connect(word(labels[frequent.at(i)], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
                     choose(events, kinds ^ bit);
                 });
             }
-            // the kinds asked for less often: a menu of boxes, which says on its button what is chosen
-            const QList<NgKind::Category> rare{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
+            // the kinds asked for less often (and those that found no room): a menu of boxes, which says on its button
+            // what is chosen
+            const QList<NgKind::Category> rare = frequent.mid(m_recentFit) + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
             auto rareTitle = [labels, rare](int chosenKinds) {
                 QStringList chosen;
                 for (const NgKind::Category category : rare) {
