@@ -406,7 +406,10 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     title.setWeight(QFont::Bold);
     const QFontMetrics fm(base), boldFm(bold), smallFm(small), tinyFm(tiny), titleFm(title);
     const int pad = 14, inner = 13;
-    const int x0 = pad, width = viewport()->width() - 2 * pad;
+    // (the scroll bar, when there is one, already stands between the cards and the panel's edge: beside it only a little
+    // room more, so that the cards are as far from the right edge as from the left)
+    const int padRight = verticalScrollBar()->isVisible() ? qMax(3, pad - verticalScrollBar()->width()) : pad;
+    const int x0 = pad, width = viewport()->width() - pad - padRight;
     // the title stays where it is while the rest scrolls under it and is cut at its lower edge: what scrolled went
     // on up beside the window's buttons, over the top of the panel
     const int headHeight = 14 + titleFm.height() + 10;
