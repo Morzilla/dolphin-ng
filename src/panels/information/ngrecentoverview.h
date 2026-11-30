@@ -84,6 +84,8 @@ private:
 
     QMap<QDate, uint> m_days;
     QList<Seen> m_seen; // the latest first
+    QMap<QDate, uint> m_listDays; // what the list itself has, by day
+    QList<Seen> m_listSeen;
     QList<Project> m_projects;
     QList<Again> m_again;
     QHash<QString, QString> m_roots; // a folder -> the project it belongs to

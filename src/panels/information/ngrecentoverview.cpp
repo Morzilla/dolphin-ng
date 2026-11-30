@@ -26,6 +26,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollBar>
+#include <QSet>
 
 namespace
 {
@@ -84,7 +85,11 @@ void NgRecentOverview::refresh()
         return;
     }
     m_asked = now;
+    // two sources, put together when both have answered: the service knows every file it saw change, but only since
+    // it runs; the list also has what the dates of the files tell, further back
+    m_pending = 4;
     askService();
+    askList();
 }
 
 void NgRecentOverview::askService()
@@ -93,7 +98,6 @@ void NgRecentOverview::askService()
     // two thousand of two weeks), how many each day holds, and the files worked on most often in a week
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const qint64 day = 24 * 3600 * 1000;
-    m_pending = 3;
     auto done = [this] {
         if (--m_pending == 0) {
             digest();
@@ -105,10 +109,10 @@ void NgRecentOverview::askService()
         events->deleteLater();
         const QDBusMessage reply = events->reply();
         if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
-            // no service here (or it does not answer): the list itself tells what it holds
+            // no service here (or it does not answer): the list alone tells what it holds
             m_fromService = false;
-            m_pending = 0;
-            askList();
+            m_seen.clear();
+            done();
             return;
         }
         m_fromService = true;
@@ -147,9 +151,7 @@ void NgRecentOverview::askService()
                 }
             }
         }
-        if (m_pending > 0) {
-            done();
-        }
+        done();
     });
     auto *again = new QDBusPendingCallWatcher(
         QDBusConnection::systemBus().asyncCall(serviceCall(QStringLiteral("Returns"), {qlonglong(now - 7 * day), uint(2), uint(5)}), 4000), this);
@@ -166,19 +168,15 @@ void NgRecentOverview::askService()
                 return a.times > b.times;
             });
         }
-        if (m_pending > 0) {
-            done();
-        }
+        done();
     });
 }
 
 void NgRecentOverview::askList()
 {
-    // without the service: the entries of the list, each with its day; an operation counts for its files
-    m_seen.clear();
-    m_days.clear();
-    m_again.clear();
-    m_countsFromService = true; // (the days are counted here, from the list)
+    // the entries of the list, each with its day; an operation counts for its files
+    m_listSeen.clear();
+    m_listDays.clear();
     KIO::ListJob *job = KIO::listDir(QUrl(QStringLiteral("ngrecent:/")), KIO::HideProgressInfo);
     connect(job, &KIO::ListJob::entries, this, [this](KIO::Job *, const KIO::UDSEntryList &list) {
         for (const KIO::UDSEntry &entry : list) {
@@ -189,22 +187,21 @@ void NgRecentOverview::askList()
             const QString kind = entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 8);
             const QDate date = QDateTime::fromMSecsSinceEpoch(when).date();
             if (kind == QLatin1String("6")) {
-                m_days[date] += qMax(1, entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 10).toInt());
+                m_listDays[date] += qMax(1, entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 10).toInt());
                 continue;
             }
             const QString path = entry.stringValue(KIO::UDSEntry::UDS_LOCAL_PATH);
             if (path.isEmpty() || entry.isDir()) {
                 continue;
             }
-            ++m_days[date];
-            m_seen.append({path, when, kind == QLatin1String("0") || kind == QLatin1String("1") || kind == QLatin1String("3")});
+            ++m_listDays[date];
+            m_listSeen.append({path, when, kind == QLatin1String("0") || kind == QLatin1String("1") || kind == QLatin1String("3")});
         }
     });
     connect(job, &KJob::result, this, [this] {
-        std::sort(m_seen.begin(), m_seen.end(), [](const Seen &a, const Seen &b) {
-            return a.when > b.when;
-        });
-        digest();
+        if (--m_pending == 0) {
+            digest();
+        }
     });
 }
 
@@ -234,12 +231,29 @@ QString NgRecentOverview::rootOf(const QString &path)
 void NgRecentOverview::digest()
 {
     if (!m_countsFromService) {
-        // (a service of before the days were counted: the days of what it told, as far as that goes)
+        // (no service, or one of before the days were counted: the days of what it told, as far as that goes)
         m_days.clear();
         for (const Seen &seen : std::as_const(m_seen)) {
             ++m_days[QDateTime::fromMSecsSinceEpoch(seen.when).date()];
         }
     }
+    // what the list has and the service did not tell: a day counts the larger of the two (the same files, mostly),
+    // and its files are those of either. A day the list shows something of is never an empty day here
+    for (auto it = m_listDays.cbegin(); it != m_listDays.cend(); ++it) {
+        m_days[it.key()] = qMax(m_days.value(it.key()), it.value());
+    }
+    QSet<QString> known;
+    for (const Seen &seen : std::as_const(m_seen)) {
+        known.insert(seen.path);
+    }
+    for (const Seen &seen : std::as_const(m_listSeen)) {
+        if (!known.contains(seen.path)) {
+            m_seen.append(seen);
+        }
+    }
+    std::sort(m_seen.begin(), m_seen.end(), [](const Seen &a, const Seen &b) {
+        return a.when > b.when;
+    });
     // what one was working on: the projects of the latest three days, the one touched last first
     m_projects.clear();
     QHash<QString, int> place;
