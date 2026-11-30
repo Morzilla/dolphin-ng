@@ -63,7 +63,7 @@ private:
     };
     struct Hit {
         QRect rect;
-        int action = 0; // 1 the month before, 2 the month after, 3 a day, 4 go to the day, 5 open a project's folder,
+        int action = 0; // 1 the month before, 2 the month after, 3 a day (the list goes to it), 5 open a project's folder,
                         // 6 only that project in the list, 7 the folder of a file one came back to
         int index = 0;
     };

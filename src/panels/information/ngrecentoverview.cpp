@@ -296,12 +296,7 @@ void NgRecentOverview::act(const Hit &hit)
         break;
     case 3:
         m_selected = QDate(m_month.year(), m_month.month(), hit.index);
-        // (a day clicked is a day one wants to see: the list goes there at once, the button under it does the same again)
-        if (NgRecentView *view = listView()) {
-            view->showDay(m_selected);
-        }
-        break;
-    case 4:
+        // (a day clicked is a day one wants to see: the list goes there at once)
         if (NgRecentView *view = listView()) {
             view->showDay(m_selected);
         }
@@ -529,7 +524,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         y += height + 12;
     }
 
-    // ---- the day chosen: how much it holds, what of, and the way to it in the list
+    // ---- the day chosen: how much it holds and what of
     {
         const uint count = m_days.value(m_selected);
         // (what the service told one by one reaches back as far as its oldest entry: an earlier day has its number only)
@@ -564,8 +559,8 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                                           : ngTr("In %1", "In %1").arg(most.at(0).second));
             }
         }
-        const int buttonHeight = fm.height() + 16;
-        const int height = inner + boldFm.height() + 6 + lines.size() * (smallFm.height() + 3) + 9 + buttonHeight + inner;
+        // (no button to go there: a click on the day already took the list to it)
+        const int height = inner + boldFm.height() + 6 + lines.size() * (smallFm.height() + 3) - 3 + inner;
         sheet(y, height);
         int yy = y + inner;
         painter.setFont(bold);
@@ -581,8 +576,6 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                              smallFm.elidedText(line, Qt::ElideRight, width - 2 * inner));
             yy += smallFm.height() + 3;
         }
-        yy += 6;
-        button(QRect(x0 + inner, yy, width - 2 * inner, buttonHeight), ngTr("Go to this day in the list", "Vai a questo giorno nella lista"), true, 4, 0);
         y += height + 16;
     }
 
