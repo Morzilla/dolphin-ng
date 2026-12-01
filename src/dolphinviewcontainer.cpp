@@ -1103,7 +1103,8 @@ private:
         const bool glass = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString()).contains(QLatin1String("Glass"));
         // (Aurora is glass too: Breeze NG draws its menus' edge at 16 % of ink. At 10 % the open button's edge was
         // fainter than the edge of the menu it is one shape with: the menu looked edged, the button not)
-        const QString menuEdge = (glass || ngAurora()) ? QStringLiteral("0.16") : QStringLiteral("0.10");
+        // (dark Aurora: 8 %, as Breeze NG now draws the edge of a menu joined to its button, Helper::menuSheet)
+        const QString menuEdge = ngAurora() ? (ngIsDark(palette) ? QStringLiteral("0.08") : QStringLiteral("0.16")) : glass ? QStringLiteral("0.16") : QStringLiteral("0.10");
         // Breeze NG Aurora: glass without rims. (The window's own look, which needs Breeze NG as the widget style too: with
         // the Aurora decoration and stock Breeze the open button was left see-through, the desktop showing through it)
         const bool aurora = ngAurora();
