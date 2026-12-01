@@ -1201,6 +1201,10 @@ private:
             m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * joinedOpacity / 100.0));
             sheet.replace(QStringLiteral("background: %1; border-color").arg(menuSheet.name()), QStringLiteral("background: transparent; border-color"));
             sheet.replace(QStringLiteral("border-bottom-color: %1;").arg(menuSheet.name()), QStringLiteral("border-bottom-color: transparent;"));
+            if (!dark) {
+                // (light schemes: Breeze NG's ink is a deep slate, not black, and so is the edge of its menus)
+                sheet.replace(QStringLiteral("background: transparent; border-color: rgba(0, 0, 0, %1)").arg(menuEdge), QStringLiteral("background: transparent; border-color: rgba(30, 42, 66, %1)").arg(menuEdge));
+            }
         } else {
             m_openSheet = QColor();
         }
