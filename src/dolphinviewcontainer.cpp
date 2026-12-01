@@ -1165,8 +1165,8 @@ private:
             // (painted by NgOpenSheet, on the blur: the sheet's own rule only keeps the edge)
             // (as dense as Breeze NG makes a menu joined to its button, Helper::menuSheet: the menus' opacity, where
             // "solid", the setting's default, means Aurora's own glass, 38 % dark and 72 % light; joined, never under
-            // 70 %. Solid was taken for solid here: with the default setting the button was an opaque block on a glass menu)
-            const int joinedOpacity = qMax(menuOpacity >= 100 ? (dark ? 38 : 72) : menuOpacity, 70);
+            // 90 %. Solid was taken for solid here: with the default setting the button was an opaque block on a glass menu)
+            const int joinedOpacity = qMax(menuOpacity >= 100 ? (dark ? 38 : 72) : menuOpacity, 90);
             m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * joinedOpacity / 100.0));
             sheet.replace(QStringLiteral("background: %1; border-color").arg(menuSheet.name()), QStringLiteral("background: transparent; border-color"));
             sheet.replace(QStringLiteral("border-bottom-color: %1;").arg(menuSheet.name()), QStringLiteral("border-bottom-color: transparent;"));
