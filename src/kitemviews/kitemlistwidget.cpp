@@ -2134,7 +2134,20 @@ bool ngAurora()
 
 void ngSetAurora(bool aurora)
 {
+    if (s_ngAurora == aurora) {
+        return;
+    }
     s_ngAurora = aurora;
+    // The bars build their style sheet from the look when they are made, which is before the window has read it (and,
+    // when a global theme is applied, the decoration's name comes last): the sheet stayed the plain look's, and the
+    // button of an open menu was a solid block a tone apart from its glass menu. They build it again now
+    const auto widgets = QApplication::allWidgets();
+    for (QWidget *widget : widgets) {
+        if (widget->objectName() == QLatin1String("ngSortBar")) {
+            QEvent change(QEvent::PaletteChange);
+            QApplication::sendEvent(widget, &change);
+        }
+    }
 }
 
 static int s_ngAuroraPanel = 7;
