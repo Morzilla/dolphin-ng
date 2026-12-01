@@ -711,6 +711,33 @@ public:
                 const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
                 // (a solid colour told for a see-through sheet is not the menu's: the menu is glass here)
                 painter.fillPath(path, told.isValid() && (told.alpha() < 255 || m_sheet->alpha() == 255) ? told : *m_sheet);
+                // the grain of the menu (Breeze NG lays the windows' grain on its menus): the same noise, as dense as the
+                // setting says. Without it the button was a smooth patch on a grained shape
+                const int grain = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraGrain", 30), 100);
+                if (grain > 0) {
+                    static QPixmap tile;
+                    static int tileGrain = -1;
+                    if (tile.isNull() || tileGrain != grain) {
+                        // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain)
+                        tileGrain = grain;
+                        const int reach = 2 + grain / 10;
+                        QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
+                        quint32 seed = 0x9e3779b9u;
+                        for (int y = 0; y < image.height(); ++y) {
+                            QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+                            for (int x = 0; x < image.width(); ++x) {
+                                seed ^= seed << 13;
+                                seed ^= seed >> 17;
+                                seed ^= seed << 5;
+                                const int value = int(seed % quint32(2 * reach + 1)) - reach;
+                                line[x] = value >= 0 ? qPremultiply(qRgba(255, 255, 255, value)) : qPremultiply(qRgba(0, 0, 0, -value));
+                            }
+                        }
+                        tile = QPixmap::fromImage(image);
+                    }
+                    painter.setClipPath(path);
+                    painter.drawTiledPixmap(button->rect(), tile);
+                }
             }
         }
         return false;
