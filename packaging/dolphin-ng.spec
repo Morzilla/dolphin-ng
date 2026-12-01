@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      76ad551dd9ee51465282aa8027fa1139a8e71dab
+%global commit      75466b299d548425c48650d919de7325c5d77106
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612011725
+%global snapdate    202612011809
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011809git75466b2-1
+- The button of an open menu is as see-through as its menu with the default menu opacity
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011725git76ad551-1
 - The button of an open menu takes the look as soon as it is detected (a solid block beside Aurora's glass menu on a fresh setup)
 
