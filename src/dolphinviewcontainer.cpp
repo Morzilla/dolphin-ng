@@ -709,7 +709,8 @@ public:
                 // it went its own way every time the style changed how see-through a menu is. That one only where the
                 // style says nothing (the first paint, another style)
                 const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
-                painter.fillPath(path, told.isValid() ? told : *m_sheet);
+                // (a solid colour told for a see-through sheet is not the menu's: the menu is glass here)
+                painter.fillPath(path, told.isValid() && (told.alpha() < 255 || m_sheet->alpha() == 255) ? told : *m_sheet);
             }
         }
         return false;
@@ -1162,7 +1163,11 @@ private:
             const QString menuGlass = QStringLiteral("rgba(%1, %2, %3, %4)").arg(lifted.red()).arg(lifted.green()).arg(lifted.blue()).arg(QString::number((menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0, 'f', 2));
             Q_UNUSED(menuGlass)
             // (painted by NgOpenSheet, on the blur: the sheet's own rule only keeps the edge)
-            m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * (menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0));
+            // (as dense as Breeze NG makes a menu joined to its button, Helper::menuSheet: the menus' opacity, where
+            // "solid", the setting's default, means Aurora's own glass, 38 % dark and 72 % light; joined, never under
+            // 70 %. Solid was taken for solid here: with the default setting the button was an opaque block on a glass menu)
+            const int joinedOpacity = qMax(menuOpacity >= 100 ? (dark ? 38 : 72) : menuOpacity, 70);
+            m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * joinedOpacity / 100.0));
             sheet.replace(QStringLiteral("background: %1; border-color").arg(menuSheet.name()), QStringLiteral("background: transparent; border-color"));
             sheet.replace(QStringLiteral("border-bottom-color: %1;").arg(menuSheet.name()), QStringLiteral("border-bottom-color: transparent;"));
         } else {
