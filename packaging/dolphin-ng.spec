@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      b99bd3e84341d47587ee1166a6c338f8e9ef666b
+%global commit      0d2e80c22e80934679ecaf1663676ca0e491746f
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612012022
+%global snapdate    202612012330
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012330git0d2e80c-1
+- Dark Aurora: the open button's edge as dark as its menu's
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012022gitb99bd3e-1
 - Light schemes: the open button's edge in the menu's own ink
 
