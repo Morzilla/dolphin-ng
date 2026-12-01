@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      75466b299d548425c48650d919de7325c5d77106
+%global commit      77ab0bd2d98c7df056df02883145d720c47325f5
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612011809
+%global snapdate    202612011913
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011913git77ab0bd-1
+- The button of an open menu as dense as its menu (90 % at least)
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011809git75466b2-1
 - The button of an open menu is as see-through as its menu with the default menu opacity
 
