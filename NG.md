@@ -309,7 +309,7 @@ One switch has no control, being there to compare: `ITEM_CACHE=off` (`dolphinrc 
 
 - [Breeze NG](https://github.com/Morzilla/breeze-ng): the widget style and window decoration it was designed with, and the installer ([KDE Store](https://store.kde.org/p/2381557/))
 - [NeoLine](https://github.com/Morzilla/neoline-icons): the outline icon theme in the screenshots ([KDE Store](https://store.kde.org/p/2381562/))
-- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new): three new icon themes drawn for Breeze NG's Aurora look (Filo, Vetro, Gemma), in the NeoLine repository; not in the packages or the installer yet
+- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new): three new icon themes drawn for Breeze NG's Aurora look (Filo, Vetro, Gemma), in the NeoLine repository and in the installer; not in the packages yet
 - [Dialog NG](https://github.com/Morzilla/dialog-ng): the Open/Save window of every KDE app, in the same look
 - Dolphin NG on the KDE Store: https://store.kde.org/p/2381561/
 
