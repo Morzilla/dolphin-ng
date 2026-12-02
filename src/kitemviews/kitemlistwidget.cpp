@@ -2150,19 +2150,19 @@ void ngSetAurora(bool aurora)
     }
 }
 
-static int s_ngAuroraPanel = 7;
+static int s_ngAuroraPanel = 4;
 static int s_ngAuroraButton = 7;
 static bool s_ngAuroraFull = false;
 static bool s_ngAccentTint = true; // Breeze NG's "Text and light surfaces tinged by the accent" (AccentTint)
 
 static int s_ngTextShadow = -1; // -1: not read yet
-static int s_ngAuroraBodyOpacity = 60;
+static int s_ngAuroraBodyOpacity = 25;
 
 static void ngReadTextShadow(const KConfigGroup &common)
 {
     const QString mode = common.readEntry("TextShadow", QStringLiteral("LowContrast"));
     s_ngTextShadow = mode == QLatin1String("Never") ? 0 : mode == QLatin1String("Always") ? 2 : 1;
-    s_ngAuroraBodyOpacity = qBound(10, common.readEntry("AuroraBodyOpacity", 60), 100);
+    s_ngAuroraBodyOpacity = qBound(10, common.readEntry("AuroraBodyOpacity", 25), 100);
 }
 
 int ngTextShadowMode()
@@ -2288,7 +2288,7 @@ void ngLoadAuroraSettings()
     config->reparseConfiguration();
     const KConfigGroup common = config->group(QStringLiteral("Common"));
     ngReadTextShadow(common);
-    s_ngAuroraPanel = qBound(0, common.readEntry("AuroraPanelVeil", 7), 40);
+    s_ngAuroraPanel = qBound(0, common.readEntry("AuroraPanelVeil", 4), 40);
     s_ngAuroraButton = qBound(0, common.readEntry("AuroraButtonVeil", 7), 40);
     s_ngAuroraFull = common.readEntry("AuroraFullSelection", false);
     s_ngAccentTint = common.readEntry("AccentTint", true);

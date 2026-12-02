@@ -723,7 +723,7 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
             if (side >= 0) {
                 const QString theme = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString());
                 const bool lightGlass = theme.endsWith(QLatin1String("Light"), Qt::CaseInsensitive) && ngIsDark(palette());
-                const qreal window = qBound(10, common.readEntry("AuroraBodyOpacity", 60) - (lightGlass ? 22 : 0), 100) / 100.0;
+                const qreal window = qBound(10, common.readEntry("AuroraBodyOpacity", 25) - (lightGlass ? 22 : 0), 100) / 100.0;
                 const qreal wanted = qBound(0, side, 100) / 100.0;
                 painter.save();
                 if (wanted < window) {
