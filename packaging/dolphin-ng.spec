@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      0d2e80c22e80934679ecaf1663676ca0e491746f
+%global commit      c1654c178203d606c71450d4dcfdc6124dfe1a32
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612012330
+%global snapdate    202612021819
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612021819gitc1654c1-1
+- Aurora: the windows' glass is 25 % by default, the panels' veil 4 %
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012330git0d2e80c-1
 - Dark Aurora: the open button's edge as dark as its menu's
 
