@@ -115,6 +115,7 @@ target_sources(dolphinprivate PRIVATE
     views/dolphinnewfilemenuobserver.cpp
     views/dolphinremoteencoding.cpp
     views/dolphinview.cpp
+    views/ngrecentview.cpp
     views/dolphinviewactionhandler.cpp
     views/draganddrophelper.cpp
     views/versioncontrol/updateitemstatesthread.cpp
@@ -341,6 +342,7 @@ target_sources(dolphinstatic PRIVATE
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
     settings/ng/ngsettingspage.cpp
+    ngjobs.cpp
     settings/ng/ngactionspage.cpp
     settings/servicemodel.cpp
     settings/trash/trashsettingspage.cpp
@@ -435,6 +437,7 @@ if(HAVE_BALOO)
         panels/information/informationpanel.cpp
         panels/information/informationpanelcontent.cpp
         panels/information/nginfoview.cpp
+        panels/information/ngrecentoverview.cpp
         panels/information/pixmapviewer.cpp
         panels/information/mediawidget.cpp
         settings/interface/panelsettingspage.cpp
@@ -564,6 +567,11 @@ generate_and_install_dbus_interface(
 )
 
 install(TARGETS dolphin ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+# dolphin-ng: the same program under a name of its own, which is the one it is started by (ng/dolphin-ng). On
+# Wayland KWin names a window after the file its program was started from, and Plasma's task manager (6.8) looks
+# first for the application whose StartupWMClass is that name: "dolphin" is the distribution's Dolphin, so a
+# Dolphin NG window was shown and grouped as that one. A hard link (a copy where links cannot be made).
+install(CODE "file(CREATE_LINK \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_BINDIR}/dolphin\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_BINDIR}/dolphin-ng\" COPY_ON_ERROR)")
 
 ##########################################
 

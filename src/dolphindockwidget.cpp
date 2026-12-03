@@ -38,6 +38,7 @@
 #include <QHash>
 #include <QImageReader>
 #include <QMenu>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScreen>
@@ -718,11 +719,16 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         // thinned to it (or thickened, with the window's colour) before the veil
         {
             const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-            const int side = common.readEntry("AuroraSidebarOpacity", -1);
+            // (-1, the default of both: Breeze NG's presets of the scheme, sidebar 50 and window 60 on a dark one, 40
+            // and 40 on a light one)
+            const bool darkScheme = ngIsDark(palette());
+            const int sideSet = common.readEntry("AuroraSidebarOpacity", -1), bodySet = common.readEntry("AuroraBodyOpacity", -1);
+            const int side = sideSet < 0 ? (darkScheme ? 50 : 40) : sideSet;
+            const int body = bodySet < 0 ? (darkScheme ? 60 : 40) : bodySet;
             if (side >= 0) {
                 const QString theme = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString());
                 const bool lightGlass = theme.endsWith(QLatin1String("Light"), Qt::CaseInsensitive) && ngIsDark(palette());
-                const qreal window = qBound(10, common.readEntry("AuroraBodyOpacity", 60) - (lightGlass ? 22 : 0), 100) / 100.0;
+                const qreal window = qBound(10, body - (lightGlass ? 22 : 0), 100) / 100.0;
                 const qreal wanted = qBound(0, side, 100) / 100.0;
                 painter.save();
                 if (wanted < window) {
@@ -740,7 +746,19 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         }
         painter.setBrush(ngAuroraVeil(ngIsDark(palette())));
         if (!ngIsDark(palette())) {
-            painter.setPen(QPen(QColor(255, 255, 255, 140), 1)); // frost has a bright hairline edge
+            // as the cards of Breeze NG's windows (Helper::renderAuroraCard): the frost a little denser at the top and
+            // thinner at the bottom
+            const QColor frost = ngAuroraVeil(false);
+            QColor top = frost, bottom = frost;
+            top.setAlphaF(qMin(1.0, frost.alphaF() * 1.18));
+            bottom.setAlphaF(frost.alphaF() * 0.70);
+            QLinearGradient sheet(card.topLeft(), card.bottomLeft());
+            sheet.setColorAt(0.0, top);
+            sheet.setColorAt(1.0, bottom);
+            painter.setBrush(sheet);
+            // (one hairline, as those cards have: Helper::auroraCardEdge. The double edge seen before was Breeze NG's own
+            // card under this one, now left out for Dolphin NG's panels)
+            painter.setPen(QPen(QColor(255, 255, 255, 90), 1));
             painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
             painter.setPen(Qt::NoPen);
         } else {
@@ -944,7 +962,8 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(darkGlass ? QColor(255, 255, 255, 44) : QColor(0, 0, 0, 36));
                     painter.drawRoundedRect(groove, barHeight / 2, barHeight / 2);
-                    painter.setBrush(used > 0.9 ? QColor(224, 145, 79) : palette().color(QPalette::Highlight));
+                    // (amber when the disk is filling up, red when it is nearly full: from 95 %, as the Places panel of KDE does)
+                    painter.setBrush(used >= 0.95 ? QColor(218, 68, 83) : used > 0.9 ? QColor(224, 145, 79) : palette().color(QPalette::Highlight));
                     painter.drawRoundedRect(QRectF(groove.topLeft(), QSizeF(qMax(barHeight, groove.width() * used), groove.height())), barHeight / 2, barHeight / 2);
                 }
             }

@@ -426,6 +426,15 @@ private:
 
     KDirectoryContentsCounter *m_directoryContentsCounter;
 
+    // dolphin-ng: folders shown whose contents changed somewhere below are counted again (asks the ng-fsevents
+    // service, where it runs, what changed lately: a folder's own date says nothing about what is deeper in it)
+    void ngAskWhatChanged();
+    QTimer *m_ngChangesTimer = nullptr;
+    qint64 m_ngAskedAt = 0; // seconds: what changed from then on is asked for
+    bool m_ngAsking = false;
+    QHash<QString, qint64> m_ngCountedAt; // folder shown -> when it was last counted again because of this
+    QSet<QString> m_ngWaiting; // folders shown that changed too soon after their last count: counted at a later turn
+
     QList<KOverlayIconPlugin *> m_overlayIconsPlugin;
 
 #if HAVE_BALOO

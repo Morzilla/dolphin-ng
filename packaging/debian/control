@@ -44,7 +44,7 @@ Rules-Requires-Root: no
 Package: dolphin-ng
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, kio
-Recommends: imagemagick, ffmpeg, poppler-utils, python3-gi
+Recommends: imagemagick, ffmpeg, poppler-utils, python3-gi, ng-recent
 Description: fork of Dolphin that rethinks how you work with your files
  Dolphin NG is a fork of KDE's Dolphin: cards and drawn rows that tell what a
  file is at a glance, quick filters by kind of file, groups that follow the

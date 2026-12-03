@@ -15,6 +15,7 @@
 
 class InformationPanelContent;
 class NgInfoView;
+class NgRecentOverview;
 namespace KIO
 {
 class Job;
@@ -165,6 +166,7 @@ private:
 
     InformationPanelContent *m_content;
     NgInfoView *m_ngView = nullptr;
+    NgRecentOverview *m_ngRecent = nullptr; // dolphin-ng: over the list of what happened lately, nothing selected
     std::function<bool(const KFileItemList &)> m_ngPinnedQuery; // dolphin-ng: the panel drawn again (NG setting INFO, "classic" for Dolphin's own)
     bool m_inConfigurationMode = false;
 };

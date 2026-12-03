@@ -24,6 +24,15 @@ sudo dnf install dolphin-ng breeze-ng
 
 Log out and in again afterwards. The same repository has the rest of the NG desktop: `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons` ([project page](https://copr.fedorainfracloud.org/coprs/morzilla/desktop-ng/)).
 
+**Kubuntu 26.04: there are packages in a PPA too**:
+
+```
+sudo add-apt-repository ppa:mori-daniele/desktop-ng
+sudo apt install dolphin-ng breeze-ng
+```
+
+The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons`, `ng-recent` and `ng-fsevents` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
+
 **Try it with the graphical installer: [how it works and how to run it](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once).**
 It sets up Dolphin NG and lets you pick the other parts of the NG desktop (the Breeze NG style, the NeoLine icons,
 Dialog NG) and the look to start from:
@@ -48,6 +57,7 @@ it can be removed the same way. A longer tour, with every setting: **[FEATURES.m
 - **[A bar for sorting, filters and groups](#the-bar)**: one click to sort, filter by kind of file, group.
 - **[Groups that follow the sorting](#groups)**: by date, by size (KB, MB, GB, TB), by name, by type.
 - **[Work in progress on the files](#work-in-progress-on-the-files)**: copies and conversions show on the file they concern.
+- **[The pipeline](#the-pipeline)**: one view of every operation on your files, running and done.
 - **[Pinned to the top](#pinned-to-the-top)**: files and folders that stay first, whatever the sorting.
 - **[Quick actions](#quick-actions)**: resize, convert, extract, transcribe… from the card, and your own commands.
 - **[A glass sidebar](#the-sidebar)**: the whole left side of the window, sections in the order you choose, filters by
@@ -118,6 +128,25 @@ actions also show in Plasma's notifications and keep running when Dolphin NG is 
 
 <img src="ng/screenshots/readme/work.png" width="640" alt="Work in progress next to the files it comes from">
 
+## The pipeline
+
+Everything that is done to your files goes through one place. The **Jobs** button in the title bar shows how many
+operations are running; it opens the **Jobs tab**, a single view of the whole pipeline:
+
+- **At work**: every quick action that is running or waiting, as a card with the file, what it is making, how far it
+  is, a button to stop it and one to show the file in its folder.
+- **History**: every operation that ended, on a line of time, the last first: quick actions, copies, moves,
+  deletions and downloads seen arriving, each with the file, where it went or what it made, and how long it took.
+  Grouped by day or by action; the search field next to the location bar looks through it.
+
+The pipeline is **shared**: every Dolphin NG window and process sees the same operations, also the ones another
+window started, and a quick action keeps running (and stays in the list) when its window is closed. A file made
+by an action remembers where it came from: its card says "from talk.ogg · Transcribe".
+
+Quick actions run in parallel, or one at a time as a queue (Configure › NG › Quick actions).
+
+<img src="ng/screenshots/features/pipeline-jobs.png" width="720" alt="The Jobs tab: two conversions at work, then the history by day">
+
 ## Pinned to the top
 
 The pushpin in the quick actions, right-click → Pin to the Top, or Ctrl+Alt+P keep files and folders first in
@@ -158,6 +187,56 @@ and the sidebar takes the whole left side of the window, with back, forward and 
 NG settings → Sidebar → Window puts the tabs back above the location bar (under the system's title bar) or above
 the files, as in Dolphin.
 
+## Recent Files
+
+With [ng-recent](https://github.com/Morzilla/ng-recent) installed, "Recent Files" is the story of what happened
+lately, not only what an application opened: one card per file with what happened to it, the application that did
+it, its size and the time, under the day it happened. Things done in one go (an archive unpacked, a
+synchronisation) are one card that opens in place on its files, with what can be done about it underneath: open
+the folder, hide the operation, always leave that folder out.
+
+The bar has, in place of sorting and view, what to see: **Everything**, **Created**, **Modified**, **Opened**
+(each on or off, they add up) and the kinds of file the list holds. What was done by things that work on their
+own (a synchronisation, an updater) is a list apart, "Automatic" among the sidebar's filters. With the
+[ng-fsevents](https://github.com/Morzilla/ng-fsevents) service the list has what programs changed anywhere in the
+home, and which program.
+
+An operation shows its first four files from the start, so that what changed is in sight at a glance;
+`RECENT_GROUPS=closed` keeps each one line until it is clicked.
+
+The bar stays on one line: where the window is too narrow for every word, the kinds of file go into the menu of
+the other kinds. A right click on a file can leave its type out for good ("Always leave this type of file out"),
+on a folder or an operation the folder; both add a line to the service's exclusions.
+
+### The panel beside the list
+
+With nothing selected, the Information panel does not say "a folder, modified today": it is the way around the
+list.
+
+| Dark | Light |
+|---|---|
+| <img src="ng/screenshots/readme/recent-panel.png" width="420" alt="Recent Files with its panel, dark: a calendar of the month, the day chosen, the projects one was working on"> | <img src="ng/screenshots/readme/recent-panel-light.png" width="420" alt="The same on a light desktop"> |
+
+- **A calendar** of the month: each day is as full of colour as it is of changes, with their number under it.
+  A click on a day takes the list there, gliding; a day nothing happened on cannot be clicked. Under it, the day
+  chosen: how many files, how many of them new, in which projects mostly.
+- **You were working on**: the projects of the latest days (the nearest git repository above a file, else its
+  folder), the one touched last first, each with its last files. A click on the card narrows the list to that
+  project, shown whole, and the card stays lit until a second click; a click on a file opens it; the mark that
+  comes with the pointer opens the folder.
+- **The files you came back to most**, in the last seven days, with how many times (changes less than a minute
+  apart are one time).
+
+<img src="ng/screenshots/readme/recent-panel-detail.png" width="760" alt="The panel alone, from its top and scrolled down, dark and light: calendar, day, projects, the files one came back to">
+
+The figures come from the [ng-fsevents](https://github.com/Morzilla/ng-fsevents) service together with the list:
+the service knows every file it saw change since it runs and counts how often each was worked on, the list also
+has what the dates of the files tell. Without the service the calendar and the projects still work, from the
+list alone, and the files one came back to are not shown.
+
+Settings (Configure › NG › Sidebar, or `dolphinrc [DolphinNG]`): `RECENT_LOOK=classic` shows the list in the item
+view, `RECENT_LEGACY=1` brings KDE's own "Recent Files" back, `RECENT_LOCATIONS=1` its "Recent Locations".
+
 ## Folder sizes
 
 When Dolphin shows folder sizes, Dolphin NG keeps them across folders and restarts. A known size shows at once;
@@ -175,8 +254,11 @@ filters with their counts, groups, the items pinned here, and the glass sidebar.
 ## Install
 
 The easiest way is the **graphical installer** of the NG desktop: pick the parts (Dolphin NG alone, or with the
-Breeze NG style, the NeoLine icons and Dialog NG), pick a look, and watch it build. What it does, step by step:
-[Breeze NG → Everything at once](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#everything-at-once).
+Breeze NG style, the NeoLine icons, Dialog NG and Recent Files), pick a look, and watch it build. Everything goes
+into your home folder, next to the stock Dolphin, and **Uninstall** on its first page removes it again. What each
+page and each part does: [Breeze NG → The graphical installer](https://github.com/Morzilla/breeze-ng/blob/ng/NG.md#the-graphical-installer).
+
+<img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-welcome.png" width="400" alt="The graphical installer: welcome page with a gallery of what gets installed"> <img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-parts.png" width="400" alt="The graphical installer: the parts to install, as tiles">
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-gui.sh)
@@ -211,6 +293,9 @@ forced with a `DOLPHIN_NG_*` variable, see [`ng/dolphin-ng.conf.example`](ng/dol
 
 <img src="ng/screenshots/features/settings.png" width="420" alt="The NG settings page">
 
+One switch has no control, being there to compare: `ITEM_CACHE=off` (`dolphinrc [DolphinNG]`, or
+`DOLPHIN_NG_ITEM_CACHE=off`) draws every item again at every frame, as before the items were kept as pictures.
+
 ## State of things
 
 - Used every day on Plasma 6.8 (Wayland), on Fedora; it was developed on X11 before that. Dark and light colour
@@ -224,6 +309,7 @@ forced with a `DOLPHIN_NG_*` variable, see [`ng/dolphin-ng.conf.example`](ng/dol
 
 - [Breeze NG](https://github.com/Morzilla/breeze-ng): the widget style and window decoration it was designed with, and the installer ([KDE Store](https://store.kde.org/p/2381557/))
 - [NeoLine](https://github.com/Morzilla/neoline-icons): the outline icon theme in the screenshots ([KDE Store](https://store.kde.org/p/2381562/))
+- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new): three new icon themes drawn for Breeze NG's Aurora look (Filo, Vetro, Gemma), in the NeoLine repository and in the installer; not in the packages yet
 - [Dialog NG](https://github.com/Morzilla/dialog-ng): the Open/Save window of every KDE app, in the same look
 - Dolphin NG on the KDE Store: https://store.kde.org/p/2381561/
 

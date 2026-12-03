@@ -50,7 +50,7 @@ package() {
   ln -s "$_prefix/bin/ng-transcribe" "$pkgdir/usr/bin/ng-transcribe"
   # the NG toolbar (New Folder, Up, Root): found in the prefix's data folder, which the launcher puts first
   install -Dm644 ng/dolphinui.rc.example "$pkgdir$_prefix/share/kxmlgui5/dolphin/dolphinui.rc"
-  install -Dm644 ng/icons/dolphin-ng.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/dolphin-ng.svg"
+  install -Dm644 ng/icons/dolphin-ng.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/dolphinng.svg"
   install -dm755 "$pkgdir/usr/share/applications"
   cat > "$pkgdir/usr/share/applications/dolphin-ng.desktop" <<EOT
 [Desktop Entry]
@@ -59,7 +59,7 @@ Name=Dolphin NG
 GenericName=File Manager
 Comment=A fork of Dolphin with cards, quick filters and quick actions
 Exec=/usr/bin/dolphin-ng %u
-Icon=dolphin-ng
+Icon=dolphinng
 Terminal=false
 Categories=Qt;KDE;System;FileTools;FileManager;
 MimeType=inode/directory;

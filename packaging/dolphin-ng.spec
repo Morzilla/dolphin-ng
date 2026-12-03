@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      812dca07c19b8871eb0b462df80515b618c0f6fe
+%global commit      8b2dc4801bdd2b169d2fccca4369160a45539b6f
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611241328
+%global snapdate    202612031843
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -59,6 +59,8 @@ BuildRequires:  cmake(packagekitqt6)
 
 # what the quick actions call (resize and convert images, audio and video, PDF pages and text)
 Recommends:     ImageMagick
+# "Recent Files" as what happened to the files, not only what was opened
+Recommends:     ng-recent
 Recommends:     ffmpeg-free
 Recommends:     poppler-utils
 # ng-job shows quick actions in Plasma's notifications
@@ -96,7 +98,7 @@ ln -s %{ngprefix}/bin/ng-job %{buildroot}%{_bindir}/ng-job
 ln -s %{ngprefix}/bin/ng-transcribe %{buildroot}%{_bindir}/ng-transcribe
 # the NG toolbar (New Folder, Up, Root): found in the prefix's data folder, which the launcher puts first
 install -Dm644 ng/dolphinui.rc.example %{buildroot}%{ngprefix}/share/kxmlgui5/dolphin/dolphinui.rc
-install -Dm644 ng/icons/dolphin-ng.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/dolphin-ng.svg
+install -Dm644 ng/icons/dolphin-ng.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 mkdir -p %{buildroot}%{_datadir}/applications
 cat > %{buildroot}%{_datadir}/applications/dolphin-ng.desktop <<EOT
 [Desktop Entry]
@@ -105,7 +107,7 @@ Name=Dolphin NG
 GenericName=File Manager
 Comment=A fork of Dolphin with cards, quick filters and quick actions
 Exec=%{_bindir}/dolphin-ng %u
-Icon=dolphin-ng
+Icon=dolphinng
 Terminal=false
 Categories=Qt;KDE;System;FileTools;FileManager;
 MimeType=inode/directory;
@@ -129,9 +131,84 @@ fi
 %{_bindir}/ng-job
 %{_bindir}/ng-transcribe
 %{_datadir}/applications/dolphin-ng.desktop
-%{_datadir}/icons/hicolor/scalable/apps/dolphin-ng.svg
+%{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031843git8b2dc48-1
+- The open button's sheet is painted by Breeze NG: one colour, tinge and grain for a menu and its button
+- Menus: 20 % of the accent, a grain a little stronger than the windows'
+
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031504git5973914-1
+- The bar's buttons and their menus open as one movement
+
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031353git4db6e54-1
+- Aurora, light: the open button's edge as dark as its menu's
+
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031308git876494d-1
+- Aurora: the button of an open menu takes the menu's tinge of the accent
+
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031154giteb17993-1
+- Title row tabs: the current tab's pill coincides with the ends of the track
+
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612021824gitede80ff-1
+- Aurora: the windows' glass is 40 % by default, the panels' veil 5 %
+
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612021819gitc1654c1-1
+- Aurora: the windows' glass is 25 % by default, the panels' veil 4 %
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012330git0d2e80c-1
+- Dark Aurora: the open button's edge as dark as its menu's
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012022gitb99bd3e-1
+- Light schemes: the open button's edge in the menu's own ink
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612012016git49e57dd-1
+- The button of an open menu has the menu's edge
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011949gitbe82b73-1
+- The button of an open menu is solid and grained as its menu
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011947git42f3ecc-1
+- The button of an open menu is solid, as its menu now is
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011913git77ab0bd-1
+- The button of an open menu as dense as its menu (90 % at least)
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011809git75466b2-1
+- The button of an open menu is as see-through as its menu with the default menu opacity
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612011725git76ad551-1
+- The button of an open menu takes the look as soon as it is detected (a solid block beside Aurora's glass menu on a fresh setup)
+
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301639git541f793-1
+- Folders are counted again when something changes deep inside them (with ng-fsevents)
+
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301428git348ade1-1
+- Sidebar: the disk's bar turns red when the disk is nearly full
+
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301342git42fe6a1-1
+- Recent Files panel: project cards to click, calendar merged with the list, days with nothing not clickable, text shadow on glass
+- Recent Files: filter bar on one line, menu of its button's colour
+
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611301012gita4a2f6e-1
+- The task manager of Plasma 6.8 shows Dolphin NG's windows as Dolphin NG's: the program is installed and started as dolphin-ng
+- Recent Files: the information panel shows a calendar of the days, what one was working on and the files one came back to; a click on a day takes the list there
+- Dates on cards and rows say which they are with a drawing (pencil, plus, clock)
+- Recent Files: Always leave this type of file out in the context menu; review fixes
+
+* Sun Nov 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611292157git9aec6c9-1
+- Recent Files: a view of its own that tells what happened to the files, things done in one go as one line that opens, filters by event, by who did it and by kind
+- Faster scrolling and start; the zoom of the details view enlarges the rows
+- The sidebar scrolls to the place shown; the disk of a /home partition opens the home folder
+- The task manager shows Dolphin NG's icon (it is named dolphinng now)
+- Recommends ng-recent
+
+* Thu Nov 26 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611261359gitd97811a-1
+- The pipeline: a Jobs button and a Jobs tab with what is at work, the queue and the history of quick actions, copies, moves, deletions and downloads, shared by every window
+- A file made by a quick action says where it comes from, on its card and in the information panel
+- Quick actions: Exec field codes in custom commands; one at a time as an option
+- Work in progress shown in every Dolphin NG window
+
 * Tue Nov 24 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202611241328git812dca0-1
 - Sort bar: the menu button centred in a narrow window
 - Details: the pin of a pinned row in the middle of the row

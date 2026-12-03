@@ -5,6 +5,8 @@
  */
 
 #include "dolphinviewcontainer.h"
+#include "views/ngrecentview.h"
+#include "kitemviews/kitemlistcontainer.h"
 
 #include "admin/bar.h"
 #include "admin/workerintegration.h"
@@ -95,6 +97,7 @@
 #include <QScrollBar>
 #include <QStyle>
 #include <QScopeGuard>
+#include <QCheckBox>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <QUrl>
@@ -648,11 +651,18 @@ static void ngAnimateJoin(QToolButton *button, bool open)
     if (!animation) {
         animation = new QVariantAnimation(button);
         animation->setObjectName(QStringLiteral("_ng_join_animation"));
-        animation->setDuration(160);
-        animation->setEasingCurve(QEasingCurve::OutCubic);
-        QObject::connect(animation, &QVariantAnimation::valueChanged, button, [button](const QVariant &value) {
+        QObject::connect(animation, &QVariantAnimation::valueChanged, button, [button, radius](const QVariant &value) {
             const QString own = button->property("_ng_own_sheet").toString();
-            button->setStyleSheet(own + QStringLiteral("QToolButton { border-bottom-left-radius: %1px; border-bottom-right-radius: %1px; }").arg(value.toReal(), 0, 'f', 1));
+            QString rule = QStringLiteral("border-bottom-left-radius: %1px; border-bottom-right-radius: %1px;").arg(value.toReal(), 0, 'f', 1);
+            if (ngAurora() && button->property("menuOpen").toBool()) {
+                // (opening: the edge comes with the sheet, at the pace of the menu's fade; whole at once it was a
+                // dark outline round a button that was not there yet)
+                const bool dark = ngIsDark(QApplication::palette());
+                const qreal t = radius > 0 ? qBound(0.0, 1.0 - value.toReal() / radius, 1.0) : 1.0;
+                rule += QStringLiteral(" border-color: rgba(%1, %2); border-bottom-color: transparent;")
+                            .arg(dark ? QStringLiteral("255, 255, 255") : QStringLiteral("30, 42, 66"), QString::number((dark ? 0.08 : 0.34) * t, 'f', 3));
+            }
+            button->setStyleSheet(own + QStringLiteral("QToolButton { %1 }").arg(rule));
         });
         QObject::connect(animation, &QVariantAnimation::finished, button, [button] {
             button->setStyleSheet(button->property("_ng_own_sheet").toString()); // (the bar's rules again)
@@ -662,6 +672,11 @@ static void ngAnimateJoin(QToolButton *button, bool open)
         from = animation->currentValue().toReal(); // (turned round halfway)
         animation->stop();
     }
+    // (opening: as KWin fades the menu in, linear over 150 ms at the normal speed, so that the button and its menu
+    // come as one movement; closing: the corners round off again in 160 ms)
+    const qreal speed = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE")).readEntry("AnimationDurationFactor", 1.0);
+    animation->setDuration(open ? qBound(1, qRound(150 * speed), 600) : 160);
+    animation->setEasingCurve(open ? QEasingCurve::Linear : QEasingCurve::OutCubic);
     animation->setStartValue(from);
     animation->setEndValue(open ? qreal(0) : radius);
     animation->start();
@@ -685,9 +700,11 @@ public:
                 const qreal radius = button->property("ngPill").toBool() ? 13 : 6; // (as the sheet's rules)
                 // square at the bottom, where the menu goes on; while the join eases in, the corners' radius of the moment
                 qreal bottomRadius = 0;
+                qreal shown = 1.0; // how much of the menu's sheet the button has, while the menu fades in
                 if (auto *animation = button->findChild<QVariantAnimation *>(QStringLiteral("_ng_join_animation"), Qt::FindDirectChildrenOnly);
                     animation && animation->state() == QAbstractAnimation::Running) {
                     bottomRadius = animation->currentValue().toReal();
+                    shown = radius > 0 ? qBound(0.0, 1.0 - bottomRadius / radius, 1.0) : 1.0;
                 }
                 const QRectF upper(rect.left(), rect.top(), rect.width(), rect.height() / 2);
                 const QRectF lower(rect.left(), rect.center().y(), rect.width(), rect.height() / 2);
@@ -699,10 +716,66 @@ public:
                 QPainterPath path = top.intersected(upperClip).united(bottom.intersected(lowerClip));
                 QPainter painter(button);
                 painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setCompositionMode(QPainter::CompositionMode_Clear);
-                painter.fillPath(path, Qt::black);
-                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                painter.fillPath(path, *m_sheet);
+                if (shown < 1.0) {
+                    // the menu is fading in: the button as it was at rest (its pill's veil), going, and the menu's
+                    // sheet over it, coming, at the menu's own pace. (The sheet came whole at once, with the menu
+                    // still nearly invisible under it: a click on the button, then the menu, two movements)
+                    if (button->property("ngPill").toBool() && ngAurora()) {
+                        painter.setOpacity(1.0 - shown);
+                        painter.fillPath(path, ngAuroraVeil(ngIsDark(QApplication::palette()), true));
+                    }
+                    painter.setOpacity(shown);
+                } else {
+                    painter.setCompositionMode(QPainter::CompositionMode_Clear);
+                    painter.fillPath(path, Qt::black);
+                    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                }
+                // The sheet and its grain are Breeze NG's to paint: the style paints the menu, and this button is one
+                // shape with it. (Until 2026-12-03 both were worked out here a second time, the colour, the tinge of
+                // the accent, the grain, and every change to the menus in the style left the button a tone or a grain
+                // apart from its menu until this copy was changed too; with packages of different days, always.)
+                // What follows it is only for another style, or a Breeze NG from before that day.
+                painter.save();
+                painter.setClipPath(path, Qt::IntersectClip);
+                const bool byStyle = QMetaObject::invokeMethod(QApplication::style(), "ngPaintJoinedSheet", Qt::DirectConnection, Q_ARG(QPainter *, &painter),
+                                                               Q_ARG(QRectF, QRectF(button->rect())), Q_ARG(QWidget *, button));
+                painter.restore();
+                if (!byStyle) {
+                    // the colour of the menu itself, as Breeze NG tells the button it joins: the one worked out here for
+                    // it went its own way every time the style changed how see-through a menu is. That one only where the
+                    // style says nothing (the first paint, another style)
+                    const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
+                    // (a solid colour told for a see-through sheet is not the menu's: the menu is glass here)
+                    painter.fillPath(path, told.isValid() && (told.alpha() < 255 || m_sheet->alpha() == 255) ? told : *m_sheet);
+                    // the grain of the menu (Breeze NG lays the windows' grain on its menus): the same noise, as dense as the
+                    // setting says. Without it the button was a smooth patch on a grained shape
+                    const int grain = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraGrain", 30), 100);
+                    if (grain > 0) {
+                        static QPixmap tile;
+                        static int tileGrain = -1;
+                        if (tile.isNull() || tileGrain != grain) {
+                            // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain; and as strong
+                            // as Breeze NG makes a menu's, ngMenuGrain there: the setting and 20)
+                            tileGrain = grain;
+                            const int reach = 2 + (grain + 20) / 10;
+                            QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
+                            quint32 seed = 0x9e3779b9u;
+                            for (int y = 0; y < image.height(); ++y) {
+                                QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+                                for (int x = 0; x < image.width(); ++x) {
+                                    seed ^= seed << 13;
+                                    seed ^= seed >> 17;
+                                    seed ^= seed << 5;
+                                    const int value = int(seed % quint32(2 * reach + 1)) - reach;
+                                    line[x] = value >= 0 ? qPremultiply(qRgba(255, 255, 255, value)) : qPremultiply(qRgba(0, 0, 0, -value));
+                                }
+                            }
+                            tile = QPixmap::fromImage(image);
+                        }
+                        painter.setClipPath(path);
+                        painter.drawTiledPixmap(button->rect(), tile);
+                    }
+                }
             }
         }
         return false;
@@ -710,6 +783,122 @@ public:
 
 private:
     const QColor *m_sheet;
+};
+
+// dolphin-ng: a choice that can be on with others (the filters of the recent list), as a word: nothing round it; off
+// it is dimmed, on it is in the accent, a little bolder, on a faint fill and with a tick before it. (The colours
+// come from the application's palette: this bar's own may be another one, and gave black on a dark window)
+class NgWordChip : public QAbstractButton
+{
+public:
+    NgWordChip(const QString &text, QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setText(text);
+        setCheckable(true);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setAttribute(Qt::WA_Hover);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    }
+
+    QSize sizeHint() const override
+    {
+        // (as wide as it is written: on, it is bolder and has its tick. The bar is laid out again when one is
+        // clicked, so the others make room)
+        QFont shown = font();
+        shown.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
+        return QSize(7 + (isChecked() ? 13 : 0) + QFontMetrics(shown).horizontalAdvance(label()) + 7, qMax(28, QFontMetrics(shown).height() + 10));
+    }
+
+    // (the desktop writes a keyboard accelerator into a button's text, "&Modified": not drawn here)
+    QString label() const
+    {
+        QString shown = text();
+        shown.replace(QLatin1String("&&"), QStringLiteral("\x01")).remove(QLatin1Char('&')).replace(QLatin1Char('\x01'), QLatin1Char('&'));
+        return shown;
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QPalette pal = QApplication::palette();
+        const bool dark = ngIsDark(pal);
+        const QColor ink = pal.color(QPalette::WindowText);
+        const QColor accent = ngAccent(pal.color(QPalette::Highlight), dark);
+        const bool hovered = underMouse();
+        const QRectF body = QRectF(rect()).adjusted(0.5, 2.5, -0.5, -2.5);
+        if (isChecked() || hovered) {
+            QColor fill = isChecked() ? accent : ink;
+            fill.setAlphaF(isChecked() ? (hovered ? 0.22 : 0.15) : 0.07);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fill);
+            painter.drawRoundedRect(body, 8, 8);
+        }
+        QFont f = font();
+        f.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
+        painter.setFont(f);
+        QColor textInk = isChecked() ? accent : ink;
+        textInk.setAlphaF(isChecked() ? 1.0 : (hovered ? 0.92 : 0.66));
+        qreal x = 7;
+        if (isChecked()) {
+            painter.setPen(QPen(accent, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            const qreal mid = height() / 2.0;
+            painter.drawPolyline(QPolygonF{QPointF(x, mid + 0.5), QPointF(x + 3.2, mid + 3.8), QPointF(x + 9, mid - 3.5)});
+            x += 13;
+        } else {
+            x = 7;
+        }
+        painter.setPen(textInk);
+        painter.drawText(QRectF(x, 0, width() - x, height()), Qt::AlignVCenter | Qt::AlignLeft, label());
+        if (hasFocus()) {
+            QColor ring = accent;
+            ring.setAlphaF(0.8);
+            painter.setPen(QPen(ring, 1.4));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(body, 8, 8);
+        }
+    }
+};
+
+// A hairline between two groups of such words
+class NgWordSeparator : public QWidget
+{
+public:
+    explicit NgWordSeparator(QWidget *parent)
+        : QWidget(parent)
+    {
+        setFixedSize(7, 28);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        QColor line = QApplication::palette().color(QPalette::WindowText);
+        line.setAlphaF(0.16);
+        painter.fillRect(QRectF(3, 7, 1, height() - 14), line);
+    }
+};
+
+// A menu that stays open while its boxes are ticked: several kinds are chosen in one go
+class NgStayMenu : public QMenu
+{
+public:
+    using QMenu::QMenu;
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        QAction *action = activeAction();
+        if (action && action->isCheckable() && action->isEnabled()) {
+            action->trigger();
+            return;
+        }
+        QMenu::mouseReleaseEvent(event);
+    }
 };
 
 class NgSortBar : public QWidget
@@ -838,6 +1027,11 @@ public:
             if (m_filter && !m_filter->text().isEmpty()) {
                 m_filter->clear(); // a new folder starts unfiltered
             }
+            // (into the list of what happened lately, or out of it: the bar is another one there, see rebuild())
+            const bool recent = recentStory();
+            if (recent != m_recentBar) {
+                rebuild();
+            }
         });
 
         connect(view, &DolphinView::sortRoleChanged, this, [this] {
@@ -895,6 +1089,10 @@ protected:
             QTimer::singleShot(0, this, [this] {
                 m_fitPending = false;
                 fitSorting();
+                // (the recent list's bar: more or fewer of its words fit now)
+                if (m_recentBar && recentStory() && recentFit() != m_recentFit) {
+                    rebuild();
+                }
             });
         }
     }
@@ -926,7 +1124,7 @@ private:
     bool m_sheetApplying = false;
     QColor m_openSheet; // Aurora: the sheet of an open menu's button, see NgOpenSheet (invalid: the style sheet paints it)
     // what the filter shows: everything, files only (no folders), or one NgKind::Category
-    enum { All = -1, FilesOnly = NgKind::CategoryCount };
+    enum { All = -1, FilesOnly = NgKind::CategoryCount, ByHand = 1000, OnItsOwn = 1001 };
 
     // The chips and the search box draw themselves, the same under every widget style: a translucent
     // pill for the checked one, a fainter one on hover, no outlines that depend on the style's hover tracking.
@@ -941,7 +1139,12 @@ private:
         const QColor menuSheet(qRound(window.red() * 0.7 + base.red() * 0.3), qRound(window.green() * 0.7 + base.green() * 0.3), qRound(window.blue() * 0.7 + base.blue() * 0.3));
         // the outline of a menu in Breeze NG: 10 % of ink (Soft), 16 % (Glass); the open button continues it
         const bool glass = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString()).contains(QLatin1String("Glass"));
-        const QString menuEdge = glass ? QStringLiteral("0.16") : QStringLiteral("0.10");
+        // (Aurora is glass too: Breeze NG draws its menus' edge at 16 % of ink. At 10 % the open button's edge was
+        // fainter than the edge of the menu it is one shape with: the menu looked edged, the button not)
+        // (dark Aurora: 8 %, as Breeze NG now draws the edge of a menu joined to its button, Helper::menuSheet)
+        // (Aurora, light: 0.34. The menu's own edge of ink at 16 % lies on its shadow and reads about twice as dark:
+        // measured on a screenshot, 161 for the menu's edge beside 196 for the button's at 16 %)
+        const QString menuEdge = ngAurora() ? (ngIsDark(palette) ? QStringLiteral("0.08") : QStringLiteral("0.34")) : glass ? QStringLiteral("0.16") : QStringLiteral("0.10");
         // Breeze NG Aurora: glass without rims. (The window's own look, which needs Breeze NG as the widget style too: with
         // the Aurora decoration and stock Breeze the open button was left see-through, the desktop showing through it)
         const bool aurora = ngAurora();
@@ -1026,13 +1229,30 @@ private:
             // (light schemes: frost, towards white and denser, as there)
             const qreal lift = dark ? 0.1 : 0.7;
             const QColor liftTo = dark ? inkColor : QColor(255, 255, 255);
-            const QColor lifted(qRound(window.red() * (1 - lift) + liftTo.red() * lift), qRound(window.green() * (1 - lift) + liftTo.green() * lift), qRound(window.blue() * (1 - lift) + liftTo.blue() * lift));
+            QColor lifted(qRound(window.red() * (1 - lift) + liftTo.red() * lift), qRound(window.green() * (1 - lift) + liftTo.green() * lift), qRound(window.blue() * (1 - lift) + liftTo.blue() * lift));
+            {
+                // (and a tinge of the accent, as Helper::menuSheet has since 2026-12-02: without it the open button
+                // stayed white under a menu tinged by the accent. As much as Breeze NG's setting says, AuroraMenuAccent)
+                const QColor tinge = ngAuroraAccent(palette, 1.0);
+                const qreal t = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraMenuAccent", 20), 60) / 100.0;
+                lifted = QColor(qRound(lifted.red() * (1 - t) + tinge.red() * t), qRound(lifted.green() * (1 - t) + tinge.green() * t), qRound(lifted.blue() * (1 - t) + tinge.blue() * t));
+            }
             const QString menuGlass = QStringLiteral("rgba(%1, %2, %3, %4)").arg(lifted.red()).arg(lifted.green()).arg(lifted.blue()).arg(QString::number((menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0, 'f', 2));
             Q_UNUSED(menuGlass)
             // (painted by NgOpenSheet, on the blur: the sheet's own rule only keeps the edge)
-            m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * (menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0));
+            // (as dense as Breeze NG makes a menu joined to its button, Helper::menuSheet: the menus' opacity, where
+            // "solid", the setting's default, means Aurora's own glass, 38 % dark and 72 % light; joined, never under
+            // 90 %. Solid was taken for solid here: with the default setting the button was an opaque block on a glass menu)
+            // (and since the evening of 2026-12-01 a joined menu is solid there, whatever the setting: so is its button)
+            const int joinedOpacity = 100;
+            Q_UNUSED(menuOpacity)
+            m_openSheet = QColor(lifted.red(), lifted.green(), lifted.blue(), qRound(255 * joinedOpacity / 100.0));
             sheet.replace(QStringLiteral("background: %1; border-color").arg(menuSheet.name()), QStringLiteral("background: transparent; border-color"));
             sheet.replace(QStringLiteral("border-bottom-color: %1;").arg(menuSheet.name()), QStringLiteral("border-bottom-color: transparent;"));
+            if (!dark) {
+                // (light schemes: Breeze NG's ink is a deep slate, not black, and so is the edge of its menus)
+                sheet.replace(QStringLiteral("background: transparent; border-color: rgba(0, 0, 0, %1)").arg(menuEdge), QStringLiteral("background: transparent; border-color: rgba(30, 42, 66, %1)").arg(menuEdge));
+            }
         } else {
             m_openSheet = QColor();
         }
@@ -1099,6 +1319,40 @@ public:
     QList<FilterEntry> filters() const
     {
         QList<FilterEntry> entries;
+        // The list of what happened lately in its own view: the kinds and their numbers are that view's (the files
+        // inside the operations count; the operations themselves are not a kind), and the rows that are on are the
+        // kinds chosen, here or in the bar
+        if (recentStory()) {
+            const auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
+            if (!recentView) {
+                return entries;
+            }
+            const QString names[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
+                                                          ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
+                                                          ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            static const char *const pictures[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip",
+                                                                        "video-x-generic", "application-json", "application-x-rpm", "unknown"};
+            const QList<int> counts = recentView->kindCounts();
+            const int kinds = m_view->property("_ng_recent_kinds").toInt();
+            int total = 0;
+            for (int count : counts) {
+                total += count;
+            }
+            if (total == 0) {
+                return entries;
+            }
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            entries.append({ngTr("All", "Tutti"), total, All, kinds == 0, QStringLiteral("view-grid")});
+            if (counts.at(NgKind::Folder) > 0 && counts.at(NgKind::Folder) < total) {
+                entries.append({ngTr("Files", "File"), total - counts.at(NgKind::Folder), FilesOnly, kinds == filesMask, QStringLiteral("text-plain")});
+            }
+            for (int i = 0; i < NgKind::CategoryCount; ++i) {
+                if (counts.at(i) > 0 || (kinds & (1 << i))) {
+                    entries.append({names[i], counts.at(i), i, kinds != filesMask && (kinds & (1 << i)), QString::fromLatin1(pictures[i])});
+                }
+            }
+            return entries;
+        }
         if (!m_view || m_total == 0 || m_total > 4000) {
             return entries;
         }
@@ -1118,11 +1372,62 @@ public:
     }
     void setFilter(int id)
     {
+        if (id == ByHand || id == OnItsOwn) {
+            // (not a filter of what is listed: the other of the two lists)
+            QUrl url(id == OnItsOwn ? QStringLiteral("ngrecent:/automatic") : QStringLiteral("ngrecent:/"));
+            url.setQuery(QStringLiteral("title=") + QString::fromLatin1(QUrl::toPercentEncoding(id == OnItsOwn ? ngTr("Automatic", "Automatici") : ngTr("Recent Files", "File recenti"))));
+            if (onOpenUrl && m_view && url.path() != (m_view->url().path().isEmpty() ? QStringLiteral("/") : m_view->url().path())) {
+                onOpenUrl(url);
+            }
+            return;
+        }
+        if (recentStory()) {
+            // (that view filters by kind itself: the item view underneath is left as it is)
+            const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
+            const int kinds = id == All ? 0 : id == FilesOnly ? filesMask : (id >= 0 && id < NgKind::CategoryCount) ? (1 << id) : 0;
+            m_view->setProperty("_ng_recent_kinds", kinds);
+            if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), kinds, m_view->property("_ng_recent_who").toInt());
+            }
+            rebuild();
+            return;
+        }
         setActive(id);
     }
+    std::function<void(const QUrl &)> onOpenUrl;
     std::function<void()> onFiltersChanged;
 
 private:
+    // whether the view shows the list of what happened lately in its own view (not the item view)
+    bool recentStory() const
+    {
+        return m_view && m_view->url().scheme() == QLatin1String("ngrecent") && !m_view->url().path().startsWith(QLatin1String("/op/"))
+            && ngSetting("RECENT_LOOK").toLower() != QLatin1String("classic");
+    }
+    bool m_recentBar = false;
+    bool m_recentRetry = false;
+    // the recent list's bar: how wide what is always there is, and each of the four kinds that are words while they fit
+    int m_recentFixedWidth = 0;
+    QList<int> m_recentKindWidths;
+    int m_recentFit = 4;
+    int recentFit() const
+    {
+        const int room = m_flow->geometry().width();
+        if (room <= 0) {
+            return m_recentKindWidths.size(); // (not laid out yet: the resize that follows asks again)
+        }
+        int used = m_recentFixedWidth, fit = 0;
+        for (const int width : m_recentKindWidths) {
+            if (used + width > room) {
+                break;
+            }
+            used += width;
+            ++fit;
+        }
+        return fit;
+    }
+    QPointer<NgRecentView> m_recentWatched;
+
     // A button that opens a menu: while the menu is open the button loses its own highlight and takes the colour
     // of the menu, so that the two read as one piece (the style joins them, see Breeze NG).
     void menuButton(QToolButton *button)
@@ -1487,6 +1792,160 @@ private:
             fitSorting();
         });
         if (!m_view) {
+            m_flow->invalidate();
+            return;
+        }
+        // The list of what happened lately in its own view (NgRecentView): there is nothing to sort, group or lay
+        // out. In the place of all that, well in sight, what to see: everything that was made or changed, only
+        // what is new, only what was modified, or what was only opened
+        m_recentBar = recentStory();
+        if (m_recentBar) {
+            auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
+            const int events = m_view->property("_ng_recent_events").toInt();
+            const int kinds = m_view->property("_ng_recent_kinds").toInt();
+            const int who = m_view->property("_ng_recent_who").toInt() == 0 ? 1 : m_view->property("_ng_recent_who").toInt();
+            auto choose = [this, who](int newEvents, int newKinds, int newWho = 0) {
+                newWho = newWho == 0 ? who : newWho;
+                m_view->setProperty("_ng_recent_events", newEvents);
+                m_view->setProperty("_ng_recent_kinds", newKinds);
+                m_view->setProperty("_ng_recent_who", newWho);
+                if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                    view->setFilters(newEvents, newKinds, newWho);
+                }
+                rebuild();
+            };
+            // Words, no frames: "Everything" clears; then what happened, by whom, and the kinds of file one looks
+            // for most; the other kinds in a menu
+            auto word = [this](const QString &text, bool on) {
+                auto *chip = new NgWordChip(text, this);
+                chip->setChecked(on);
+                m_flow->addWidget(chip);
+                return chip;
+            };
+            auto separator = [this] {
+                m_flow->addWidget(new NgWordSeparator(this));
+            };
+            m_sortPill = nullptr;
+            connect(word(ngTr("Everything", "Tutto"), events == 0 && kinds == 0), &QAbstractButton::clicked, this, [choose] {
+                choose(0, 0);
+            });
+            separator();
+            const struct {
+                int bit;
+                QString text;
+            } happened[] = {{1, ngTr("Created", "Creati")}, {2, ngTr("Modified", "Modificati")}, {4, ngTr("Opened", "Aperti")}};
+            for (const auto &one : happened) {
+                const int bit = one.bit;
+                connect(word(one.text, events & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+                    choose(events ^ bit, kinds);
+                });
+            }
+            separator();
+            // by whom: the user, or things that work on their own (a synchronisation, an updater, the desktop's own
+            // services; ng-fsevents tells them apart). One of the two is always on
+            connect(word(ngTr("By me", "Da me"), who & 1), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+                choose(events, kinds, (who ^ 1) == 0 ? 2 : (who ^ 1));
+            });
+            connect(word(ngTr("By others", "Da altri"), who & 2), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+                choose(events, kinds, (who ^ 2) == 0 ? 1 : (who ^ 2));
+            });
+            separator();
+            const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
+                                                           ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
+                                                           ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            // The kinds one looks for most are words as long as the bar has the room on one line; where it has not,
+            // they go into the menu of the other kinds, the last first, rather than onto a second line
+            const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
+            m_recentKindWidths.clear();
+            for (const NgKind::Category category : frequent) {
+                NgWordChip probe(labels[category], nullptr);
+                probe.setFont(font());
+                probe.setChecked(kinds & (1 << int(category)));
+                m_recentKindWidths.append(probe.sizeHint().width() + 4);
+            }
+            // (what is in the bar so far, each with the space after it; and the button of the menu, with room for a
+            // longer title than "Other kinds")
+            m_recentFixedWidth = 0;
+            for (int i = 0; i < m_flow->count(); ++i) {
+                if (QWidget *widget = m_flow->itemAt(i)->widget()) {
+                    m_recentFixedWidth += widget->sizeHint().width() + 4;
+                }
+            }
+            m_recentFixedWidth += 4 + QFontMetrics(font()).horizontalAdvance(ngTr("Other kinds: 9", "Altri tipi: 9")) + 44;
+            m_recentFit = recentFit();
+            for (int i = 0; i < m_recentFit; ++i) {
+                const int bit = 1 << int(frequent.at(i));
+                connect(word(labels[frequent.at(i)], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+                    choose(events, kinds ^ bit);
+                });
+            }
+            // the kinds asked for less often (and those that found no room): a menu of boxes, which says on its button
+            // what is chosen
+            const QList<NgKind::Category> rare = frequent.mid(m_recentFit) + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
+            auto rareTitle = [labels, rare](int chosenKinds) {
+                QStringList chosen;
+                for (const NgKind::Category category : rare) {
+                    if (chosenKinds & (1 << int(category))) {
+                        chosen.append(labels[category]);
+                    }
+                }
+                return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
+            };
+            auto *more = new QToolButton(this);
+            more->setAutoRaise(true);
+            more->setProperty("ngPill", true);
+            more->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            more->setPopupMode(QToolButton::InstantPopup);
+            more->setText(rareTitle(kinds));
+            auto *menu = new NgStayMenu(more);
+            for (const NgKind::Category category : rare) {
+                const int bit = 1 << int(category);
+                QAction *action = menu->addAction(labels[category]);
+                action->setCheckable(true);
+                action->setChecked(kinds & bit);
+                // (no rebuild of the bar here: the menu would go with it. The view is told, the button says what is on)
+                connect(action, &QAction::toggled, this, [this, more, rareTitle, bit](bool on) {
+                    const int now = on ? (m_view->property("_ng_recent_kinds").toInt() | bit) : (m_view->property("_ng_recent_kinds").toInt() & ~bit);
+                    m_view->setProperty("_ng_recent_kinds", now);
+                    if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
+                        view->setFilters(m_view->property("_ng_recent_events").toInt(), now, m_view->property("_ng_recent_who").toInt());
+                    }
+                    more->setText(rareTitle(now));
+                    more->setChecked(false);
+                });
+            }
+            more->setMenu(menu);
+            menuButton(more);
+            m_flow->addWidget(more);
+            // (the words of "Everything" and the rest follow what the menu did when it closes)
+            connect(menu, &QMenu::aboutToHide, this, [this, kinds] {
+                if (m_view && m_view->property("_ng_recent_kinds").toInt() != kinds) {
+                    QTimer::singleShot(0, this, [this] {
+                        rebuild();
+                    });
+                }
+            });
+            const int present = 0;
+            Q_UNUSED(present)
+            // the sidebar's filters show that view's kinds and numbers, which come a moment after the list (and its
+            // operations' files after that): they follow what it reads
+            if (recentView && recentView != m_recentWatched) {
+                m_recentWatched = recentView;
+                connect(recentView, &NgRecentView::contentChanged, this, [this] {
+                    if (m_recentBar && onFiltersChanged) {
+                        onFiltersChanged();
+                    }
+                });
+            } else if (!recentView && !m_recentRetry) {
+                // (the view is made a moment after the list is entered)
+                m_recentRetry = true;
+                QTimer::singleShot(250, this, [this] {
+                    m_recentRetry = false;
+                    if (recentStory()) {
+                        rebuild();
+                    }
+                });
+            }
             m_flow->invalidate();
             return;
         }
@@ -1861,7 +2320,7 @@ private:
                 current = label;
             }
             connect(action, &QAction::triggered, this, [this, what] {
-                setActive(what);
+                setFilter(what); // ("Yours" and "Automatic" are not kinds of file: they open the other recent list)
             });
         };
         for (const FilterEntry &filter : filters()) {
@@ -3452,6 +3911,36 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
         });
     }
     m_topLayout->addWidget(m_view, positionFor.view, 0);
+
+    // dolphin-ng: the list of what happened lately has a view of its own (NgRecentView: cards by day, operations that
+    // open in place), which stands in for the items while that list is on show. RECENT_LOOK=classic: the item view
+    auto showRecent = [this] {
+        const QUrl url = m_view->url();
+        const bool recent = url.scheme() == QLatin1String("ngrecent") && !url.path().startsWith(QLatin1String("/op/"))
+            && ngSetting("RECENT_LOOK").toLower() != QLatin1String("classic");
+        auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly);
+        if (recent && !recentView) {
+            recentView = new NgRecentView(m_view);
+            m_view->layout()->addWidget(recentView);
+            connect(recentView, &NgRecentView::folderRequested, this, [this](const QUrl &folder) {
+                setUrl(folder);
+            });
+        }
+        // (the item view goes on listing underneath: the filters, the status bar and the sidebar count on it)
+        if (auto *items = m_view->findChild<KItemListContainer *>()) {
+            items->setVisible(!recent);
+        }
+        if (recentView) {
+            recentView->setVisible(recent);
+            if (recent) {
+                recentView->setFilters(m_view->property("_ng_recent_events").toInt(), m_view->property("_ng_recent_kinds").toInt(),
+                                       m_view->property("_ng_recent_who").toInt());
+                recentView->setUrl(url);
+            }
+        }
+    };
+    connect(m_view, &DolphinView::urlChanged, this, showRecent);
+    QTimer::singleShot(0, this, showRecent);
     m_topLayout->addWidget(m_filterBar, positionFor.filterBar, 0);
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::FullWidth) {
         m_topLayout->addWidget(m_statusBar, positionFor.statusBar, 0);
@@ -3836,6 +4325,10 @@ QString DolphinViewContainer::placesText() const
 void DolphinViewContainer::reload()
 {
     view()->reload();
+    // (the list of what happened lately in its own view: read again too)
+    if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly); recentView && recentView->isVisible()) {
+        recentView->refresh();
+    }
     m_messageWidget->hide();
     m_statusBar->updateSpaceInfo();
 }
@@ -3868,6 +4361,12 @@ QString DolphinViewContainer::caption() const
     }
 
     KFilePlacesModel *placesModel = DolphinPlacesModelSingleton::instance().placesModel();
+
+    // dolphin-ng: the list of what happened lately is shown from the place "Recent Files": its name
+    if (url().scheme() == QLatin1String("ngrecent")) {
+        const QModelIndex place = placesModel->closestItem(QUrl(QStringLiteral("recentlyused:/files")));
+        return place.isValid() ? placesModel->text(place) : ngTr("Recent", "Recenti");
+    }
 
     QModelIndex url_index = placesModel->closestItem(url());
 
@@ -4612,6 +5111,9 @@ public:
         , m_open(std::move(open))
         , m_part(part)
     {
+        if (bar && m_open) {
+            bar->onOpenUrl = m_open; // ("Yours" and "Automatic" in the recent list are two lists, not a filter)
+        }
         setAttribute(Qt::WA_NoSystemBackground);
         setMouseTracking(true);
         setCursor(Qt::PointingHandCursor);
