@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      59739141f2b41cea27c563457b0819922d2ab378
+%global commit      8b2dc4801bdd2b169d2fccca4369160a45539b6f
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612031504
+%global snapdate    202612031843
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031843git8b2dc48-1
+- The open button's sheet is painted by Breeze NG: one colour, tinge and grain for a menu and its button
+- Menus: 20 % of the accent, a grain a little stronger than the windows'
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031504git5973914-1
 - The bar's buttons and their menus open as one movement
 
