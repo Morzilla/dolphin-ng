@@ -1104,7 +1104,9 @@ private:
         // (Aurora is glass too: Breeze NG draws its menus' edge at 16 % of ink. At 10 % the open button's edge was
         // fainter than the edge of the menu it is one shape with: the menu looked edged, the button not)
         // (dark Aurora: 8 %, as Breeze NG now draws the edge of a menu joined to its button, Helper::menuSheet)
-        const QString menuEdge = ngAurora() ? (ngIsDark(palette) ? QStringLiteral("0.08") : QStringLiteral("0.16")) : glass ? QStringLiteral("0.16") : QStringLiteral("0.10");
+        // (Aurora, light: 0.34. The menu's own edge of ink at 16 % lies on its shadow and reads about twice as dark:
+        // measured on a screenshot, 161 for the menu's edge beside 196 for the button's at 16 %)
+        const QString menuEdge = ngAurora() ? (ngIsDark(palette) ? QStringLiteral("0.08") : QStringLiteral("0.34")) : glass ? QStringLiteral("0.16") : QStringLiteral("0.10");
         // Breeze NG Aurora: glass without rims. (The window's own look, which needs Breeze NG as the widget style too: with
         // the Aurora decoration and stock Breeze the open button was left see-through, the desktop showing through it)
         const bool aurora = ngAurora();
