@@ -1218,10 +1218,10 @@ private:
             const QColor liftTo = dark ? inkColor : QColor(255, 255, 255);
             QColor lifted(qRound(window.red() * (1 - lift) + liftTo.red() * lift), qRound(window.green() * (1 - lift) + liftTo.green() * lift), qRound(window.blue() * (1 - lift) + liftTo.blue() * lift));
             {
-                // (and a tinge of the accent, 10 % dark and 12 % light, as Helper::menuSheet has since 2026-12-02: without
-                // it the open button stayed white under a menu tinged by the accent)
+                // (and a tinge of the accent, as Helper::menuSheet has since 2026-12-02: without it the open button
+                // stayed white under a menu tinged by the accent. As much as Breeze NG's setting says, AuroraMenuAccent)
                 const QColor tinge = ngAuroraAccent(palette, 1.0);
-                const qreal t = dark ? 0.10 : 0.12;
+                const qreal t = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraMenuAccent", 12), 60) / 100.0;
                 lifted = QColor(qRound(lifted.red() * (1 - t) + tinge.red() * t), qRound(lifted.green() * (1 - t) + tinge.green() * t), qRound(lifted.blue() * (1 - t) + tinge.blue() * t));
             }
             const QString menuGlass = QStringLiteral("rgba(%1, %2, %3, %4)").arg(lifted.red()).arg(lifted.green()).arg(lifted.blue()).arg(QString::number((menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0, 'f', 2));
