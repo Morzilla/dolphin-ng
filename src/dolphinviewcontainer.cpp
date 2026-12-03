@@ -743,9 +743,10 @@ public:
                     static QPixmap tile;
                     static int tileGrain = -1;
                     if (tile.isNull() || tileGrain != grain) {
-                        // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain)
+                        // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain; and as strong
+                        // as Breeze NG makes a menu's, ngMenuGrain there: 50 + twice the setting)
                         tileGrain = grain;
-                        const int reach = 2 + grain / 10;
+                        const int reach = 2 + (50 + 2 * grain) / 10;
                         QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
                         quint32 seed = 0x9e3779b9u;
                         for (int y = 0; y < image.height(); ++y) {
@@ -1221,7 +1222,7 @@ private:
                 // (and a tinge of the accent, as Helper::menuSheet has since 2026-12-02: without it the open button
                 // stayed white under a menu tinged by the accent. As much as Breeze NG's setting says, AuroraMenuAccent)
                 const QColor tinge = ngAuroraAccent(palette, 1.0);
-                const qreal t = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraMenuAccent", 30), 60) / 100.0;
+                const qreal t = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraMenuAccent", 20), 60) / 100.0;
                 lifted = QColor(qRound(lifted.red() * (1 - t) + tinge.red() * t), qRound(lifted.green() * (1 - t) + tinge.green() * t), qRound(lifted.blue() * (1 - t) + tinge.blue() * t));
             }
             const QString menuGlass = QStringLiteral("rgba(%1, %2, %3, %4)").arg(lifted.red()).arg(lifted.green()).arg(lifted.blue()).arg(QString::number((menuOpacity >= 100 ? 100 : qMax(menuOpacity, 30)) / 100.0, 'f', 2));
