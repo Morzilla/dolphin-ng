@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      ede80ff5f45aca728f2600c205c2a4ec87db6f60
+%global commit      eb179939eb072b46b6563ba6b9cc170510dfab60
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021824
+%global snapdate    202612031154
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031154giteb17993-1
+- Title row tabs: the current tab's pill coincides with the ends of the track
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612021824gitede80ff-1
 - Aurora: the windows' glass is 40 % by default, the panels' veil 5 %
 
