@@ -744,9 +744,9 @@ public:
                     static int tileGrain = -1;
                     if (tile.isNull() || tileGrain != grain) {
                         // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain; and as strong
-                        // as Breeze NG makes a menu's, ngMenuGrain there: 50 + twice the setting)
+                        // as Breeze NG makes a menu's, ngMenuGrain there: the setting and 20)
                         tileGrain = grain;
-                        const int reach = 2 + (50 + 2 * grain) / 10;
+                        const int reach = 2 + (grain + 20) / 10;
                         QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
                         quint32 seed = 0x9e3779b9u;
                         for (int y = 0; y < image.height(); ++y) {
