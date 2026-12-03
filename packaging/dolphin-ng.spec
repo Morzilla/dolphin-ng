@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      eb179939eb072b46b6563ba6b9cc170510dfab60
+%global commit      876494d9008d9150a0d6912ae8b4025b6c90fe64
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612031154
+%global snapdate    202612031308
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -134,6 +134,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031308git876494d-1
+- Aurora: the button of an open menu takes the menu's tinge of the accent
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612031154giteb17993-1
 - Title row tabs: the current tab's pill coincides with the ends of the track
 
