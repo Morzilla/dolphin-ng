@@ -2467,7 +2467,9 @@ void DolphinMainWindow::ngStyleTitleRow()
                                          // rim, white on Aurora's light glass)
                                          "QTabBar::tab { background: transparent; border: none; border-radius: 11px; margin: 0px 1px;"
                                          " padding: 2px 2px 2px 10px; min-height: 18px; color: %1; }"
-                                         "QTabBar::tab:first { margin-left: 2px; } QTabBar::tab:last { margin-right: 2px; }"
+                                         // (the first and the last tab reach the ends of the track: 2 px short of them, the current
+                                         // tab's pill did not coincide with the track's end, whose veil showed as a rim beside it)
+                                         "QTabBar::tab:first { margin-left: 0px; } QTabBar::tab:last { margin-right: 0px; }"
                                          "QTabBar::tab:hover:!selected { background: %2; }"
                                          "QTabBar::tab:selected { background: %3; color: %4; }")
                               .arg(app.color(QPalette::WindowText).name(), hover, onRgba, onText.name());
