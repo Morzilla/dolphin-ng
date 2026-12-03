@@ -651,11 +651,18 @@ static void ngAnimateJoin(QToolButton *button, bool open)
     if (!animation) {
         animation = new QVariantAnimation(button);
         animation->setObjectName(QStringLiteral("_ng_join_animation"));
-        animation->setDuration(160);
-        animation->setEasingCurve(QEasingCurve::OutCubic);
-        QObject::connect(animation, &QVariantAnimation::valueChanged, button, [button](const QVariant &value) {
+        QObject::connect(animation, &QVariantAnimation::valueChanged, button, [button, radius](const QVariant &value) {
             const QString own = button->property("_ng_own_sheet").toString();
-            button->setStyleSheet(own + QStringLiteral("QToolButton { border-bottom-left-radius: %1px; border-bottom-right-radius: %1px; }").arg(value.toReal(), 0, 'f', 1));
+            QString rule = QStringLiteral("border-bottom-left-radius: %1px; border-bottom-right-radius: %1px;").arg(value.toReal(), 0, 'f', 1);
+            if (ngAurora() && button->property("menuOpen").toBool()) {
+                // (opening: the edge comes with the sheet, at the pace of the menu's fade; whole at once it was a
+                // dark outline round a button that was not there yet)
+                const bool dark = ngIsDark(QApplication::palette());
+                const qreal t = radius > 0 ? qBound(0.0, 1.0 - value.toReal() / radius, 1.0) : 1.0;
+                rule += QStringLiteral(" border-color: rgba(%1, %2); border-bottom-color: transparent;")
+                            .arg(dark ? QStringLiteral("255, 255, 255") : QStringLiteral("30, 42, 66"), QString::number((dark ? 0.08 : 0.34) * t, 'f', 3));
+            }
+            button->setStyleSheet(own + QStringLiteral("QToolButton { %1 }").arg(rule));
         });
         QObject::connect(animation, &QVariantAnimation::finished, button, [button] {
             button->setStyleSheet(button->property("_ng_own_sheet").toString()); // (the bar's rules again)
@@ -665,6 +672,11 @@ static void ngAnimateJoin(QToolButton *button, bool open)
         from = animation->currentValue().toReal(); // (turned round halfway)
         animation->stop();
     }
+    // (opening: as KWin fades the menu in, linear over 150 ms at the normal speed, so that the button and its menu
+    // come as one movement; closing: the corners round off again in 160 ms)
+    const qreal speed = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE")).readEntry("AnimationDurationFactor", 1.0);
+    animation->setDuration(open ? qBound(1, qRound(150 * speed), 600) : 160);
+    animation->setEasingCurve(open ? QEasingCurve::Linear : QEasingCurve::OutCubic);
     animation->setStartValue(from);
     animation->setEndValue(open ? qreal(0) : radius);
     animation->start();
@@ -688,9 +700,11 @@ public:
                 const qreal radius = button->property("ngPill").toBool() ? 13 : 6; // (as the sheet's rules)
                 // square at the bottom, where the menu goes on; while the join eases in, the corners' radius of the moment
                 qreal bottomRadius = 0;
+                qreal shown = 1.0; // how much of the menu's sheet the button has, while the menu fades in
                 if (auto *animation = button->findChild<QVariantAnimation *>(QStringLiteral("_ng_join_animation"), Qt::FindDirectChildrenOnly);
                     animation && animation->state() == QAbstractAnimation::Running) {
                     bottomRadius = animation->currentValue().toReal();
+                    shown = radius > 0 ? qBound(0.0, 1.0 - bottomRadius / radius, 1.0) : 1.0;
                 }
                 const QRectF upper(rect.left(), rect.top(), rect.width(), rect.height() / 2);
                 const QRectF lower(rect.left(), rect.center().y(), rect.width(), rect.height() / 2);
@@ -702,9 +716,20 @@ public:
                 QPainterPath path = top.intersected(upperClip).united(bottom.intersected(lowerClip));
                 QPainter painter(button);
                 painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setCompositionMode(QPainter::CompositionMode_Clear);
-                painter.fillPath(path, Qt::black);
-                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                if (shown < 1.0) {
+                    // the menu is fading in: the button as it was at rest (its pill's veil), going, and the menu's
+                    // sheet over it, coming, at the menu's own pace. (The sheet came whole at once, with the menu
+                    // still nearly invisible under it: a click on the button, then the menu, two movements)
+                    if (button->property("ngPill").toBool() && ngAurora()) {
+                        painter.setOpacity(1.0 - shown);
+                        painter.fillPath(path, ngAuroraVeil(ngIsDark(QApplication::palette()), true));
+                    }
+                    painter.setOpacity(shown);
+                } else {
+                    painter.setCompositionMode(QPainter::CompositionMode_Clear);
+                    painter.fillPath(path, Qt::black);
+                    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                }
                 // the colour of the menu itself, as Breeze NG tells the button it joins: the one worked out here for
                 // it went its own way every time the style changed how see-through a menu is. That one only where the
                 // style says nothing (the first paint, another style)
