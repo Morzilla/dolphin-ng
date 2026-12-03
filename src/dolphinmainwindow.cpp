@@ -2535,8 +2535,8 @@ void DolphinMainWindow::ngApplyTextHalo()
     // (the sidebar's glass: Aurora's sidebar opacity, else the card's own; "where the contrast may be low" reckons the
     // worst case on it, see ngLowContrastOnGlass)
     const KConfigGroup breeze = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-    const int sidebarOpacity = m_ngAurora ? (breeze.readEntry("AuroraSidebarOpacity", -1) >= 0 ? breeze.readEntry("AuroraSidebarOpacity", -1)
-                                                                                                 : breeze.readEntry("AuroraBodyOpacity", 40))
+    const int sidebarOpacity = m_ngAurora ? (breeze.readEntry("AuroraSidebarOpacity", 50) >= 0 ? breeze.readEntry("AuroraSidebarOpacity", 50)
+                                                                                                 : breeze.readEntry("AuroraBodyOpacity", 60))
                                           : 100 - qBound(0, ngSettingInt("GLASS", 55), 100); // (GLASS: how much shows through)
     const bool glass = (m_ngAurora || !DolphinDockWidget::ngGlassPlain()) && !DolphinDockWidget::ngBareGlass()
         && (ngTextShadowMode() == 2 || (ngTextShadowMode() == 1 && ngLowContrastOnGlass(sidebarOpacity / 100.0)));

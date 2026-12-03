@@ -2156,13 +2156,13 @@ static bool s_ngAuroraFull = false;
 static bool s_ngAccentTint = true; // Breeze NG's "Text and light surfaces tinged by the accent" (AccentTint)
 
 static int s_ngTextShadow = -1; // -1: not read yet
-static int s_ngAuroraBodyOpacity = 40;
+static int s_ngAuroraBodyOpacity = 60;
 
 static void ngReadTextShadow(const KConfigGroup &common)
 {
     const QString mode = common.readEntry("TextShadow", QStringLiteral("LowContrast"));
     s_ngTextShadow = mode == QLatin1String("Never") ? 0 : mode == QLatin1String("Always") ? 2 : 1;
-    s_ngAuroraBodyOpacity = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
+    s_ngAuroraBodyOpacity = qBound(10, common.readEntry("AuroraBodyOpacity", 60), 100);
 }
 
 int ngTextShadowMode()
