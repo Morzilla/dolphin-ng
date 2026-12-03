@@ -730,39 +730,51 @@ public:
                     painter.fillPath(path, Qt::black);
                     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
                 }
-                // the colour of the menu itself, as Breeze NG tells the button it joins: the one worked out here for
-                // it went its own way every time the style changed how see-through a menu is. That one only where the
-                // style says nothing (the first paint, another style)
-                const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
-                // (a solid colour told for a see-through sheet is not the menu's: the menu is glass here)
-                painter.fillPath(path, told.isValid() && (told.alpha() < 255 || m_sheet->alpha() == 255) ? told : *m_sheet);
-                // the grain of the menu (Breeze NG lays the windows' grain on its menus): the same noise, as dense as the
-                // setting says. Without it the button was a smooth patch on a grained shape
-                const int grain = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraGrain", 30), 100);
-                if (grain > 0) {
-                    static QPixmap tile;
-                    static int tileGrain = -1;
-                    if (tile.isNull() || tileGrain != grain) {
-                        // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain; and as strong
-                        // as Breeze NG makes a menu's, ngMenuGrain there: the setting and 20)
-                        tileGrain = grain;
-                        const int reach = 2 + (grain + 20) / 10;
-                        QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
-                        quint32 seed = 0x9e3779b9u;
-                        for (int y = 0; y < image.height(); ++y) {
-                            QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
-                            for (int x = 0; x < image.width(); ++x) {
-                                seed ^= seed << 13;
-                                seed ^= seed >> 17;
-                                seed ^= seed << 5;
-                                const int value = int(seed % quint32(2 * reach + 1)) - reach;
-                                line[x] = value >= 0 ? qPremultiply(qRgba(255, 255, 255, value)) : qPremultiply(qRgba(0, 0, 0, -value));
+                // The sheet and its grain are Breeze NG's to paint: the style paints the menu, and this button is one
+                // shape with it. (Until 2026-12-03 both were worked out here a second time, the colour, the tinge of
+                // the accent, the grain, and every change to the menus in the style left the button a tone or a grain
+                // apart from its menu until this copy was changed too; with packages of different days, always.)
+                // What follows it is only for another style, or a Breeze NG from before that day.
+                painter.save();
+                painter.setClipPath(path, Qt::IntersectClip);
+                const bool byStyle = QMetaObject::invokeMethod(QApplication::style(), "ngPaintJoinedSheet", Qt::DirectConnection, Q_ARG(QPainter *, &painter),
+                                                               Q_ARG(QRectF, QRectF(button->rect())), Q_ARG(QWidget *, button));
+                painter.restore();
+                if (!byStyle) {
+                    // the colour of the menu itself, as Breeze NG tells the button it joins: the one worked out here for
+                    // it went its own way every time the style changed how see-through a menu is. That one only where the
+                    // style says nothing (the first paint, another style)
+                    const QColor told = button->property("_breeze_ng_joined_bg").value<QColor>();
+                    // (a solid colour told for a see-through sheet is not the menu's: the menu is glass here)
+                    painter.fillPath(path, told.isValid() && (told.alpha() < 255 || m_sheet->alpha() == 255) ? told : *m_sheet);
+                    // the grain of the menu (Breeze NG lays the windows' grain on its menus): the same noise, as dense as the
+                    // setting says. Without it the button was a smooth patch on a grained shape
+                    const int grain = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraGrain", 30), 100);
+                    if (grain > 0) {
+                        static QPixmap tile;
+                        static int tileGrain = -1;
+                        if (tile.isNull() || tileGrain != grain) {
+                            // (as ngGrainTile in Breeze NG's helper: the same numbers give the same grain; and as strong
+                            // as Breeze NG makes a menu's, ngMenuGrain there: the setting and 20)
+                            tileGrain = grain;
+                            const int reach = 2 + (grain + 20) / 10;
+                            QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
+                            quint32 seed = 0x9e3779b9u;
+                            for (int y = 0; y < image.height(); ++y) {
+                                QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+                                for (int x = 0; x < image.width(); ++x) {
+                                    seed ^= seed << 13;
+                                    seed ^= seed >> 17;
+                                    seed ^= seed << 5;
+                                    const int value = int(seed % quint32(2 * reach + 1)) - reach;
+                                    line[x] = value >= 0 ? qPremultiply(qRgba(255, 255, 255, value)) : qPremultiply(qRgba(0, 0, 0, -value));
+                                }
                             }
+                            tile = QPixmap::fromImage(image);
                         }
-                        tile = QPixmap::fromImage(image);
+                        painter.setClipPath(path);
+                        painter.drawTiledPixmap(button->rect(), tile);
                     }
-                    painter.setClipPath(path);
-                    painter.drawTiledPixmap(button->rect(), tile);
                 }
             }
         }
