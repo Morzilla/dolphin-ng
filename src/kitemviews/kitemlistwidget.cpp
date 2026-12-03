@@ -2162,7 +2162,9 @@ static void ngReadTextShadow(const KConfigGroup &common)
 {
     const QString mode = common.readEntry("TextShadow", QStringLiteral("LowContrast"));
     s_ngTextShadow = mode == QLatin1String("Never") ? 0 : mode == QLatin1String("Always") ? 2 : 1;
-    s_ngAuroraBodyOpacity = qBound(10, common.readEntry("AuroraBodyOpacity", 60), 100);
+    // (-1, the default: Breeze NG's preset of the scheme, 60 on a dark one and 40 on a light one)
+    const int body = common.readEntry("AuroraBodyOpacity", -1);
+    s_ngAuroraBodyOpacity = body < 0 ? (QGuiApplication::palette().color(QPalette::Window).lightnessF() < 0.5 ? 60 : 40) : qBound(10, body, 100);
 }
 
 int ngTextShadowMode()

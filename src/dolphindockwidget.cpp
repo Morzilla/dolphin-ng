@@ -719,11 +719,16 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         // thinned to it (or thickened, with the window's colour) before the veil
         {
             const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-            const int side = common.readEntry("AuroraSidebarOpacity", 50);
+            // (-1, the default of both: Breeze NG's presets of the scheme, sidebar 50 and window 60 on a dark one, 40
+            // and 40 on a light one)
+            const bool darkScheme = ngIsDark(palette());
+            const int sideSet = common.readEntry("AuroraSidebarOpacity", -1), bodySet = common.readEntry("AuroraBodyOpacity", -1);
+            const int side = sideSet < 0 ? (darkScheme ? 50 : 40) : sideSet;
+            const int body = bodySet < 0 ? (darkScheme ? 60 : 40) : bodySet;
             if (side >= 0) {
                 const QString theme = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString());
                 const bool lightGlass = theme.endsWith(QLatin1String("Light"), Qt::CaseInsensitive) && ngIsDark(palette());
-                const qreal window = qBound(10, common.readEntry("AuroraBodyOpacity", 60) - (lightGlass ? 22 : 0), 100) / 100.0;
+                const qreal window = qBound(10, body - (lightGlass ? 22 : 0), 100) / 100.0;
                 const qreal wanted = qBound(0, side, 100) / 100.0;
                 painter.save();
                 if (wanted < window) {
