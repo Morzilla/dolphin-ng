@@ -2164,7 +2164,14 @@ static void ngReadTextShadow(const KConfigGroup &common)
     s_ngTextShadow = mode == QLatin1String("Never") ? 0 : mode == QLatin1String("Always") ? 2 : 1;
     // (-1, the default: Breeze NG's preset of the scheme, 60 on a dark one and 40 on a light one)
     const int body = common.readEntry("AuroraBodyOpacity", -1);
-    s_ngAuroraBodyOpacity = body < 0 ? (QGuiApplication::palette().color(QPalette::Window).lightnessF() < 0.5 ? 60 : 40) : qBound(10, body, 100);
+    const bool darkScheme = QGuiApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
+    s_ngAuroraBodyOpacity = body < 0 ? (darkScheme ? 60 : 40) : qBound(10, body, 100);
+    // (the airier glass, Breeze NG's "Light" decoration themes on a dark scheme, is 22 points thinner: the same
+    // reckoning as the sidebar's own glass in DolphinDockWidget, or the shadow was judged for a denser glass than
+    // the one the text stands on)
+    if (darkScheme && KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString()).endsWith(QLatin1String("Light"), Qt::CaseInsensitive)) {
+        s_ngAuroraBodyOpacity = qBound(10, s_ngAuroraBodyOpacity - 22, 100);
+    }
 }
 
 int ngTextShadowMode()
