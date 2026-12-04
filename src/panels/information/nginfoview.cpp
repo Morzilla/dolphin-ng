@@ -2094,10 +2094,19 @@ void NgInfoView::restyle()
                                     .arg(accent.red())
                                     .arg(accent.green())
                                     .arg(accent.blue()));
+    // (Aurora: switched on, the full accent as Breeze NG's check boxes, tabs and sliders have it (the style's
+    // Helper::auroraFill), under a white pin. The palette's highlight is there the dark sheet of a selection: on a dark
+    // scheme the pinned button was a dark blue disc, 2026-12-04)
+    QColor pinOn = accent;
+    if (ngAurora()) {
+        float h, s, l;
+        ngAuroraAccent(palette, 1.0).getHslF(&h, &s, &l);
+        pinOn = QColor::fromHslF(h, s, palette.color(QPalette::Window).lightnessF() < 0.5 ? 0.60 : 0.52);
+    }
     m_pin->setStyleSheet(QStringLiteral("QToolButton { border: 0; border-radius: 12px; padding: 3px; }"
                                         "QToolButton:hover { background: rgba(%1, 0.12); }"
                                         "QToolButton:checked { background: %2; }")
-                             .arg(ink, accent.name()));
+                             .arg(ink, pinOn.name()));
     // the pin's glyph: the text colour, and the selection's text colour on the accent while pinned (it stayed dark on
     // the blue). Both states in one icon, the button picks by its checked state
     {
@@ -2114,7 +2123,7 @@ void NgInfoView::restyle()
         };
         QIcon pin;
         pin.addPixmap(tinted(palette.color(QPalette::WindowText)), QIcon::Normal, QIcon::Off);
-        pin.addPixmap(tinted(ngAurora() ? ngAuroraSelectionText(palette) : ngSelectionText(palette)), QIcon::Normal, QIcon::On);
+        pin.addPixmap(tinted(ngAurora() ? QColor(255, 255, 255) : ngSelectionText(palette)), QIcon::Normal, QIcon::On);
         m_pin->setIcon(pin);
     }
 }
