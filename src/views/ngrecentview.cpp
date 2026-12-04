@@ -367,8 +367,30 @@ void NgRecentView::reload()
         m_members.clear(); // (the operations may hold other files now: read again)
         m_membersAsked.clear();
         ++m_generation;
-        applyKinds();
-        Q_EMIT contentChanged();
+        // the files of every operation are read before the list is shown: shown at once, the list was laid out
+        // again at each operation's answer and moved for seconds on its first opening (2026-12-04). Shown anyway
+        // after a moment and a half if some answers are slow
+        m_childrenPending = 0;
+        for (const Entry &entry : std::as_const(m_listed)) {
+            if (entry.group) {
+                loadChildren(entry.id, entry.url);
+            }
+        }
+        if (m_childrenPending == 0) {
+            m_settling = false;
+            applyKinds();
+            Q_EMIT contentChanged();
+            return;
+        }
+        m_settling = true;
+        const int generation = m_generation;
+        QTimer::singleShot(1500, this, [this, generation] {
+            if (generation == m_generation && m_settling) {
+                m_settling = false;
+                applyKinds();
+                Q_EMIT contentChanged();
+            }
+        });
     });
 }
 
@@ -378,6 +400,7 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         return;
     }
     m_membersAsked.insert(id);
+    ++m_childrenPending;
     const int generation = m_generation; // (an answer to a question of before the last reload is not this list's)
     auto fresh = std::make_shared<QList<Entry>>();
     KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
@@ -402,10 +425,15 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         if (generation != m_generation || !m_membersAsked.contains(id)) {
             return; // (the list was read again meanwhile: asked anew)
         }
+        m_childrenPending = qMax(0, m_childrenPending - 1);
         std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
             return a.name.localeAwareCompare(b.name) < 0;
         });
         m_members.insert(id, *fresh);
+        if (m_settling && m_childrenPending > 0) {
+            return; // (a fresh list: shown once all its operations are in)
+        }
+        m_settling = false;
         applyKinds();
         Q_EMIT contentChanged();
     });

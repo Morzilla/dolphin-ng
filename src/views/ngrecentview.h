@@ -141,6 +141,10 @@ private:
     QPropertyAnimation *m_glide = nullptr; // the scrolling of showDay()
     QString m_folder; // only what is in this folder shows (see setFolder)
     int m_generation = 0; // goes up with every reload: answers about the members of an older list are dropped
+    // the files of the operations of a fresh list being read: the list is shown once they are all in (or after a
+    // moment), not again at each answer
+    int m_childrenPending = 0;
+    bool m_settling = false;
     static int whoOf(const QUrl &url);
     void leaveOut(const QString &line); // a line more in the file change service's exclusions of this user
     QUrl listUrl() const; // the list asked of ng-recent for m_who
