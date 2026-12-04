@@ -9,6 +9,7 @@
 #include <QAbstractScrollArea>
 #include <QDate>
 #include <QHash>
+#include <QMap>
 #include <QPixmap>
 #include <QSet>
 #include <QUrl>
@@ -47,6 +48,9 @@ public:
     /** how many files and folders of each NgKind::Category the list holds, the ones inside the operations too
      *  (before the filter by kind) */
     QList<int> kindCounts() const;
+    /** how many files and folders the list shows on each day, with the filters it has now: an operation counts for
+     *  its files (the calendar beside the list says these, 2026-12-04) */
+    QMap<QDate, uint> dayCounts() const;
     QUrl url() const;
     /** scrolls to what happened on @p day (to the nearest earlier day when the list has nothing of that one) */
     void showDay(const QDate &day);
@@ -59,6 +63,8 @@ Q_SIGNALS:
     void folderChanged();
     /** the list was read again: other kinds of file may be in it */
     void contentChanged();
+    /** what the list shows changed (read again, or filtered otherwise): see dayCounts() */
+    void shownChanged();
 
     /** a folder is to be shown (the folder of an operation, the one a file is in) */
     void folderRequested(const QUrl &url);

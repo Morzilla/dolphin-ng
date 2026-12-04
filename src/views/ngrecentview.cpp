@@ -287,6 +287,7 @@ void NgRecentView::applyKinds()
     }
     requestPreviews(m_entries);
     layoutRows();
+    Q_EMIT shownChanged();
 }
 
 static void readEntries(const KIO::UDSEntryList &list, QList<int> *hues, const std::function<void(const KIO::UDSEntry &, int)> &add)
@@ -437,6 +438,21 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         applyKinds();
         Q_EMIT contentChanged();
     });
+}
+
+QMap<QDate, uint> NgRecentView::dayCounts() const
+{
+    QMap<QDate, uint> days;
+    for (const Entry &entry : std::as_const(m_entries)) {
+        const QDate day = QDateTime::fromSecsSinceEpoch(entry.when).date();
+        if (!entry.group) {
+            ++days[day];
+        } else {
+            // (its files as the list shows them, once read; until then as many as ng-recent said it holds)
+            days[day] += entry.loaded ? uint(entry.children.size()) : uint(qMax(entry.listed, entry.count));
+        }
+    }
+    return days;
 }
 
 QList<int> NgRecentView::kindCounts() const

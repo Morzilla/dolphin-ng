@@ -83,6 +83,8 @@ private:
     void act(const Hit &hit);
 
     QMap<QDate, uint> m_days;
+    QPointer<NgRecentView> m_daysFrom; // the list whose days the calendar counts
+    void takeDaysFromList();
     QList<Seen> m_seen; // the latest first
     QMap<QDate, uint> m_listDays; // what the list itself has, by day
     QList<Seen> m_listSeen;
