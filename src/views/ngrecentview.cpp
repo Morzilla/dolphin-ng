@@ -31,6 +31,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QMimeDatabase>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QWheelEvent>
@@ -107,6 +108,22 @@ void paintSign(QPainter &painter, const QRectF &box, int hue, const QColor &ink)
     }
     painter.restore();
 }
+}
+
+// the icon of a file's type (by its name: quick, nothing read from the disk), or of a folder; a null icon when the
+// theme has none
+static QIcon ngTypeIcon(bool folder, const QString &name)
+{
+    if (folder) {
+        return QIcon::fromTheme(QStringLiteral("folder"));
+    }
+    static QMimeDatabase database;
+    const QMimeType type = database.mimeTypeForFile(name, QMimeDatabase::MatchExtension);
+    QIcon icon = QIcon::fromTheme(type.iconName());
+    if (icon.isNull()) {
+        icon = QIcon::fromTheme(type.genericIconName());
+    }
+    return icon;
 }
 
 NgRecentView::NgRecentView(QWidget *parent)
@@ -599,6 +616,11 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
             painter.setPen(QPen(faded(ink, 0.18), 1));
             painter.setBrush(Qt::NoBrush);
             painter.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+        } else if (const QIcon typeIcon = ngTypeIcon(entry.folder, entry.name.isEmpty() ? entry.path : entry.name); !typeIcon.isNull()) {
+            // the icon of its type from the icon theme, as everywhere else in Dolphin NG (2026-12-04: the dark sheet
+            // with the extension read as a row of black squares, whatever the type)
+            const qreal side = qMin(tile.width(), tile.height());
+            typeIcon.paint(&painter, QRectF(tile.center().x() - side / 2, tile.center().y() - side / 2, side, side).toRect());
         } else {
             painter.setPen(QPen(faded(ink, 0.14), 1));
             painter.setBrush(dark ? faded(QColor(0, 0, 0), 0.28) : faded(QColor(255, 255, 255), 0.75));
