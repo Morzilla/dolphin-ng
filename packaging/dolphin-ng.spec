@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      eb8626a6c49a8d029bec5c89586da2482d28fd9c
+%global commit      8b5aebb35725a136a11be5198326e1edb46dd52b
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612091119
+%global snapdate    202612101121
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
