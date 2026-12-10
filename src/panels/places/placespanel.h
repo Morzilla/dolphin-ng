@@ -52,6 +52,8 @@ protected:
 private:
     void ngLayoutBottom();
     void ngUpdateFade();
+    void ngApplyFade();
+    class QTimer *m_ngFadeDue = nullptr; // (the fade is brought up to date from the event loop, see ngUpdateFade())
     void ngPlaceScrollBar();
     class QScrollBar *m_ngOverlayBar = nullptr;
     class QGraphicsOpacityEffect *m_ngBarOpacity = nullptr;

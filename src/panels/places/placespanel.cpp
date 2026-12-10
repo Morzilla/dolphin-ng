@@ -1274,6 +1274,20 @@ private:
 
 void PlacesPanel::ngUpdateFade()
 {
+    // Never from inside what asked for it: the scroll bar's range and value change in the middle of a layout or of a
+    // paint, and the list's opacity effect was put on, or deleted, while the paint that was drawing through it was
+    // still running: a crash in QGraphicsOpacityEffect::draw (issue #24, 2026-12-10). Done once the event loop is back.
+    if (!m_ngFadeDue) {
+        m_ngFadeDue = new QTimer(this);
+        m_ngFadeDue->setSingleShot(true);
+        m_ngFadeDue->setInterval(0);
+        connect(m_ngFadeDue, &QTimer::timeout, this, &PlacesPanel::ngApplyFade);
+    }
+    m_ngFadeDue->start();
+}
+
+void PlacesPanel::ngApplyFade()
+{
     QScrollBar *bar = verticalScrollBar();
     const bool below = bar->value() < bar->maximum();
     const bool above = bar->value() > bar->minimum();
@@ -1302,13 +1316,14 @@ void PlacesPanel::ngUpdateFade()
         m_ngFadeTop->hide();
         m_ngFadeBottom->hide();
     }
+    auto *effect = qobject_cast<QGraphicsOpacityEffect *>(viewport()->graphicsEffect());
     if ((!below && !above) || live) {
-        if (viewport()->graphicsEffect()) {
-            viewport()->setGraphicsEffect(nullptr);
+        // (nothing to fade: the effect is switched off, not deleted. It stays for the next time, see ngUpdateFade)
+        if (effect && effect->isEnabled()) {
+            effect->setEnabled(false);
         }
         return;
     }
-    auto *effect = qobject_cast<QGraphicsOpacityEffect *>(viewport()->graphicsEffect());
     if (!effect) {
         effect = new QGraphicsOpacityEffect(viewport());
         effect->setOpacity(1.0);
@@ -1322,6 +1337,9 @@ void PlacesPanel::ngUpdateFade()
     mask.setColorAt(below ? 1.0 - fade : 1.0, Qt::black);
     mask.setColorAt(1.0, below ? Qt::transparent : Qt::black);
     effect->setOpacityMask(mask);
+    if (!effect->isEnabled()) {
+        effect->setEnabled(true);
+    }
 }
 
 // dolphin-ng: Qt's own scroll bar takes a column at the right edge of the panel, outside the glass card. It is
