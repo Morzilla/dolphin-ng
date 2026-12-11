@@ -462,6 +462,20 @@ QColor ngIconColor(const QString &iconName, const QPixmap &pixmap)
     return result;
 }
 
+// dolphin-ng: the colour of a folder icon that is named after one (folder-red…, what Dolphin's "Folder colour" writes
+// into a folder's .directory), Breeze's own; invalid for any other name
+static QColor ngNamedFolderColour(const QString &iconName)
+{
+    static const QHash<QString, QColor> named{
+        {QStringLiteral("folder-red"), QColor(0xeb, 0x0a, 0x42)},    {QStringLiteral("folder-orange"), QColor(0xf8, 0x94, 0x06)},
+        {QStringLiteral("folder-yellow"), QColor(0xf2, 0xcb, 0x40)}, {QStringLiteral("folder-green"), QColor(0x3b, 0xad, 0x7e)},
+        {QStringLiteral("folder-cyan"), QColor(0x21, 0xbb, 0xd7)},   {QStringLiteral("folder-blue"), QColor(0x41, 0x83, 0xd7)},
+        {QStringLiteral("folder-violet"), QColor(0x8e, 0x44, 0xad)}, {QStringLiteral("folder-magenta"), QColor(0xb5, 0x00, 0x6a)},
+        {QStringLiteral("folder-brown"), QColor(0x8b, 0x60, 0x39)},  {QStringLiteral("folder-grey"), QColor(0xa7, 0xaf, 0xb4)},
+        {QStringLiteral("folder-black"), QColor(0x55, 0x55, 0x55)}};
+    return named.value(iconName);
+}
+
 // dolphin-ng: the two buttons shown on the hovered row, "Open" and a menu with everything else
 class NgRowActions : public QGraphicsWidget
 {
@@ -3055,6 +3069,8 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             if (isDir) {
                 if (const int special = ngSpecialFolder(values.value("url").toUrl().toLocalFile())) {
                     m_ngTint = ngAccent(ngSpecialFolderColour(special), darkScheme);
+                } else if (const QColor colour = ngNamedFolderColour(iconName); colour.isValid()) {
+                    m_ngTint = ngAccent(colour, darkScheme); // (a folder given a colour: see the cards, issue #25)
                 }
             }
             if (!m_ngIcon.isNull() && !m_ngIconFaded && !m_ngPlainRow) { // (the plain Details view shows the icon as it is)
@@ -4423,6 +4439,25 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             // (its hue made vivid as Aurora's accent is: a scheme's own highlight is often a dull blue, which on a
             // dark scheme gave grey folders)
             m_ngTint = ngAccent(ngAuroraAccent(QGuiApplication::palette(), 1.0), darkScheme);
+            // A folder given a colour (Dolphin's "Folder colour" in the context menu writes folder-red and the like
+            // into its .directory): that colour. Every folder took the accent, and a colour set that way did not
+            // show (issue #25). By the icon's name, with Breeze's colours: an icon theme that has no coloured
+            // folders, as NeoLine and Aurora, answers the name with its plain folder, a grey one (seen 2026-12-11).
+            // A folder with any other icon of its own takes that icon's main colour when it has one, as the rows do.
+            const QString folderIcon = values.value("iconName").toString();
+            static const QSet<QString> plain{QStringLiteral("folder"), QStringLiteral("folder-open"), QStringLiteral("inode-directory")};
+            if (const QColor colour = ngNamedFolderColour(folderIcon); colour.isValid()) {
+                m_ngTint = ngAccent(colour, darkScheme);
+            } else if (!folderIcon.isEmpty() && !plain.contains(folderIcon)) {
+                static QHash<QString, QColor> chosen; // (by icon name: the icon is not loaded again at every repaint)
+                auto known = chosen.constFind(folderIcon);
+                if (known == chosen.constEnd()) {
+                    known = chosen.insert(folderIcon, ngIconColor(folderIcon, QIcon::fromTheme(folderIcon).pixmap(QSize(32, 32), dpr)));
+                }
+                if (known->isValid() && known->hslSaturationF() >= 0.25) { // (a grey icon says no colour: the accent stays)
+                    m_ngTint = ngAccent(*known, darkScheme);
+                }
+            }
         }
     }
 
