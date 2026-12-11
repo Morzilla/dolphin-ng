@@ -171,6 +171,10 @@ public:
     // widgets below are. Settled after the resize, a button that had just got its name back pushed its neighbour
     // onto a second line for a moment (2026-12-11).
     std::function<void(int)> beforeLayout;
+    // The width a widget will have at that width of the layout, or -1 for its own: what beforeLayout is about to
+    // make of it. Asked how tall it would be at a width, the layout answers with these too (a review's finding: it
+    // answered with the buttons as they were, and the bar was given a second row for a moment).
+    std::function<int(QWidget *, int)> widthAt;
     void setGeometry(const QRect &rect) override
     {
         if (beforeLayout && !m_inBefore) {
@@ -277,7 +281,7 @@ private:
                     ++last; // a hidden widget: no room, no spacing
                     continue;
                 }
-                const QSize hint = hintOf(m_items.at(last));
+                const QSize hint = hintIn(m_items.at(last), area.width());
                 if (last > i && x + hint.width() > area.right() + 1) {
                     break;
                 }
@@ -291,7 +295,7 @@ private:
                     if (absent(m_items.at(k))) {
                         continue;
                     }
-                    const QSize hint = hintOf(m_items.at(k));
+                    const QSize hint = hintIn(m_items.at(k), area.width());
                     m_items.at(k)->setGeometry(QRect(x, y + (lineHeight - hint.height()) / 2, hint.width(), hint.height()));
                     x += hint.width() + m_hSpacing;
                 }
@@ -302,6 +306,17 @@ private:
         return y - m_vSpacing - rect.y() + margins.bottom();
     }
 
+    QSize hintIn(QLayoutItem *item, int room) const
+    {
+        QSize hint = hintOf(item);
+        if (widthAt && item->widget()) {
+            const int width = widthAt(item->widget(), room);
+            if (width >= 0) {
+                hint.setWidth(width);
+            }
+        }
+        return hint;
+    }
     // a widget's own fixed size counts (the item's cached hint missed a height fixed later: the sort pill)
     static QSize hintOf(QLayoutItem *item)
     {
@@ -1007,6 +1022,13 @@ public:
             if (!m_recentBar && m_sortCompact) {
                 fitNames(room);
             }
+        };
+        m_flow->widthAt = [this](QWidget *widget, int room) {
+            auto *button = qobject_cast<QToolButton *>(widget);
+            if (m_recentBar || !m_sortCompact || !button || !namedButtons().contains(button)) {
+                return -1;
+            }
+            return itemWidth(button, !bareAt(room).contains(button));
         };
         m_flow->setContentsMargins(0, 0, 0, 0);
         row->addLayout(m_flow, 1);
@@ -1835,7 +1857,8 @@ public:
         const char *widthKey = withName ? "_ng_width_named" : "_ng_width_icon";
         const char *forKey = withName ? "_ng_width_named_for" : "_ng_width_icon_for";
         const bool showsName = button->toolButtonStyle() != Qt::ToolButtonIconOnly;
-        if (showsName != withName && button->property(forKey).toString() == button->text() && button->property(widthKey).toInt() > 0) {
+        const QString measuredFor = button->text() + QLatin1Char('\n') + button->font().key(); // (another font: other widths)
+        if (showsName != withName && button->property(forKey).toString() == measuredFor && button->property(widthKey).toInt() > 0) {
             return button->property(widthKey).toInt();
         }
         const Qt::ToolButtonStyle shown = button->toolButtonStyle();
@@ -1847,13 +1870,13 @@ public:
             button->setToolButtonStyle(shown);
         }
         button->setProperty(widthKey, width);
-        button->setProperty(forKey, button->text());
+        button->setProperty(forKey, measuredFor);
         return width;
     }
     // Which of those buttons keep their name at this width of the bar's flow: all of them while the line fits; in the
     // narrow form the groups, the filters, the cards and the sorting lose it one after the other until it does
     // (their names are in the tooltips). Asked by the layout as it places them (NgFlowLayout::beforeLayout).
-    void fitNames(int room)
+    QList<QToolButton *> bareAt(int room)
     {
         const QList<QToolButton *> named = namedButtons();
         const bool compact = m_sortCompact && !m_sortCompact->isHidden();
@@ -1876,6 +1899,12 @@ public:
                 }
             }
         }
+        return bare;
+    }
+    void fitNames(int room)
+    {
+        const QList<QToolButton *> named = namedButtons();
+        const QList<QToolButton *> bare = bareAt(room);
         for (QToolButton *button : named) {
             if (!button) {
                 continue;
@@ -2070,9 +2099,15 @@ private:
                     chips.append(chip);
                 }
                 m_recentFit = chips.size();
-                // (the boxes and the title a moment later: not from inside the layout's own pass)
+                // (the boxes at once, so that a kind is never without both its word and its box, a review's
+                // finding; the title a moment later: it changes the button's width, not from inside the pass)
                 m_flow->setOptional(chips, more, moreWidth, [this](int fit) {
                     m_recentFit = fit;
+                    for (int i = 0; i < m_recentKindActions.size(); ++i) {
+                        if (m_recentKindActions.at(i)) {
+                            m_recentKindActions.at(i)->setVisible(i >= fit);
+                        }
+                    }
                     QTimer::singleShot(0, this, [this] {
                         applyRecentFit();
                     });
