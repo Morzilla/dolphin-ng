@@ -29,6 +29,7 @@
 #include <KWindowSystem>
 #include <KX11Extras>
 
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QtMath>
@@ -75,12 +76,35 @@ int ngEnvInt(const char *name, int fallback)
 // window position on screen. DOLPHIN_NG_GLASS_MODE=live: the card is a hole showing the compositor's real blur.
 
 // The image behind the glass: DOLPHIN_NG_GLASS_IMAGE, else the Plasma wallpaper of that screen.
+static QString ngBackdropPathNow(const QScreen *screen);
+
 QString ngBackdropPath(const QScreen *screen)
 {
+    // Asked at every paint of the panel (it is part of the key of the kept picture). Looking it up reads the whole of
+    // Plasma's configuration of the desktops from the disk: a fifth of the time of a resize step went there, measured
+    // (2026-12-11). Looked up again every few seconds: a new wallpaper shows in the glass a moment later.
+    // (an image set in our own settings is read at every paint, as the other settings are: kept for those seconds
+    // too, the one just chosen in the settings would not show at the repaint the settings ask for, a review's finding)
     const QString custom = ngSetting("GLASS_IMAGE");
     if (!custom.isEmpty()) {
         return custom;
     }
+    struct Known {
+        QString path;
+        qint64 at = 0;
+    };
+    static QHash<QString, Known> known;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    Known &one = known[screen ? screen->name() : QString()];
+    if (one.at == 0 || now - one.at > 4000) {
+        one.path = ngBackdropPathNow(screen);
+        one.at = now;
+    }
+    return one.path;
+}
+
+static QString ngBackdropPathNow(const QScreen *screen)
+{
     // Plasma numbers its screens with the primary one first
     int screenId = 0;
     if (screen != QGuiApplication::primaryScreen()) {
@@ -253,19 +277,25 @@ QList<QColor> ngLavaColours(const QPixmap &backdrop, QColor *base)
     return colours;
 }
 
-// A blurred copy of the backdrop for `screen`, at a quarter of the screen resolution (it is drawn scaled up).
-// Null if there is no usable image.
+// A blurred copy of the backdrop for `screen`, in the screen's own pixels. Null if there is no usable image.
 QPixmap ngBackdrop(const QScreen *screen)
 {
-    static QHash<QString, QPixmap> cache;
+    // One picture a screen, the last asked for: a picture of the size of the screen for every wallpaper and every
+    // strength of the blur ever asked for would stay for the life of the program (a review's finding: dragging the
+    // blur's slider alone asks for dozens)
+    struct Kept {
+        QString key;
+        QPixmap picture;
+    };
+    static QHash<QString, Kept> cache;
     const QSize screenSize = screen->geometry().size();
     const int blur = qBound(0, ngSettingInt("GLASS_BLUR", 45), 100); // how soft the backdrop is
     const QString path = ngBackdropPath(screen);
     const QString key = screen->name() + QLatin1Char(':') + QString::number(screenSize.width()) + QLatin1Char('x') + QString::number(screenSize.height())
         + QLatin1Char(':') + QString::number(blur) + QLatin1Char(':') + path;
-    const auto cached = cache.constFind(key);
-    if (cached != cache.constEnd()) {
-        return *cached;
+    const auto cached = cache.constFind(screen->name());
+    if (cached != cache.constEnd() && cached->key == key) {
+        return cached->picture;
     }
 
     QPixmap result;
@@ -285,10 +315,15 @@ QPixmap ngBackdrop(const QScreen *screen)
             image = image.copy(crop.intersected(image.rect()));
             image = image.scaled(tiny * 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
             image = image.scaled(screenSize / 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            // Kept at the size it is shown, in the screen's own pixels: the panel copies its part of it. Kept at a
+            // quarter of the screen, it was enlarged four times, smoothly, at every paint of the panel: the largest
+            // single cost left in a resize step, measured (2026-12-11). Some 16 MiB for a screen of 2560 x 1600.
+            const qreal ratio = screen->devicePixelRatio();
+            image = image.scaled((QSizeF(screenSize) * ratio).toSize(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32);
             result = QPixmap::fromImage(image);
         }
     }
-    cache.insert(key, result);
+    cache.insert(screen->name(), Kept{key, result});
     return result;
 }
 }
@@ -667,6 +702,10 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         const QPointF onScreen = QPointF(mapToGlobal(card.topLeft().toPoint()) - currentScreen->geometry().topLeft());
         const qreal factor = qreal(backdrop.width()) / currentScreen->geometry().width();
         QRectF source(onScreen * factor, card.size() * factor);
+        const bool still = ngSetting("GLASS_MOTION").toLower() != QLatin1String("drift");
+        if (still) {
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false); // (pixel for pixel: nothing to smooth)
+        }
         if (ngSetting("GLASS_MOTION").toLower() == QLatin1String("drift")) {
             // GLASS_MOTION=drift: the picture breathes (zooms in and out a little) and drifts, very slowly
             if (!m_lavaTimer) {
