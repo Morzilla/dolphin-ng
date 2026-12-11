@@ -1658,7 +1658,12 @@ public:
             // narrower still: the buttons on the right with a name (new folder, split, stash) keep only their icon
             // too; the name stays in the tooltip. (Their width is in the room above: checked with the names on, so
             // that the names come back only when they fit)
-            const bool trailingIcons = compact && (m_trailingIconsOnly ? compactNeeded + m_trailingTextWidth + 20 > room : compactNeeded > room);
+            // (the room there is with all of them shown: while they are hidden, below, `room` counts only the menu.
+            // Asked against that, the names "fitted" as soon as the buttons were hidden, which showed the buttons
+            // again, which did not fit, at every pass: in a band of widths the bar flickered between the two, the
+            // groups button losing and getting its name with them, 2026-12-11)
+            int roomShown = room - (m_trailingOverflow ? m_trailingHiddenWidth : 0);
+            const bool trailingIcons = compact && (m_trailingIconsOnly ? compactNeeded + m_trailingTextWidth + 20 > roomShown : compactNeeded > roomShown);
             if (trailingIcons != m_trailingIconsOnly) {
                 const int before = m_trailing->sizeHint().width();
                 for (QToolButton *button : m_trailing->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly)) {
@@ -1672,12 +1677,13 @@ public:
                 m_trailing->layout()->activate();
                 if (trailingIcons) {
                     m_trailingTextWidth = before - m_trailing->sizeHint().width(); // what the names took
+                    roomShown += m_trailingTextWidth; // (and gave back, for the question below)
                 }
                 m_trailingIconsOnly = trailingIcons;
             }
             // narrowest: the buttons on the right go but the last (the menu, where their actions are still found),
             // so that the bar stays one row and does not wrap into a jumble of buttons
-            const bool overflow = trailingIcons && (m_trailingOverflow ? compactNeeded + m_trailingHiddenWidth + 20 > room : compactNeeded > room);
+            const bool overflow = trailingIcons && (m_trailingOverflow ? compactNeeded + 20 > roomShown : compactNeeded > roomShown);
             if (overflow != m_trailingOverflow) {
                 const int before = m_trailing->sizeHint().width();
                 const auto buttons = m_trailing->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
