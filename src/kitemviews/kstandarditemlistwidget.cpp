@@ -850,6 +850,7 @@ KStandardItemListWidget::KStandardItemListWidget(KItemListWidgetInformant *infor
     connect(NgActivity::self(), &NgActivity::changed, this, [this] {
         const QUrl url = data().value("url").toUrl();
         if (m_ngShowedActivity || m_ngShowedFamily || NgActivity::self()->contains(url) || !NgActivity::self()->familyOf(url).isEmpty()) {
+            m_ngLivePicture = QPixmap(); // (the picture of a resize, see resizeEvent(): it does not show this)
             update();
         }
     });
@@ -961,7 +962,9 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
     }
     // dolphin-ng: a card that only changed its size, in a window being resized (see resizeEvent()): its last picture,
     // drawn at the new size
-    if (m_ngLive && !m_ngLiveInside) {
+    // (not one that moves or answers the pointer: the card under it, with its buttons, and one showing work in
+    // progress are painted as ever, a review's finding)
+    if (m_ngLive && !m_ngLiveInside && ngLiveStill()) {
         const QRectF bounds = boundingRect();
         if (!m_dirtyLayout && !m_dirtyContent && !m_ngLivePicture.isNull()) {
             const bool smooth = painter->testRenderHint(QPainter::SmoothPixmapTransform);
@@ -2218,7 +2221,7 @@ void KStandardItemListWidget::resizeEvent(QGraphicsSceneResizeEvent *event)
     const bool clean = !m_dirtyLayout && !m_dirtyContent;
     KItemListWidget::resizeEvent(event);
     static const bool allowed = ngSetting("LIVE_RESIZE").toLower() != QLatin1String("off"); // (DOLPHIN_NG_LIVE_RESIZE=off: as it was)
-    if (allowed && m_layout == CardsLayout && (clean || m_ngLive) && isVisible() && !event->oldSize().isEmpty()) {
+    if (allowed && m_layout == CardsLayout && (clean || m_ngLive) && isVisible() && !event->oldSize().isEmpty() && ngLiveStill()) {
         m_ngLive = true;
         ngLiveWidgets()->insert(this, this);
         ngLiveTimer()->start();
@@ -2234,6 +2237,11 @@ void KStandardItemListWidget::resizeEvent(QGraphicsSceneResizeEvent *event)
     }
 
     m_dirtyLayout = true;
+}
+
+bool KStandardItemListWidget::ngLiveStill() const
+{
+    return !isHovered() && m_ngReveal <= 0 && !m_ngShowedActivity && !m_ngShowedFamily;
 }
 
 void KStandardItemListWidget::ngLiveEnd()
@@ -2347,6 +2355,11 @@ void KStandardItemListWidget::triggerCacheRefreshing()
 {
     if ((!m_dirtyContent && !m_dirtyLayout) || index() < 0) {
         return;
+    }
+    // dolphin-ng: asked from outside a paint too (a question about what is under the pointer): the picture of a
+    // resize is of what was there before, and the flags that would tell are cleared below (a review's finding)
+    if (!m_ngLiveInside) {
+        m_ngLivePicture = QPixmap();
     }
 
     refreshCache();

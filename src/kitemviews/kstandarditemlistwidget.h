@@ -308,6 +308,7 @@ private:
     QPixmap m_ngLivePicture;
     QSizeF m_ngLiveSize;
     void ngLiveEnd();
+    bool ngLiveStill() const;
     friend void ngLiveSettle();
     QSet<QByteArray> m_dirtyContentRoles;
 
