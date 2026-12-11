@@ -166,8 +166,19 @@ public:
     {
         return doLayout(QRect(0, 0, width, 0), true);
     }
+    // Called with the width the layout is about to place its widgets in, before it does: what the owner shortens
+    // to fit (buttons that keep only their icon) is settled in the same pass that places them, as the optional
+    // widgets below are. Settled after the resize, a button that had just got its name back pushed its neighbour
+    // onto a second line for a moment (2026-12-11).
+    std::function<void(int)> beforeLayout;
     void setGeometry(const QRect &rect) override
     {
+        if (beforeLayout && !m_inBefore) {
+            m_inBefore = true;
+            const QMargins margins = contentsMargins();
+            beforeLayout(rect.width() - margins.left() - margins.right());
+            m_inBefore = false;
+        }
         // (the words that are there only while they fit are shown or hidden first: that invalidates the layout,
         // which is laid out right below, with them as they are now)
         if (!m_optional.isEmpty()) {
@@ -307,6 +318,7 @@ private:
     QPointer<QWidget> m_keeper;
     int m_keeperWidth = 0;
     int m_fit = -1;
+    bool m_inBefore = false;
     std::function<void(int)> m_onFit;
 };
 
@@ -991,6 +1003,11 @@ public:
         m_leading->hide();
         row->addWidget(m_leading, 0, Qt::AlignTop);
         m_flow = new NgFlowLayout(nullptr, 4, 4);
+        m_flow->beforeLayout = [this](int room) {
+            if (!m_recentBar && m_sortCompact) {
+                fitNames(room);
+            }
+        };
         m_flow->setContentsMargins(0, 0, 0, 0);
         row->addLayout(m_flow, 1);
         // this folder has a view of its own (its look of cards, its sorting or groups): an icon on the right says so,
@@ -1686,13 +1703,6 @@ public:
         const auto done = qScopeGuard([this] {
             m_fitting = false;
         });
-        // (what one line needs is measured below with every name on: measured with the names the last pass took
-        // away, the answer depended on that pass, which is how a bar comes to flip between two forms)
-        for (QToolButton *button : {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())}) {
-            if (button) {
-                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            }
-        }
         const QMargins margins = layout()->contentsMargins();
         // the search box counts only while it is in this bar (the window may have moved it next to the location
         // bar); the buttons moved here from the tool bar (split, stash, the menu...) always count
@@ -1717,7 +1727,9 @@ public:
             if (!widget || widget == m_sortCompact) {
                 continue;
             }
-            needed += qMax(widget->sizeHint().width(), widget->minimumWidth()) + spacing;
+            // (with every name on, whatever the buttons show now: measured with the names the last pass had taken
+            // away, the answer depended on that pass, which is how a bar comes to flip between two forms)
+            needed += itemWidth(widget, true) + spacing;
         }
         // a margin both ways, so that a width on the edge does not flip between the two forms
         const bool wasCompact = m_sortCompact->isVisible();
@@ -1739,7 +1751,7 @@ public:
                 if (!widget || widget == m_sortPill || widget == m_sortCaption) {
                     continue;
                 }
-                const int width = widget == m_groups ? m_groupsTextWidth : m_gaps.contains(widget) ? 6 : qMax(widget->sizeHint().width(), widget->minimumWidth());
+                const int width = m_gaps.contains(widget) ? 6 : itemWidth(widget, true);
                 compactNeeded += width + spacing;
             }
             // narrower still: the buttons on the right with a name (new folder, split, stash) keep only their icon
@@ -1802,39 +1814,82 @@ public:
         if (property("_ng_lead_pill").toBool() != compact) {
             setProperty("_ng_lead_pill", compact);
         }
-        // and if the one line is still too wide: the groups, the filters, the cards and the sorting keep only their
-        // icon, one after the other, until it fits (their names are in the tooltips)
-        const QList<QToolButton *> named = {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())};
-        for (QToolButton *button : named) {
-            if (button) {
-                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        // (and if the one line is still too wide, the groups, the filters, the cards and the sorting keep only their
+        // icon: fitNames(), asked by the layout when it places them, right after this)
+        m_flow->invalidate();
+    }
+
+    // A widget of the bar as wide as the layout will find it; one of the four buttons that can lose their name, with
+    // the name or without, whichever it shows now (the other width is remembered from when it showed it, or looked
+    // at once by switching: a switch at every pass would ask for a layout pass, which would ask here again)
+    QList<QToolButton *> namedButtons() const
+    {
+        return {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())};
+    }
+    int itemWidth(QWidget *widget, bool withName)
+    {
+        auto *button = qobject_cast<QToolButton *>(widget);
+        if (!button || !namedButtons().contains(button)) {
+            return widget->sizeHint().expandedTo(widget->minimumSize()).boundedTo(widget->maximumSize()).width();
+        }
+        const char *widthKey = withName ? "_ng_width_named" : "_ng_width_icon";
+        const char *forKey = withName ? "_ng_width_named_for" : "_ng_width_icon_for";
+        const bool showsName = button->toolButtonStyle() != Qt::ToolButtonIconOnly;
+        if (showsName != withName && button->property(forKey).toString() == button->text() && button->property(widthKey).toInt() > 0) {
+            return button->property(widthKey).toInt();
+        }
+        const Qt::ToolButtonStyle shown = button->toolButtonStyle();
+        if (showsName != withName) {
+            button->setToolButtonStyle(withName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+        }
+        const int width = button->sizeHint().expandedTo(button->minimumSize()).boundedTo(button->maximumSize()).width();
+        if (showsName != withName) {
+            button->setToolButtonStyle(shown);
+        }
+        button->setProperty(widthKey, width);
+        button->setProperty(forKey, button->text());
+        return width;
+    }
+    // Which of those buttons keep their name at this width of the bar's flow: all of them while the line fits; in the
+    // narrow form the groups, the filters, the cards and the sorting lose it one after the other until it does
+    // (their names are in the tooltips). Asked by the layout as it places them (NgFlowLayout::beforeLayout).
+    void fitNames(int room)
+    {
+        const QList<QToolButton *> named = namedButtons();
+        const bool compact = m_sortCompact && !m_sortCompact->isHidden();
+        int line = -4; // (m_flow's spacing)
+        for (int i = 0; i < m_flow->count(); ++i) {
+            QWidget *widget = m_flow->itemAt(i)->widget();
+            if (widget && !widget->isHidden()) {
+                line += itemWidth(widget, true) + 4;
             }
         }
+        QList<QToolButton *> bare;
         if (compact) {
-            const int roomNow = room + trailingWidth - (m_trailing->isVisible() ? m_trailing->sizeHint().width() : 0);
-            const auto line = [&] {
-                int width = 12;
-                for (int i = 0; i < m_flow->count(); ++i) {
-                    QWidget *widget = m_flow->itemAt(i)->widget();
-                    if (!widget || widget->isHidden()) {
-                        continue;
-                    }
-                    width += (m_gaps.contains(widget) ? 6 : qMax(widget->sizeHint().width(), widget->minimumWidth())) + spacing;
-                }
-                return width;
-            };
             for (QToolButton *button : named) {
-                if (!button || line() <= roomNow) {
+                if (line <= room) {
                     break;
                 }
-                if (button->toolTip().isEmpty() || button->property("_ng_tip_is_text").toBool()) {
-                    button->setToolTip(button->text());
-                    button->setProperty("_ng_tip_is_text", true);
+                if (button && !button->isHidden()) {
+                    line -= itemWidth(button, true) - itemWidth(button, false);
+                    bare.append(button);
                 }
-                button->setToolButtonStyle(Qt::ToolButtonIconOnly);
             }
         }
-        m_flow->invalidate();
+        for (QToolButton *button : named) {
+            if (!button) {
+                continue;
+            }
+            const Qt::ToolButtonStyle wanted = bare.contains(button) ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+            if (button->toolButtonStyle() == wanted) {
+                continue;
+            }
+            if (wanted == Qt::ToolButtonIconOnly && (button->toolTip().isEmpty() || button->property("_ng_tip_is_text").toBool())) {
+                button->setToolTip(button->text());
+                button->setProperty("_ng_tip_is_text", true);
+            }
+            button->setToolButtonStyle(wanted);
+        }
     }
 
     void updateOwnView()
@@ -2261,7 +2316,6 @@ private:
             groups->setToolTip(groups->text());
             m_flow->addWidget(groups);
             m_groups = groups;
-            m_groupsTextWidth = groups->sizeHint().width();
         }
 
         // ---- the view: one button, one list. The three cards (Tessera, Scheda, Dossier), the list, the Details view
@@ -2701,7 +2755,6 @@ private:
     QColor m_onText; // the colour of text on the fill of a button that is on, as the style sheet has it (and so its icon)
     QPointer<QToolButton> m_filters, m_cards; // the filters and cards buttons (icon only when narrower still)
     QToolButton *m_ownView = nullptr; // "this folder's view", on the right: shown when the folder has one of its own
-    int m_groupsTextWidth = 0;
     QList<QPointer<QWidget>> m_gaps; // the spaces between the groups of the bar (narrower when the bar is)
     DolphinView::Mode m_modeBeforeCards = DolphinView::DetailsView; // the cards button goes back to this
     QPointer<QLineEdit> m_filter; // (null once the tool bar that held it was built anew: made again, see makeFilter)
