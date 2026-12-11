@@ -29,6 +29,7 @@
 #include <KWindowSystem>
 #include <KX11Extras>
 
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QtMath>
@@ -75,7 +76,28 @@ int ngEnvInt(const char *name, int fallback)
 // window position on screen. DOLPHIN_NG_GLASS_MODE=live: the card is a hole showing the compositor's real blur.
 
 // The image behind the glass: DOLPHIN_NG_GLASS_IMAGE, else the Plasma wallpaper of that screen.
+static QString ngBackdropPathNow(const QScreen *screen);
+
 QString ngBackdropPath(const QScreen *screen)
+{
+    // Asked at every paint of the panel (it is part of the key of the kept picture). Looking it up reads the whole of
+    // Plasma's configuration of the desktops from the disk: a fifth of the time of a resize step went there, measured
+    // (2026-12-11). Looked up again every few seconds: a new wallpaper shows in the glass a moment later.
+    struct Known {
+        QString path;
+        qint64 at = 0;
+    };
+    static QHash<QString, Known> known;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    Known &one = known[screen ? screen->name() : QString()];
+    if (one.at == 0 || now - one.at > 4000) {
+        one.path = ngBackdropPathNow(screen);
+        one.at = now;
+    }
+    return one.path;
+}
+
+static QString ngBackdropPathNow(const QScreen *screen)
 {
     const QString custom = ngSetting("GLASS_IMAGE");
     if (!custom.isEmpty()) {
@@ -285,6 +307,11 @@ QPixmap ngBackdrop(const QScreen *screen)
             image = image.copy(crop.intersected(image.rect()));
             image = image.scaled(tiny * 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
             image = image.scaled(screenSize / 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            // Kept at the size it is shown, in the screen's own pixels: the panel copies its part of it. Kept at a
+            // quarter of the screen, it was enlarged four times, smoothly, at every paint of the panel: the largest
+            // single cost left in a resize step, measured (2026-12-11). Some 16 MiB for a screen of 2560 x 1600.
+            const qreal ratio = screen->devicePixelRatio();
+            image = image.scaled((QSizeF(screenSize) * ratio).toSize(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32);
             result = QPixmap::fromImage(image);
         }
     }
@@ -667,6 +694,10 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         const QPointF onScreen = QPointF(mapToGlobal(card.topLeft().toPoint()) - currentScreen->geometry().topLeft());
         const qreal factor = qreal(backdrop.width()) / currentScreen->geometry().width();
         QRectF source(onScreen * factor, card.size() * factor);
+        const bool still = ngSetting("GLASS_MOTION").toLower() != QLatin1String("drift");
+        if (still) {
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false); // (pixel for pixel: nothing to smooth)
+        }
         if (ngSetting("GLASS_MOTION").toLower() == QLatin1String("drift")) {
             // GLASS_MOTION=drift: the picture breathes (zooms in and out a little) and drifts, very slowly
             if (!m_lavaTimer) {
