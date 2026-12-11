@@ -1089,9 +1089,10 @@ protected:
             QTimer::singleShot(0, this, [this] {
                 m_fitPending = false;
                 fitSorting();
-                // (the recent list's bar: more or fewer of its words fit now)
+                // (the recent list's bar: more or fewer of its words fit now. They are shown or hidden, with
+                // their boxes in the menu: the bar is not made anew, which blinked at every one of them)
                 if (m_recentBar && recentStory() && recentFit() != m_recentFit) {
-                    rebuild();
+                    applyRecentFit();
                 }
             });
         }
@@ -1406,25 +1407,83 @@ private:
     }
     bool m_recentBar = false;
     bool m_recentRetry = false;
-    // the recent list's bar: how wide what is always there is, and each of the four kinds that are words while they fit
-    int m_recentFixedWidth = 0;
-    QList<int> m_recentKindWidths;
+    // The recent list's bar: the four kinds one looks for most are words while the bar has the room on one line, and
+    // boxes in the menu of the other kinds where it has not, the last first. Both are always there, one of the two
+    // shown. How many fit is asked of the widgets themselves, as the layout will measure them (NgFlowLayout): an
+    // estimate made before they were there was short by some 50 px, and in that band the menu's button went to a
+    // second line and back (2026-12-11).
+    QList<QPointer<QWidget>> m_recentKindChips;
+    QList<QPointer<QAction>> m_recentKindActions;
+    QPointer<QToolButton> m_recentMore;
+    int m_recentMoreWidth = 0; // the button with its longest title
+    mutable int m_recentRoom = 0; // the width of the bar's flow, the last time it had one
     int m_recentFit = 4;
     int recentFit() const
     {
-        const int room = m_flow->geometry().width();
-        if (room <= 0) {
-            return m_recentKindWidths.size(); // (not laid out yet: the resize that follows asks again)
+        // (a layout just invalidated has no geometry until it is laid out again: asked then, the answer was "all
+        // of them", whatever the width, and the bar changed and changed back; the last width known counts)
+        int room = m_flow->geometry().width();
+        if (room > 0) {
+            m_recentRoom = room;
+        } else {
+            room = m_recentRoom;
         }
-        int used = m_recentFixedWidth, fit = 0;
-        for (const int width : m_recentKindWidths) {
-            if (used + width > room) {
+        if (room <= 0 || !m_recentMore) {
+            return m_recentKindChips.size(); // (not laid out yet: the resize that follows asks again)
+        }
+        const int spacing = 4; // (m_flow's)
+        int used = -spacing;
+        for (int i = 0; i < m_flow->count(); ++i) {
+            QWidget *widget = m_flow->itemAt(i)->widget();
+            if (!widget || m_recentKindChips.contains(widget)) {
+                continue;
+            }
+            const int width = widget == m_recentMore ? qMax(m_recentMoreWidth, widget->sizeHint().width()) : widget->sizeHint().expandedTo(widget->minimumSize()).width();
+            used += width + spacing;
+        }
+        int fit = 0;
+        for (const QPointer<QWidget> &chip : m_recentKindChips) {
+            if (!chip) {
                 break;
             }
-            used += width;
+            const int width = chip->sizeHint().expandedTo(chip->minimumSize()).width();
+            if (used + spacing + width > room) {
+                break;
+            }
+            used += spacing + width;
             ++fit;
         }
         return fit;
+    }
+    QString recentMoreTitle() const
+    {
+        QStringList chosen;
+        if (m_recentMore && m_recentMore->menu()) {
+            const auto actions = m_recentMore->menu()->actions();
+            for (const QAction *action : actions) {
+                if (action->isVisible() && action->isChecked()) {
+                    chosen.append(action->text());
+                }
+            }
+        }
+        return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
+    }
+    void applyRecentFit()
+    {
+        if (!m_recentMore) {
+            return;
+        }
+        m_recentFit = recentFit();
+        for (int i = 0; i < m_recentKindChips.size(); ++i) {
+            if (m_recentKindChips.at(i)) {
+                m_recentKindChips.at(i)->setVisible(i < m_recentFit);
+            }
+            if (i < m_recentKindActions.size() && m_recentKindActions.at(i)) {
+                m_recentKindActions.at(i)->setVisible(i >= m_recentFit);
+            }
+        }
+        m_recentMore->setText(recentMoreTitle());
+        m_flow->invalidate();
     }
     QPointer<NgRecentView> m_recentWatched;
 
@@ -1606,6 +1665,13 @@ public:
         const auto done = qScopeGuard([this] {
             m_fitting = false;
         });
+        // (what one line needs is measured below with every name on: measured with the names the last pass took
+        // away, the answer depended on that pass, which is how a bar comes to flip between two forms)
+        for (QToolButton *button : {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())}) {
+            if (button) {
+                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            }
+        }
         const QMargins margins = layout()->contentsMargins();
         // the search box counts only while it is in this bar (the window may have moved it next to the location
         // bar); the buttons moved here from the tool bar (split, stash, the menu...) always count
@@ -1790,12 +1856,18 @@ private:
         m_sortPill = nullptr;
         m_sortCaption = nullptr;
         m_sortCompact = nullptr;
+        m_recentMore = nullptr;
+        m_recentKindChips.clear();
+        m_recentKindActions.clear();
         m_gaps.clear();
         QTimer::singleShot(0, this, [this] {
             applyRowHeight(); // (here: the build below returns early in some views)
             alignLeading();
             updateOwnView(); // (the view saves its properties after it changes: looked at a moment later)
             fitSorting();
+            if (m_recentBar) {
+                applyRecentFit(); // (measured again now that the words have their style)
+            }
         });
         if (!m_view) {
             m_flow->invalidate();
@@ -1859,50 +1931,39 @@ private:
             const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
                                                            ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
                                                            ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
-            // The kinds one looks for most are words as long as the bar has the room on one line; where it has not,
-            // they go into the menu of the other kinds, the last first, rather than onto a second line
+            // The kinds one looks for most: words, shown while the bar has the room on one line (see recentFit())
             const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
-            m_recentKindWidths.clear();
+            m_recentKindChips.clear();
+            m_recentKindActions.clear();
             for (const NgKind::Category category : frequent) {
-                NgWordChip probe(labels[category], nullptr);
-                probe.setFont(font());
-                probe.setChecked(kinds & (1 << int(category)));
-                m_recentKindWidths.append(probe.sizeHint().width() + 4);
-            }
-            // (what is in the bar so far, each with the space after it; and the button of the menu, with room for a
-            // longer title than "Other kinds")
-            m_recentFixedWidth = 0;
-            for (int i = 0; i < m_flow->count(); ++i) {
-                if (QWidget *widget = m_flow->itemAt(i)->widget()) {
-                    m_recentFixedWidth += widget->sizeHint().width() + 4;
-                }
-            }
-            m_recentFixedWidth += 4 + QFontMetrics(font()).horizontalAdvance(ngTr("Other kinds: 9", "Altri tipi: 9")) + 44;
-            m_recentFit = recentFit();
-            for (int i = 0; i < m_recentFit; ++i) {
-                const int bit = 1 << int(frequent.at(i));
-                connect(word(labels[frequent.at(i)], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+                const int bit = 1 << int(category);
+                NgWordChip *chip = word(labels[category], kinds & bit);
+                chip->ensurePolished();
+                m_recentKindChips.append(chip);
+                connect(chip, &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
                     choose(events, kinds ^ bit);
                 });
             }
             // the kinds asked for less often (and those that found no room): a menu of boxes, which says on its button
             // what is chosen
-            const QList<NgKind::Category> rare = frequent.mid(m_recentFit) + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
-            auto rareTitle = [labels, rare](int chosenKinds) {
-                QStringList chosen;
-                for (const NgKind::Category category : rare) {
-                    if (chosenKinds & (1 << int(category))) {
-                        chosen.append(labels[category]);
-                    }
-                }
-                return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
-            };
+            const QList<NgKind::Category> rare = frequent + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
             auto *more = new QToolButton(this);
             more->setAutoRaise(true);
             more->setProperty("ngPill", true);
             more->setToolButtonStyle(Qt::ToolButtonTextOnly);
             more->setPopupMode(QToolButton::InstantPopup);
-            more->setText(rareTitle(kinds));
+            m_recentMore = more;
+            // (its room: with the longest title it can take)
+            more->ensurePolished();
+            m_recentMoreWidth = 0;
+            QStringList titles{ngTr("Other kinds", "Altri tipi"), ngTr("Other kinds: %1", "Altri tipi: %1").arg(9)};
+            for (const NgKind::Category category : rare) {
+                titles.append(labels[category]);
+            }
+            for (const QString &title : std::as_const(titles)) {
+                more->setText(title);
+                m_recentMoreWidth = qMax(m_recentMoreWidth, more->sizeHint().width());
+            }
             auto *menu = new NgStayMenu(more);
             for (const NgKind::Category category : rare) {
                 const int bit = 1 << int(category);
@@ -1910,19 +1971,23 @@ private:
                 action->setCheckable(true);
                 action->setChecked(kinds & bit);
                 // (no rebuild of the bar here: the menu would go with it. The view is told, the button says what is on)
-                connect(action, &QAction::toggled, this, [this, more, rareTitle, bit](bool on) {
+                connect(action, &QAction::toggled, this, [this, more, bit](bool on) {
                     const int now = on ? (m_view->property("_ng_recent_kinds").toInt() | bit) : (m_view->property("_ng_recent_kinds").toInt() & ~bit);
                     m_view->setProperty("_ng_recent_kinds", now);
                     if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
                         view->setFilters(m_view->property("_ng_recent_events").toInt(), now, m_view->property("_ng_recent_who").toInt());
                     }
-                    more->setText(rareTitle(now));
+                    more->setText(recentMoreTitle());
                     more->setChecked(false);
                 });
+                if (frequent.contains(category)) {
+                    m_recentKindActions.append(action);
+                }
             }
             more->setMenu(menu);
             menuButton(more);
             m_flow->addWidget(more);
+            applyRecentFit();
             // (the words of "Everything" and the rest follow what the menu did when it closes)
             connect(menu, &QMenu::aboutToHide, this, [this, kinds] {
                 if (m_view && m_view->property("_ng_recent_kinds").toInt() != kinds) {
