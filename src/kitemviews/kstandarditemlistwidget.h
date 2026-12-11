@@ -302,6 +302,13 @@ private:
 
     bool m_dirtyLayout;
     bool m_dirtyContent;
+    // dolphin-ng: a card whose size follows the width of the view, while the window is being resized: see resizeEvent()
+    bool m_ngLive = false;
+    bool m_ngLiveInside = false;
+    QPixmap m_ngLivePicture;
+    QSizeF m_ngLiveSize;
+    void ngLiveEnd();
+    friend void ngLiveSettle();
     QSet<QByteArray> m_dirtyContentRoles;
 
     Layout m_layout;

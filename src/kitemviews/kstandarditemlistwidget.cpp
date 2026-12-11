@@ -959,6 +959,37 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
     if (!widget && scene() && !scene()->views().isEmpty()) {
         widget = scene()->views().constFirst()->viewport();
     }
+    // dolphin-ng: a card that only changed its size, in a window being resized (see resizeEvent()): its last picture,
+    // drawn at the new size
+    if (m_ngLive && !m_ngLiveInside) {
+        const QRectF bounds = boundingRect();
+        if (!m_dirtyLayout && !m_dirtyContent && !m_ngLivePicture.isNull()) {
+            const bool smooth = painter->testRenderHint(QPainter::SmoothPixmapTransform);
+            painter->setRenderHint(QPainter::SmoothPixmapTransform, false); // (a few pixels of difference, for a moment)
+            painter->drawPixmap(bounds, m_ngLivePicture, QRectF(m_ngLivePicture.rect()));
+            painter->setRenderHint(QPainter::SmoothPixmapTransform, smooth);
+            return;
+        }
+        // (no picture yet, or the card has something new to show: painted as ever, into the picture)
+        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        QPixmap picture((bounds.size() * dpr).toSize());
+        if (!picture.isNull()) {
+            picture.setDevicePixelRatio(dpr);
+            picture.fill(Qt::transparent);
+            {
+                QPainter own(&picture);
+                own.setRenderHints(painter->renderHints());
+                own.translate(-bounds.topLeft());
+                m_ngLiveInside = true;
+                paint(&own, option, widget);
+                m_ngLiveInside = false;
+            }
+            m_ngLivePicture = picture;
+            m_ngLiveSize = size();
+            painter->drawPixmap(bounds.topLeft(), picture);
+            return;
+        }
+    }
     const_cast<KStandardItemListWidget *>(this)->triggerCacheRefreshing();
 
     // dolphin-ng: a cut file (waiting to be moved) is drawn whole in grey and see-through: the card or row is
@@ -2142,6 +2173,34 @@ void KStandardItemListWidget::iconSizeChanged(int current, int previous)
     update();
 }
 
+// dolphin-ng: the cards showing a picture of themselves while the window is resized, and the moment they stop
+static QHash<KStandardItemListWidget *, QPointer<KStandardItemListWidget>> *ngLiveWidgets()
+{
+    static QHash<KStandardItemListWidget *, QPointer<KStandardItemListWidget>> widgets; // (the pointer tells one that is gone)
+    return &widgets;
+}
+void ngLiveSettle()
+{
+    const auto widgets = *ngLiveWidgets();
+    ngLiveWidgets()->clear();
+    for (const QPointer<KStandardItemListWidget> &widget : widgets) {
+        if (widget) {
+            widget->ngLiveEnd();
+        }
+    }
+}
+static QTimer *ngLiveTimer()
+{
+    static QTimer *timer = nullptr;
+    if (!timer) {
+        timer = new QTimer(qApp);
+        timer->setSingleShot(true);
+        timer->setInterval(150);
+        QObject::connect(timer, &QTimer::timeout, qApp, &ngLiveSettle);
+    }
+    return timer;
+}
+
 void KStandardItemListWidget::resizeEvent(QGraphicsSceneResizeEvent *event)
 {
     if (m_roleEditor) {
@@ -2149,9 +2208,40 @@ void KStandardItemListWidget::resizeEvent(QGraphicsSceneResizeEvent *event)
         Q_ASSERT(!m_roleEditor);
     }
 
+    // dolphin-ng: the cards that follow the width of the view (CARDS_FIT=stretch) change their size at every step
+    // of a resize of the window, all of them, by a pixel or less: each one worked out its texts anew (its tags are
+    // read from the disk) and was painted again from nothing, 1700 times in a resize of 60 steps and more than
+    // half of the time of a step, measured (2026-12-11). While the steps follow each other a card shows the picture
+    // of its last painting at the new size; it is painted properly when they stop (ngLiveSettle), when its size has
+    // gone too far from the picture's (the number of columns changed), and when it has something new to show:
+    // whatever marks it dirty is obeyed as ever.
+    const bool clean = !m_dirtyLayout && !m_dirtyContent;
     KItemListWidget::resizeEvent(event);
+    static const bool allowed = ngSetting("LIVE_RESIZE").toLower() != QLatin1String("off"); // (DOLPHIN_NG_LIVE_RESIZE=off: as it was)
+    if (allowed && m_layout == CardsLayout && (clean || m_ngLive) && isVisible() && !event->oldSize().isEmpty()) {
+        m_ngLive = true;
+        ngLiveWidgets()->insert(this, this);
+        ngLiveTimer()->start();
+        const qreal was = m_ngLiveSize.width(), is = size().width();
+        const bool near = !m_ngLivePicture.isNull() && was > 0 && qAbs(is - was) <= was * 0.06 && qAbs(size().height() - m_ngLiveSize.height()) <= m_ngLiveSize.height() * 0.06;
+        if (clean && (near || m_ngLivePicture.isNull())) {
+            if (m_ngLivePicture.isNull()) {
+                m_dirtyLayout = true; // (the first step: painted properly, into the picture)
+            }
+            return;
+        }
+        m_ngLivePicture = QPixmap();
+    }
 
     m_dirtyLayout = true;
+}
+
+void KStandardItemListWidget::ngLiveEnd()
+{
+    m_ngLive = false;
+    m_ngLivePicture = QPixmap();
+    m_dirtyLayout = true;
+    update();
 }
 
 void KStandardItemListWidget::showEvent(QShowEvent *event)
