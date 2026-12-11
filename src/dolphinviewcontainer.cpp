@@ -1082,6 +1082,16 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
+        // The recent list's bar: how many of its words fit is settled here, before the window is painted at its new
+        // size. Settled a moment later, as the rest below, a window resized quickly was painted in between with
+        // the words of the width before, and the menu's button on a second line (2026-12-11). Only words are shown
+        // or hidden, which does not change the width of this bar: nothing here calls back.
+        if (m_recentMore && !m_recentApplying && recentFit() != m_recentFit) {
+            m_recentApplying = true;
+            applyRecentFit();
+            layout()->activate();
+            m_recentApplying = false;
+        }
         // not from inside the resize: the changes it makes resize this bar again (narrowing the window to the
         // panel's limit made them call each other until the stack ran out). Several resizes ask once
         if (!m_fitPending) {
@@ -1416,6 +1426,7 @@ private:
     QList<QPointer<QAction>> m_recentKindActions;
     QPointer<QToolButton> m_recentMore;
     int m_recentMoreWidth = 0; // the button with its longest title
+    bool m_recentApplying = false;
     mutable int m_recentRoom = 0; // the width of the bar's flow, the last time it had one
     int m_recentFit = 4;
     int recentFit() const
