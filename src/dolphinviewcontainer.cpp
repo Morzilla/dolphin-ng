@@ -168,8 +168,66 @@ public:
     }
     void setGeometry(const QRect &rect) override
     {
+        // (the words that are there only while they fit are shown or hidden first: that invalidates the layout,
+        // which is laid out right below, with them as they are now)
+        if (!m_optional.isEmpty()) {
+            const QMargins margins = contentsMargins();
+            const int fit = optionalFit(rect.width() - margins.left() - margins.right());
+            for (int i = 0; i < m_optional.size(); ++i) {
+                if (m_optional.at(i) && m_optional.at(i)->isHidden() != (i >= fit)) {
+                    m_optional.at(i)->setVisible(i < fit);
+                }
+            }
+            if (fit != m_fit) {
+                m_fit = fit;
+                if (m_onFit) {
+                    m_onFit(fit);
+                }
+            }
+        }
         QLayout::setGeometry(rect);
         doLayout(rect, false);
+    }
+    // Widgets of this layout that are there only while everything fits on one line, the last of them going first;
+    // `keeper` is counted at `keeperWidth` at least (a button whose text may grow). How many are there is decided
+    // by the layout itself, in the same pass that places them, and in heightForWidth(): decided by the owner after
+    // a resize, the window was painted in between with those of the width before, wrapped onto a second line
+    // (the bar of the recent list, 2026-12-11). onFit is told when the number changes.
+    void setOptional(const QList<QWidget *> &widgets, QWidget *keeper, int keeperWidth, std::function<void(int)> onFit)
+    {
+        m_optional.clear();
+        for (QWidget *widget : widgets) {
+            m_optional.append(widget);
+        }
+        m_keeper = keeper;
+        m_keeperWidth = keeperWidth;
+        m_onFit = std::move(onFit);
+        m_fit = -1;
+        invalidate();
+    }
+    int optionalFit(int room) const
+    {
+        int used = -m_hSpacing;
+        for (QLayoutItem *item : m_items) {
+            QWidget *widget = item->widget();
+            if (!widget || m_optional.contains(widget) || widget->isHidden()) {
+                continue;
+            }
+            used += qMax(hintOf(item).width(), widget == m_keeper ? m_keeperWidth : 0) + m_hSpacing;
+        }
+        int fit = 0;
+        for (const QPointer<QWidget> &widget : m_optional) {
+            if (!widget) {
+                break;
+            }
+            const int width = widget->sizeHint().expandedTo(widget->minimumSize()).boundedTo(widget->maximumSize()).width();
+            if (used + m_hSpacing + width > room) {
+                break;
+            }
+            used += m_hSpacing + width;
+            ++fit;
+        }
+        return fit;
     }
     QSize sizeHint() const override
     {
@@ -190,6 +248,12 @@ private:
     {
         const QMargins margins = contentsMargins();
         const QRect area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom());
+        // (asked how tall it would be at a width: with the optional widgets that width would have, shown now or not)
+        const int fit = m_optional.isEmpty() ? -1 : optionalFit(area.width());
+        const auto absent = [this, fit](QLayoutItem *item) {
+            const int optional = fit < 0 || !item->widget() ? -1 : m_optional.indexOf(item->widget());
+            return optional >= 0 ? optional >= fit : item->isEmpty();
+        };
         int y = area.y();
         int i = 0;
         while (i < m_items.size()) {
@@ -198,7 +262,7 @@ private:
             int lineHeight = 0;
             int last = i;
             while (last < m_items.size()) {
-                if (m_items.at(last)->isEmpty()) {
+                if (absent(m_items.at(last))) {
                     ++last; // a hidden widget: no room, no spacing
                     continue;
                 }
@@ -213,7 +277,7 @@ private:
             if (!testOnly) {
                 x = area.x();
                 for (int k = i; k < last; ++k) {
-                    if (m_items.at(k)->isEmpty()) {
+                    if (absent(m_items.at(k))) {
                         continue;
                     }
                     const QSize hint = hintOf(m_items.at(k));
@@ -239,6 +303,11 @@ private:
     QList<QLayoutItem *> m_items;
     int m_hSpacing;
     int m_vSpacing;
+    QList<QPointer<QWidget>> m_optional;
+    QPointer<QWidget> m_keeper;
+    int m_keeperWidth = 0;
+    int m_fit = -1;
+    std::function<void(int)> m_onFit;
 };
 
 // dolphin-ng: the bar above the two-line list, which has no column header. On one line (wrapping when narrow):
@@ -1082,16 +1151,6 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
-        // The recent list's bar: how many of its words fit is settled here, before the window is painted at its new
-        // size. Settled a moment later, as the rest below, a window resized quickly was painted in between with
-        // the words of the width before, and the menu's button on a second line (2026-12-11). Only words are shown
-        // or hidden, which does not change the width of this bar: nothing here calls back.
-        if (m_recentMore && !m_recentApplying && recentFit() != m_recentFit) {
-            m_recentApplying = true;
-            applyRecentFit();
-            layout()->activate();
-            m_recentApplying = false;
-        }
         // not from inside the resize: the changes it makes resize this bar again (narrowing the window to the
         // panel's limit made them call each other until the stack ran out). Several resizes ask once
         if (!m_fitPending) {
@@ -1099,11 +1158,6 @@ protected:
             QTimer::singleShot(0, this, [this] {
                 m_fitPending = false;
                 fitSorting();
-                // (the recent list's bar: more or fewer of its words fit now. They are shown or hidden, with
-                // their boxes in the menu: the bar is not made anew, which blinked at every one of them)
-                if (m_recentBar && recentStory() && recentFit() != m_recentFit) {
-                    applyRecentFit();
-                }
             });
         }
     }
@@ -1419,53 +1473,11 @@ private:
     bool m_recentRetry = false;
     // The recent list's bar: the four kinds one looks for most are words while the bar has the room on one line, and
     // boxes in the menu of the other kinds where it has not, the last first. Both are always there, one of the two
-    // shown. How many fit is asked of the widgets themselves, as the layout will measure them (NgFlowLayout): an
-    // estimate made before they were there was short by some 50 px, and in that band the menu's button went to a
-    // second line and back (2026-12-11).
+    // shown: the layout decides how many words (NgFlowLayout::setOptional), the boxes and the button's title follow.
     QList<QPointer<QWidget>> m_recentKindChips;
     QList<QPointer<QAction>> m_recentKindActions;
     QPointer<QToolButton> m_recentMore;
-    int m_recentMoreWidth = 0; // the button with its longest title
-    bool m_recentApplying = false;
-    mutable int m_recentRoom = 0; // the width of the bar's flow, the last time it had one
     int m_recentFit = 4;
-    int recentFit() const
-    {
-        // (a layout just invalidated has no geometry until it is laid out again: asked then, the answer was "all
-        // of them", whatever the width, and the bar changed and changed back; the last width known counts)
-        int room = m_flow->geometry().width();
-        if (room > 0) {
-            m_recentRoom = room;
-        } else {
-            room = m_recentRoom;
-        }
-        if (room <= 0 || !m_recentMore) {
-            return m_recentKindChips.size(); // (not laid out yet: the resize that follows asks again)
-        }
-        const int spacing = 4; // (m_flow's)
-        int used = -spacing;
-        for (int i = 0; i < m_flow->count(); ++i) {
-            QWidget *widget = m_flow->itemAt(i)->widget();
-            if (!widget || m_recentKindChips.contains(widget)) {
-                continue;
-            }
-            const int width = widget == m_recentMore ? qMax(m_recentMoreWidth, widget->sizeHint().width()) : widget->sizeHint().expandedTo(widget->minimumSize()).width();
-            used += width + spacing;
-        }
-        int fit = 0;
-        for (const QPointer<QWidget> &chip : m_recentKindChips) {
-            if (!chip) {
-                break;
-            }
-            const int width = chip->sizeHint().expandedTo(chip->minimumSize()).width();
-            if (used + spacing + width > room) {
-                break;
-            }
-            used += spacing + width;
-            ++fit;
-        }
-        return fit;
-    }
     QString recentMoreTitle() const
     {
         QStringList chosen;
@@ -1484,17 +1496,15 @@ private:
         if (!m_recentMore) {
             return;
         }
-        m_recentFit = recentFit();
-        for (int i = 0; i < m_recentKindChips.size(); ++i) {
-            if (m_recentKindChips.at(i)) {
-                m_recentKindChips.at(i)->setVisible(i < m_recentFit);
-            }
-            if (i < m_recentKindActions.size() && m_recentKindActions.at(i)) {
+        for (int i = 0; i < m_recentKindActions.size(); ++i) {
+            if (m_recentKindActions.at(i)) {
                 m_recentKindActions.at(i)->setVisible(i >= m_recentFit);
             }
         }
-        m_recentMore->setText(recentMoreTitle());
-        m_flow->invalidate();
+        const QString title = recentMoreTitle();
+        if (m_recentMore->text() != title) {
+            m_recentMore->setText(title);
+        }
     }
     QPointer<NgRecentView> m_recentWatched;
 
@@ -1868,6 +1878,7 @@ private:
         m_sortCaption = nullptr;
         m_sortCompact = nullptr;
         m_recentMore = nullptr;
+        m_flow->setOptional({}, nullptr, 0, {});
         m_recentKindChips.clear();
         m_recentKindActions.clear();
         m_gaps.clear();
@@ -1877,7 +1888,7 @@ private:
             updateOwnView(); // (the view saves its properties after it changes: looked at a moment later)
             fitSorting();
             if (m_recentBar) {
-                applyRecentFit(); // (measured again now that the words have their style)
+                m_flow->invalidate(); // (measured again now that the words have their style)
             }
         });
         if (!m_view) {
@@ -1942,7 +1953,7 @@ private:
             const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
                                                            ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
                                                            ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
-            // The kinds one looks for most: words, shown while the bar has the room on one line (see recentFit())
+            // The kinds one looks for most: words, shown while the bar has the room on one line (see NgFlowLayout::setOptional)
             const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
             m_recentKindChips.clear();
             m_recentKindActions.clear();
@@ -1964,16 +1975,9 @@ private:
             more->setToolButtonStyle(Qt::ToolButtonTextOnly);
             more->setPopupMode(QToolButton::InstantPopup);
             m_recentMore = more;
-            // (its room: with the longest title it can take)
-            more->ensurePolished();
-            m_recentMoreWidth = 0;
             QStringList titles{ngTr("Other kinds", "Altri tipi"), ngTr("Other kinds: %1", "Altri tipi: %1").arg(9)};
             for (const NgKind::Category category : rare) {
                 titles.append(labels[category]);
-            }
-            for (const QString &title : std::as_const(titles)) {
-                more->setText(title);
-                m_recentMoreWidth = qMax(m_recentMoreWidth, more->sizeHint().width());
             }
             auto *menu = new NgStayMenu(more);
             for (const NgKind::Category category : rare) {
@@ -1998,6 +2002,27 @@ private:
             more->setMenu(menu);
             menuButton(more);
             m_flow->addWidget(more);
+            // (its room: with the longest title it can take, measured with its menu on, the arrow being part of it)
+            more->ensurePolished();
+            int moreWidth = 0;
+            for (const QString &title : std::as_const(titles)) {
+                more->setText(title);
+                moreWidth = qMax(moreWidth, more->sizeHint().width());
+            }
+            {
+                QList<QWidget *> chips;
+                for (const QPointer<QWidget> &chip : std::as_const(m_recentKindChips)) {
+                    chips.append(chip);
+                }
+                m_recentFit = chips.size();
+                // (the boxes and the title a moment later: not from inside the layout's own pass)
+                m_flow->setOptional(chips, more, moreWidth, [this](int fit) {
+                    m_recentFit = fit;
+                    QTimer::singleShot(0, this, [this] {
+                        applyRecentFit();
+                    });
+                });
+            }
             applyRecentFit();
             // (the words of "Everything" and the rest follow what the menu did when it closes)
             connect(menu, &QMenu::aboutToHide, this, [this, kinds] {
