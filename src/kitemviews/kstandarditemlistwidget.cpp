@@ -18,12 +18,15 @@
 #include "private/kitemviewsutils.h"
 #include "private/kpixmapmodifier.h"
 
+#include <KApplicationTrader>
 #include <KIconEffect>
 #include <KIconLoader>
 #include <KIconUtils>
 #include <KRatingPainter>
+#include <KService>
 #include <KStandardGuiItem>
 #include <KStringHandler>
+#include <KSycoca>
 #include <klocalizedstring.h>
 
 #include <QApplication>
@@ -63,6 +66,9 @@ void ngPaintContentSketch(QPainter *painter, const QRectF &band, int category, c
 
 // dolphin-ng: what happened to an entry of the list of what happened lately ("Downloaded from kde.org"), or nothing for any
 // other item. The ng-recent component marks its entries in UDS_EXTRA + 7 (KDE's own recent files also fill UDS_EXTRA)
+static QIcon ngOpeningProgramIcon(const QString &mime);
+static QString ngFactsLine(const NgFileFacts &facts);
+
 static QString ngHappened(const KFileItem &item)
 {
     if (item.isNull() || item.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 7) != QLatin1String("ngrecent")) {
@@ -4489,6 +4495,9 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     m_ngCardEye = QRectF();
     m_ngFoldType.clear();
     m_ngInfoInside = false;
+    m_ngCardBand = false;
+    m_ngCardApp = QRectF();
+    m_ngCardAppIcon = QIcon();
     m_ngCardEyeInPill = false;
     m_ngCardMenu = QRectF();
     m_ngCardActions.clear();
@@ -4604,6 +4613,9 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     QString kindWords; // dolphin-ng: "PDF document", "Folder"... (Scheda and Dossier)
     const NgFileFacts *facts = nullptr; // Dossier: what is inside the file, where it came from
     QStringList tags; // dolphin-ng: the file's tags (Scheda and Tessera; the Dossier has them in its facts)
+    const NgFileFacts *told = nullptr; // Scheda with the coloured band: what the file tells of itself, for its second line
+    bool kindIsPlain = true; // kindWords is still the name of the kind (not where the file came from or what happened)
+    QString cardMime;
     m_ngCardTags.clear();
     m_ngFileRibbons.clear();
     m_ngCardHeader = QRectF();
@@ -4621,6 +4633,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     quickActions = ngQuickActionsFor(fileItem.localPath(), fileItem.mimetype());
                 }
                 kindWords = fileItem.isDir() ? ngTr("Folder", "Cartella") : fileItem.mimeComment();
+                cardMime = fileItem.isDir() ? QString() : fileItem.mimetype();
                 m_ngTagsPath = fileItem.isLocalFile() ? fileItem.localPath() : QString();
                 if (look != NgCardStyle::Dossier) {
                     // drawn over the picture (see paintNgCardTags), not as a line of their own: they add to what the card
@@ -4669,7 +4682,9 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                             }
                         });
                     }
+                    told = made;
                     if (made && !made->madeFrom.isEmpty()) {
+                        kindIsPlain = false;
                         kindWords = QChar(0x21b3) + QLatin1Char(' ') + ngTr("from ", "da ") + QFileInfo(made->madeFrom).fileName()
                             + (made->madeBy.isEmpty() ? QString() : QStringLiteral(" · ") + made->madeBy);
                     }
@@ -4677,6 +4692,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 // in the list of what happened lately (ngrecent:/) the line says what happened: "Downloaded from kde.org"
                 if (const QString happened = ngHappened(fileItem); !happened.isEmpty()) {
                     kindWords = happened;
+                    kindIsPlain = false;
                 }
                 m_ngCardInnerTags.clear();
                 m_ngCardInnerLabels.clear();
@@ -4996,6 +5012,9 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         // and centred in its column; the quick actions come with the pointer, as on the Tessera
         m_ngInfoInside = true;
         m_ngInfoSize = sizeText;
+        // CARDS_BADGE=band: the picture is a tile with a band of the type's colour at its foot (type and size on it), the
+        // second line tells what the file holds, and the program that opens it stands at the card's bottom right
+        m_ngCardBand = showPicture && ngSetting("CARDS_BADGE").toLower() == QLatin1String("band");
         const qreal column = showPicture ? qRound(qMin(card.height() * 1.3, card.width() * 0.38)) : 0;
         if (showPicture) {
             m_ngCardThumb = QRectF(card.left() + 4, card.top() + 4, column, card.height() - 8);
@@ -5015,7 +5034,21 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         qreal y = card.top() + qMax(pad * 0.7, (card.height() - blockHeight) / 2.0);
         setName(x1, y, right - x1);
         y += nameFm.height() + 2;
-        const QString kind = !kindWords.isEmpty() ? kindWords : typeText;
+        QString kind = !kindWords.isEmpty() ? kindWords : typeText;
+        if (m_ngCardBand && kindIsPlain && told && !isDir) {
+            // the band already names the type: the line says what is inside instead ("12 pages · 5.312 words")
+            const QString inside = ngFactsLine(*told);
+            if (!inside.isEmpty()) {
+                kind = inside;
+            }
+        }
+        if (m_ngCardBand && !isDir && !cardMime.isEmpty()) {
+            const qreal side = qRound(qMax(16.0, smallFm.height() * 1.15));
+            m_ngCardAppIcon = ngOpeningProgramIcon(cardMime);
+            if (!m_ngCardAppIcon.isNull()) {
+                m_ngCardApp = QRectF(right - side, card.bottom() - qMax(5.0, pad * 0.6) - side, side, side);
+            }
+        }
         if (!tags.isEmpty() && m_ngCategory != int(NgKind::Folder)) {
             // a tagged file: its tags on the second line, in place of its kind in words (the drawing beside already says
             // the type); a folder keeps its line, its tags are its ribbons
@@ -5037,13 +5070,19 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             }
             putText(line.first, QPointF(x1, y + smallFm.ascent()), small, 2);
             const QDateTime &when = (lineIndex == 0 && created.isValid()) ? created : modified;
-            if (shortDates) {
+            // (a line beside the program's icon ends before it)
+            const qreal lineRight = (!m_ngCardApp.isEmpty() && y + smallFm.height() > m_ngCardApp.top()) ? m_ngCardApp.left() - 4 : right;
+            if (shortDates || lineRight < right) {
                 // the value in the column of the longest label when it fits there; else right after its own label (a
                 // short "Created" left room that the column of "Modified" took, and the date was cut)
                 const QString ago = ngAgoText(when);
                 const qreal ownLabel = smallFm.horizontalAdvance(line.first) + 7;
-                const qreal at = smallFm.horizontalAdvance(ago) <= right - x1 - labelWidth ? labelWidth : qMin(labelWidth, ownLabel);
-                putText(smallFm.elidedText(ago, Qt::ElideRight, right - x1 - at), QPointF(x1 + at, y + smallFm.ascent()), small, 0);
+                const qreal at = smallFm.horizontalAdvance(ago) <= lineRight - x1 - labelWidth ? labelWidth : qMin(labelWidth, ownLabel);
+                if (!shortDates && smallFm.horizontalAdvance(QStringLiteral("00/00/00 · ") + ago) <= lineRight - x1 - labelWidth) {
+                    putRich(line.second, x1 + labelWidth, y + smallFm.ascent(), lineRight - x1 - labelWidth, small, 0);
+                } else {
+                    putText(smallFm.elidedText(ago, Qt::ElideRight, lineRight - x1 - at), QPointF(x1 + at, y + smallFm.ascent()), small, 0);
+                }
             } else {
                 putRich(line.second, x1 + labelWidth, y + smallFm.ascent(), right - x1 - labelWidth, small, 0);
             }
@@ -5334,6 +5373,129 @@ void KStandardItemListWidget::moveEvent(QGraphicsSceneMoveEvent *event)
     }
 }
 
+namespace
+{
+// dolphin-ng: the icon of the program that opens files of a type by default (none: a null icon). Asked once for each
+// type; forgotten when the list of programs or their associations change.
+static QIcon ngOpeningProgramIcon(const QString &mime)
+{
+    static QHash<QString, QIcon> known;
+    static bool hooked = false;
+    if (!hooked) {
+        hooked = true;
+        QObject::connect(KSycoca::self(), &KSycoca::databaseChanged, qApp, [] {
+            known.clear();
+        });
+    }
+    const auto found = known.constFind(mime);
+    if (found != known.constEnd()) {
+        return *found;
+    }
+    QIcon icon;
+    if (const KService::Ptr program = KApplicationTrader::preferredService(mime)) {
+        if (!program->icon().isEmpty()) {
+            icon = QIcon::fromTheme(program->icon());
+        }
+    }
+    known.insert(mime, icon);
+    return icon;
+}
+
+// dolphin-ng: what a file tells of itself, on one line: "12 pages · 5.312 words · 23 min to read". A count keeps its
+// word; a value that speaks for itself ("2:47", "1080p", "UTF-8") stands alone.
+static QString ngFactsLine(const NgFileFacts &facts)
+{
+    static const QRegularExpression count(QStringLiteral("^[\\d.,'\\x{00a0}\\x{202f} ]+$"));
+    static const QRegularExpression digit(QStringLiteral("\\d"));
+    QStringList parts;
+    for (int i = 0; i < facts.ownFacts && i < facts.facts.count(); ++i) {
+        const NgFact &fact = facts.facts.at(i);
+        const bool measured = fact.value.endsWith(QLatin1String(" min")) || fact.value.endsWith(QLatin1Char('%')) || fact.value.endsWith(QLatin1Char('B'));
+        const bool withWord = !fact.word.isEmpty() && (count.match(fact.value).hasMatch() || measured || fact.word.contains(digit));
+        parts << (withWord ? fact.value + QLatin1Char(' ') + fact.word : fact.value);
+    }
+    return parts.join(QStringLiteral(" · "));
+}
+
+} // namespace
+
+// dolphin-ng: the type (heavy, at the left) and the size (at the right) on one line of a given height; too wide for
+// the room, both shrink together (down to 65 %) before the size is cut
+static void ngPaintTypeAndSize(QPainter *painter, const QFont &font, const QRectF &r, qreal height, const QString &type, const QString &size, const QColor &typeColour,
+                               const QColor &sizeColour)
+{
+    QFont typeFont(font);
+    typeFont.setPixelSize(qMax(10, qRound(height * 0.58)));
+    typeFont.setWeight(QFont::Black);
+    typeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
+    QFont sizeFont(font);
+    sizeFont.setPixelSize(qMax(9, qRound(height * 0.45)));
+    sizeFont.setWeight(QFont::Bold);
+    const qreal total = QFontMetricsF(typeFont).horizontalAdvance(type) + 8 + QFontMetricsF(sizeFont).horizontalAdvance(size);
+    if (total > r.width() && total > 0) {
+        const qreal k = qMax(0.65, 0.97 * r.width() / total);
+        typeFont.setPixelSize(qMax(8, int(typeFont.pixelSize() * k)));
+        sizeFont.setPixelSize(qMax(7, int(sizeFont.pixelSize() * k)));
+    }
+    painter->setFont(typeFont);
+    painter->setPen(typeColour);
+    painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, type);
+    const qreal typeWidth = QFontMetricsF(typeFont).horizontalAdvance(type) + 8;
+    painter->setFont(sizeFont);
+    painter->setPen(sizeColour);
+    painter->drawText(r.adjusted(typeWidth, 0, 0, 0), Qt::AlignRight | Qt::AlignVCenter, QFontMetricsF(sizeFont).elidedText(size, Qt::ElideLeft, r.width() - typeWidth));
+}
+
+void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
+{
+    // CARDS_BADGE=band (the Scheda): one tile for every kind of file. Above, the preview cropped to fill it, or the
+    // drawing of the kind without its writing; at the foot a band in the colour of the type, with the type and the
+    // size in a deep tone of the same colour
+    const QFontMetricsF base(m_customizedFont);
+    const QRectF tile = m_ngCardThumb.adjusted(3, 3, -1, -3);
+    if (tile.width() < 24 || tile.height() < 24) {
+        return;
+    }
+    const qreal foot = qRound(qBound(15.0, base.height() * 1.25, tile.height() * 0.42));
+    // the colour of the kind itself (PDF red, sheets green...), not the icon's: with a one-colour icon theme the tint of
+    // the card is a grey, and the band is there to tell the types apart
+    const QColor own = ngKindFor(data().value("text").toString(), false).tint;
+    const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
+    const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
+    const qreal hue = coloured ? tint.hslHueF() : 0;
+    const qreal sat = coloured ? tint.hslSaturationF() : 0;
+    const QColor bandColour = QColor::fromHslF(hue, qMin(1.0, sat * 0.95), coloured ? 0.76 : 0.80);
+    const QColor ink = QColor::fromHslF(hue, coloured ? qMin(1.0, sat * 1.1 + 0.1) : 0, 0.15);
+    const QRectF top(tile.left(), tile.top(), tile.width(), tile.height() - foot);
+    const QString mime = data().value("mimetype").toString();
+    const bool shot = m_ngCategory == int(NgKind::Image) || m_ngCategory == int(NgKind::Media) || mime.startsWith(QLatin1String("video/"));
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    QPainterPath shape;
+    shape.addRoundedRect(tile, 7, 7);
+    painter->setClipPath(shape, Qt::IntersectClip);
+    const QSizeF size = m_pixmap.isNull() ? QSizeF() : QSizeF(m_pixmap.size()) / m_pixmap.devicePixelRatio();
+    if (m_ngCardPreview && !size.isEmpty()) {
+        // a picture or a frame from its middle, a page from its top
+        painter->fillRect(top, shot ? QColor(17, 18, 21) : QColor(255, 255, 255));
+        const qreal scale = qMax(top.width() / size.width(), top.height() / size.height());
+        const QSizeF shown = top.size() / scale;
+        const QRectF source(QPointF((size.width() - shown.width()) / 2.0, shot ? (size.height() - shown.height()) / 2.0 : 0) * m_pixmap.devicePixelRatio(),
+                            shown * m_pixmap.devicePixelRatio());
+        painter->drawPixmap(top, m_pixmap, source);
+    } else {
+        painter->fillRect(top, dark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14));
+        painter->save();
+        painter->setClipRect(top, Qt::IntersectClip);
+        ngPaintContentSketch(painter, top.adjusted(0, 1, 0, 0), m_ngCategory, m_ngSigla, m_ngTint, dark);
+        painter->restore();
+    }
+    painter->fillRect(QRectF(tile.left(), top.bottom(), tile.width(), foot), bandColour);
+    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(tile.left() + 7, top.bottom(), tile.width() - 14, foot), foot, m_ngSigla, m_ngInfoSize, ink, ink);
+    painter->restore();
+}
+
 void KStandardItemListWidget::paintNgPreviewObject(QPainter *painter, const QRectF &band, const QPixmap &pixmap, bool whole)
 {
     // CARDS_BADGE=inside, a card with a real preview: the preview becomes the thing itself and the type and the
@@ -5358,28 +5520,7 @@ void KStandardItemListWidget::paintNgPreviewObject(QPainter *painter, const QRec
         painter->drawPixmap(target, pixmap, source);
     };
     auto writeLine = [&](const QRectF &r, qreal height, const QColor &typeColour, const QColor &sizeColour) {
-        QFont typeFont(m_customizedFont);
-        typeFont.setPixelSize(qMax(10, qRound(height * 0.58)));
-        typeFont.setWeight(QFont::Black);
-        typeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
-        QFont sizeFont(m_customizedFont);
-        sizeFont.setPixelSize(qMax(9, qRound(height * 0.45)));
-        sizeFont.setWeight(QFont::Bold);
-        // too wide for the border: both shrink together (down to 65 %) before the size is cut
-        const qreal total = QFontMetricsF(typeFont).horizontalAdvance(m_ngSigla) + 8 + QFontMetricsF(sizeFont).horizontalAdvance(m_ngInfoSize);
-        if (total > r.width() && total > 0) {
-            const qreal k = qMax(0.65, 0.97 * r.width() / total);
-            typeFont.setPixelSize(qMax(8, int(typeFont.pixelSize() * k)));
-            sizeFont.setPixelSize(qMax(7, int(sizeFont.pixelSize() * k)));
-        }
-        painter->setFont(typeFont);
-        painter->setPen(typeColour);
-        painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, m_ngSigla);
-        const qreal typeWidth = QFontMetricsF(typeFont).horizontalAdvance(m_ngSigla) + 8;
-        painter->setFont(sizeFont);
-        painter->setPen(sizeColour);
-        painter->drawText(r.adjusted(typeWidth, 0, 0, 0), Qt::AlignRight | Qt::AlignVCenter,
-                          QFontMetricsF(sizeFont).elidedText(m_ngInfoSize, Qt::ElideLeft, r.width() - typeWidth));
+        ngPaintTypeAndSize(painter, m_customizedFont, r, height, m_ngSigla, m_ngInfoSize, typeColour, sizeColour);
     };
     // how wide the line of type and size is, at a given line height: the object is made at least that wide
     auto lineWidth = [&](qreal height) {
@@ -6217,7 +6358,9 @@ void KStandardItemListWidget::paintNgCard(QPainter *painter, QWidget *widget)
             painter->fillRect(m_ngCardHeader, head);
             painter->setClipRect(m_ngCardHeader, Qt::IntersectClip);
         }
-        if (m_ngCardPreview && !m_pixmap.isNull() && m_ngCategory != int(NgKind::Folder)) {
+        if (m_ngCardBand && whole && m_ngCategory != int(NgKind::Folder)) {
+            paintNgBandTile(painter, dark);
+        } else if (m_ngCardPreview && !m_pixmap.isNull() && m_ngCategory != int(NgKind::Folder)) {
             paintNgPreviewObject(painter, m_ngCardThumb, m_pixmap, whole);
         } else {
             const QVariant items = data().value("count");
@@ -6236,6 +6379,17 @@ void KStandardItemListWidget::paintNgCard(QPainter *painter, QWidget *widget)
     }
     if (!m_overlays.isEmpty() && !m_pixmap.isNull()) {
         drawOverlays(painter);
+    }
+
+    if (!m_ngCardApp.isEmpty() && !m_ngCardAppIcon.isNull()) {
+        // the program that opens the file; it gives way to the quick actions, which come over it with the pointer
+        const qreal reveal = m_ngCardHoverPill ? (ngDemoHovered() ? 1.0 : qBound(0.0, m_ngReveal, 1.0)) : 0.0;
+        if (reveal < 1.0) {
+            painter->save();
+            painter->setOpacity(painter->opacity() * (1.0 - reveal));
+            m_ngCardAppIcon.paint(painter, m_ngCardApp.toAlignedRect());
+            painter->restore();
+        }
     }
 
     // ---- the name
