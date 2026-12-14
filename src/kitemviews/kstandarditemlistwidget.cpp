@@ -5475,8 +5475,8 @@ static void ngPaintTypeAndSize(QPainter *painter, const QFont &font, const QRect
 void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
 {
     // CARDS_BADGE=band (the Scheda): one tile for every kind of file. The preview fills it (or the drawing of the
-    // kind, without its writing); over its foot lies a band of dark frosted glass, with the type in a pill of the
-    // kind's colour and the size in white
+    // kind, without its writing); over its foot lies a band of frosted glass, dark or light as the scheme, with the
+    // type in a pill of the kind's colour and the size beside it
     const QFontMetricsF base(m_customizedFont);
     const QRectF tile = m_ngCardThumb.adjusted(3, 3, -1, -3);
     if (tile.width() < 24 || tile.height() < 24) {
@@ -5536,10 +5536,16 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
         // the lighter what lies under it, the darker the glass: the writing reads over a white page too
         const QColor mean = part.copy(0, part.height() - int(foot * dpr), part.width(), int(foot * dpr)).scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
         const int lightness = mean.alpha() < 128 ? (dark ? 60 : 200) : mean.lightness();
-        const int veil = lightness > 190 ? 158 : lightness > 130 ? 138 : 116;
         QPainter onSheet(&sheet);
-        onSheet.fillRect(sheet.rect(), QColor(16, 17, 22, veil));
-        onSheet.fillRect(sheet.rect(), QColor(255, 255, 255, 14));
+        if (dark) {
+            const int veil = lightness > 190 ? 158 : lightness > 130 ? 138 : 116;
+            onSheet.fillRect(sheet.rect(), QColor(16, 17, 22, veil));
+            onSheet.fillRect(sheet.rect(), QColor(255, 255, 255, 14));
+        } else {
+            // a light scheme: a light glass, whiter over a dark picture so that the dark writing reads there too
+            const int veil = lightness < 90 ? 208 : lightness < 150 ? 186 : 160;
+            onSheet.fillRect(sheet.rect(), QColor(255, 255, 255, veil));
+        }
         onSheet.setCompositionMode(QPainter::CompositionMode_DestinationIn);
         QLinearGradient fade(0, 0, 0, sheet.height());
         const qreal whole = rise / (rise + foot);
@@ -5560,7 +5566,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     if (!sheet.isNull()) {
         painter->drawImage(glass, sheet, QRectF(sheet.rect()));
     }
-    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(band.left() + 5, band.top() + 1, band.width() - 11, foot - 1), foot, m_ngSigla, m_ngInfoSize, typeInk, QColor(236, 238, 242), true, pill);
+    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(band.left() + 5, band.top() + 1, band.width() - 11, foot - 1), foot, m_ngSigla, m_ngInfoSize, typeInk, dark ? QColor(236, 238, 242) : QColor(44, 47, 56), true, pill);
     painter->restore();
 }
 
