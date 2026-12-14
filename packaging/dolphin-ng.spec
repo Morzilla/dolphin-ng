@@ -9,7 +9,7 @@
 %global __brp_check_rpaths %{nil}
 
 # The program uses a private header of Qt, so the package requires the Qt minor version it was built with. When a Fedora
-# moves to a new one, the same sources are built again with "%global qtbuilt .qt6.12" put before this spec, which gives
+# moves to a new one, the same sources are built again with the macro qtbuilt set to ".qt6.12" before this spec, which gives
 # a newer package (ng-testpc/qt-rebuild-check.sh does it). It must be a fixed text: a value read from the build root
 # changes the source package's name between mock's two passes and the build fails.
 
