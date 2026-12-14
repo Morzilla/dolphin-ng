@@ -5448,9 +5448,9 @@ static void ngPaintTypeAndSize(QPainter *painter, const QFont &font, const QRect
 
 void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
 {
-    // CARDS_BADGE=band (the Scheda): one tile for every kind of file. Above, the preview cropped to fill it, or the
-    // drawing of the kind without its writing; at the foot a band in the colour of the type, with the type and the
-    // size in a deep tone of the same colour
+    // CARDS_BADGE=band (the Scheda): one tile for every kind of file. The preview fills it (or the drawing of the
+    // kind, without its writing); over its foot lies a band of dark frosted glass, with the type written in the
+    // colour of the kind and the size in white
     const QFontMetricsF base(m_customizedFont);
     const QRectF tile = m_ngCardThumb.adjusted(3, 3, -1, -3);
     if (tile.width() < 24 || tile.height() < 24) {
@@ -5458,41 +5458,70 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     }
     const qreal foot = qRound(qBound(15.0, base.height() * 1.25, tile.height() * 0.42));
     // the colour of the kind itself (PDF red, sheets green...), not the icon's: with a one-colour icon theme the tint of
-    // the card is a grey, and the band is there to tell the types apart
+    // the card is a grey, and the type's colour is there to tell the types apart
     const QColor own = ngKindFor(data().value("text").toString(), false).tint;
     const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
     const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
-    const qreal hue = coloured ? tint.hslHueF() : 0;
-    const qreal sat = coloured ? tint.hslSaturationF() : 0;
-    const QColor bandColour = QColor::fromHslF(hue, qMin(1.0, sat * 0.95), coloured ? 0.76 : 0.80);
-    const QColor ink = QColor::fromHslF(hue, coloured ? qMin(1.0, sat * 1.1 + 0.1) : 0, 0.15);
-    const QRectF top(tile.left(), tile.top(), tile.width(), tile.height() - foot);
+    const QColor typeInk = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 1.05), 0.78) : QColor(240, 241, 244);
     const QString mime = data().value("mimetype").toString();
     const bool shot = m_ngCategory == int(NgKind::Image) || m_ngCategory == int(NgKind::Media) || mime.startsWith(QLatin1String("video/"));
+
+    // what is in the tile, drawn apart: the glass needs the part under it
+    const qreal dpr = qMax(painter->device()->devicePixelRatioF(), painter->worldTransform().m11());
+    QImage content((tile.size() * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
+    if (content.isNull()) {
+        return;
+    }
+    content.setDevicePixelRatio(dpr);
+    content.fill(Qt::transparent);
+    {
+        QPainter inside(&content);
+        inside.setRenderHint(QPainter::Antialiasing);
+        inside.setRenderHint(QPainter::SmoothPixmapTransform);
+        inside.translate(-tile.topLeft());
+        const QSizeF size = m_pixmap.isNull() ? QSizeF() : QSizeF(m_pixmap.size()) / m_pixmap.devicePixelRatio();
+        if (m_ngCardPreview && !size.isEmpty()) {
+            // a picture or a frame from its middle, a page from its top
+            inside.fillRect(tile, shot ? QColor(17, 18, 21) : QColor(255, 255, 255));
+            const qreal scale = qMax(tile.width() / size.width(), tile.height() / size.height());
+            const QSizeF shown = tile.size() / scale;
+            const QRectF source(QPointF((size.width() - shown.width()) / 2.0, shot ? (size.height() - shown.height()) / 2.0 : 0) * m_pixmap.devicePixelRatio(),
+                                shown * m_pixmap.devicePixelRatio());
+            inside.drawPixmap(tile, m_pixmap, source);
+        } else {
+            // the drawing stands in the part above the band and runs on under the glass
+            inside.fillRect(tile, dark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14));
+            ngPaintContentSketch(&inside, QRectF(tile.left(), tile.top() + 1, tile.width(), tile.height() - foot * 0.55), m_ngCategory, m_ngSigla, m_ngTint, dark);
+        }
+    }
+    const QRectF band(tile.left(), tile.bottom() - foot, tile.width(), foot);
+    const QRect under = QRectF(0, (tile.height() - foot) * dpr, tile.width() * dpr, foot * dpr).toAlignedRect().intersected(content.rect());
+    QImage frost;
+    int veil = 150;
+    if (!under.isEmpty()) {
+        const QImage part = content.copy(under);
+        frost = part.scaled(qMax(1, part.width() / 8), qMax(1, part.height() / 8), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                    .scaled(part.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        // the lighter what lies under it, the darker the glass: the writing reads over a white page too
+        const QColor mean = part.scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
+        const int lightness = mean.alpha() < 128 ? (dark ? 60 : 200) : mean.lightness();
+        veil = lightness > 190 ? 185 : lightness > 130 ? 165 : 140;
+    }
+
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
     QPainterPath shape;
     shape.addRoundedRect(tile, 7, 7);
     painter->setClipPath(shape, Qt::IntersectClip);
-    const QSizeF size = m_pixmap.isNull() ? QSizeF() : QSizeF(m_pixmap.size()) / m_pixmap.devicePixelRatio();
-    if (m_ngCardPreview && !size.isEmpty()) {
-        // a picture or a frame from its middle, a page from its top
-        painter->fillRect(top, shot ? QColor(17, 18, 21) : QColor(255, 255, 255));
-        const qreal scale = qMax(top.width() / size.width(), top.height() / size.height());
-        const QSizeF shown = top.size() / scale;
-        const QRectF source(QPointF((size.width() - shown.width()) / 2.0, shot ? (size.height() - shown.height()) / 2.0 : 0) * m_pixmap.devicePixelRatio(),
-                            shown * m_pixmap.devicePixelRatio());
-        painter->drawPixmap(top, m_pixmap, source);
-    } else {
-        painter->fillRect(top, dark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14));
-        painter->save();
-        painter->setClipRect(top, Qt::IntersectClip);
-        ngPaintContentSketch(painter, top.adjusted(0, 1, 0, 0), m_ngCategory, m_ngSigla, m_ngTint, dark);
-        painter->restore();
+    painter->drawImage(tile, content, QRectF(content.rect()));
+    if (!frost.isNull()) {
+        painter->drawImage(band, frost, QRectF(frost.rect()));
     }
-    painter->fillRect(QRectF(tile.left(), top.bottom(), tile.width(), foot), bandColour);
-    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(tile.left() + 7, top.bottom(), tile.width() - 14, foot), foot, m_ngSigla, m_ngInfoSize, ink, ink);
+    painter->fillRect(band, QColor(16, 17, 22, veil));
+    painter->fillRect(band, QColor(255, 255, 255, 14));
+    painter->fillRect(QRectF(band.left(), band.top(), band.width(), 1), QColor(255, 255, 255, 64));
+    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(band.left() + 7, band.top() + 1, band.width() - 14, foot - 1), foot, m_ngSigla, m_ngInfoSize, typeInk, QColor(236, 238, 242));
     painter->restore();
 }
 
