@@ -5496,7 +5496,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     }
     const QRectF band(tile.left(), tile.bottom() - foot, tile.width(), foot);
     // the glass has no edge: it comes in gradually over a stretch above the band, and is whole where the writing is
-    const qreal rise = qRound(foot * 0.7);
+    const qreal rise = qRound(foot * 0.45);
     const QRectF glass(tile.left(), band.top() - rise, tile.width(), foot + rise);
     const QRect under = QRectF(0, (glass.top() - tile.top()) * dpr, glass.width() * dpr, glass.height() * dpr).toAlignedRect().intersected(content.rect());
     QImage sheet;
@@ -5508,7 +5508,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
         // the lighter what lies under it, the darker the glass: the writing reads over a white page too
         const QColor mean = part.copy(0, part.height() - int(foot * dpr), part.width(), int(foot * dpr)).scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
         const int lightness = mean.alpha() < 128 ? (dark ? 60 : 200) : mean.lightness();
-        const int veil = lightness > 190 ? 185 : lightness > 130 ? 165 : 140;
+        const int veil = lightness > 190 ? 158 : lightness > 130 ? 138 : 116;
         QPainter onSheet(&sheet);
         onSheet.fillRect(sheet.rect(), QColor(16, 17, 22, veil));
         onSheet.fillRect(sheet.rect(), QColor(255, 255, 255, 14));
@@ -5516,7 +5516,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
         QLinearGradient fade(0, 0, 0, sheet.height());
         const qreal whole = rise / (rise + foot);
         fade.setColorAt(0.0, QColor(0, 0, 0, 0));
-        fade.setColorAt(whole * 0.55, QColor(0, 0, 0, 110));
+        fade.setColorAt(whole * 0.55, QColor(0, 0, 0, 80));
         fade.setColorAt(whole, QColor(0, 0, 0, 255));
         fade.setColorAt(1.0, QColor(0, 0, 0, 255));
         onSheet.fillRect(sheet.rect(), fade);
