@@ -5421,36 +5421,62 @@ static QString ngFactsLine(const NgFileFacts &facts)
 
 // dolphin-ng: the type (heavy, at the left) and the size (at the right) on one line of a given height; too wide for
 // the room, both shrink together (down to 65 %) before the size is cut
+// (sameForAll: the shrinking is measured on a type and a size of the usual greatest length, not on this file's own, so
+// every card of a view writes them at one size; a longer size is then cut)
 static void ngPaintTypeAndSize(QPainter *painter, const QFont &font, const QRectF &r, qreal height, const QString &type, const QString &size, const QColor &typeColour,
-                               const QColor &sizeColour)
+                               const QColor &sizeColour, bool sameForAll = false, const QColor &pill = QColor())
 {
+    // (pill: the type stands in a pill of that colour, a little smaller so that the pill keeps a margin in the line)
+    const bool inPill = pill.isValid();
+    const qreal pillPad = inPill ? qMax(3.5, height * 0.2) : 0;
+    const qreal gap = inPill ? 5 : 8;
     QFont typeFont(font);
-    typeFont.setPixelSize(qMax(10, qRound(height * 0.58)));
+    typeFont.setPixelSize(qMax(inPill ? 9 : 10, qRound(height * (inPill ? 0.50 : 0.58))));
     typeFont.setWeight(QFont::Black);
     typeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
     QFont sizeFont(font);
     sizeFont.setPixelSize(qMax(9, qRound(height * 0.45)));
     sizeFont.setWeight(QFont::Bold);
-    const qreal total = QFontMetricsF(typeFont).horizontalAdvance(type) + 8 + QFontMetricsF(sizeFont).horizontalAdvance(size);
+    const qreal total = (sameForAll ? QFontMetricsF(typeFont).horizontalAdvance(QStringLiteral("DOCX")) + gap + QFontMetricsF(sizeFont).horizontalAdvance(QStringLiteral("999,9 MiB"))
+                                    : QFontMetricsF(typeFont).horizontalAdvance(type) + gap + QFontMetricsF(sizeFont).horizontalAdvance(size))
+        + 2 * pillPad;
     if (total > r.width() && total > 0) {
         const qreal k = qMax(0.65, 0.97 * r.width() / total);
         typeFont.setPixelSize(qMax(8, int(typeFont.pixelSize() * k)));
         sizeFont.setPixelSize(qMax(7, int(sizeFont.pixelSize() * k)));
     }
     painter->setFont(typeFont);
-    painter->setPen(typeColour);
-    painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, type);
-    const qreal typeWidth = QFontMetricsF(typeFont).horizontalAdvance(type) + 8;
+    const QFontMetricsF typeFm(typeFont);
+    if (inPill && !type.isEmpty()) {
+        const qreal pillHeight = qMin<qreal>(r.height() - 4, qRound(typeFm.capHeight() + qMax(7.0, height * 0.36)));
+        const QRectF shape(r.left(), r.center().y() - pillHeight / 2.0, typeFm.horizontalAdvance(type) + 2 * pillPad, pillHeight);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(pill);
+        painter->drawRoundedRect(shape, pillHeight / 2.0, pillHeight / 2.0);
+        painter->setPen(typeColour);
+        painter->drawText(shape, Qt::AlignCenter, type);
+    } else {
+        painter->setPen(typeColour);
+        painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, type);
+    }
+    const qreal typeWidth = typeFm.horizontalAdvance(type) + gap + 2 * pillPad;
     painter->setFont(sizeFont);
     painter->setPen(sizeColour);
-    painter->drawText(r.adjusted(typeWidth, 0, 0, 0), Qt::AlignRight | Qt::AlignVCenter, QFontMetricsF(sizeFont).elidedText(size, Qt::ElideLeft, r.width() - typeWidth));
+    // a size that still does not fit loses its decimals ("516,8 KiB" becomes "516 KiB") before it is cut
+    const QFontMetricsF sizeFm(sizeFont);
+    QString shown = size;
+    if (sizeFm.horizontalAdvance(shown) > r.width() - typeWidth) {
+        static const QRegularExpression decimals(QStringLiteral("[.,]\\d+(?=\\s)"));
+        shown.remove(decimals);
+    }
+    painter->drawText(r.adjusted(typeWidth, 0, 0, 0), Qt::AlignRight | Qt::AlignVCenter, sizeFm.elidedText(shown, Qt::ElideLeft, r.width() - typeWidth));
 }
 
 void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
 {
     // CARDS_BADGE=band (the Scheda): one tile for every kind of file. The preview fills it (or the drawing of the
-    // kind, without its writing); over its foot lies a band of dark frosted glass, with the type written in the
-    // colour of the kind and the size in white
+    // kind, without its writing); over its foot lies a band of dark frosted glass, with the type in a pill of the
+    // kind's colour and the size in white
     const QFontMetricsF base(m_customizedFont);
     const QRectF tile = m_ngCardThumb.adjusted(3, 3, -1, -3);
     if (tile.width() < 24 || tile.height() < 24) {
@@ -5462,7 +5488,9 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     const QColor own = ngKindFor(data().value("text").toString(), false).tint;
     const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
     const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
-    const QColor typeInk = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 1.05), 0.78) : QColor(240, 241, 244);
+    // the type in a pill of the kind's colour, written in a deep tone of the same colour
+    const QColor pill = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 0.95), 0.76) : QColor(222, 224, 229);
+    const QColor typeInk = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 1.1 + 0.1), 0.15) : QColor(30, 32, 38);
     const QString mime = data().value("mimetype").toString();
     const bool shot = m_ngCategory == int(NgKind::Image) || m_ngCategory == int(NgKind::Media) || mime.startsWith(QLatin1String("video/"));
 
@@ -5532,7 +5560,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     if (!sheet.isNull()) {
         painter->drawImage(glass, sheet, QRectF(sheet.rect()));
     }
-    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(band.left() + 7, band.top() + 1, band.width() - 14, foot - 1), foot, m_ngSigla, m_ngInfoSize, typeInk, QColor(236, 238, 242));
+    ngPaintTypeAndSize(painter, m_customizedFont, QRectF(band.left() + 5, band.top() + 1, band.width() - 11, foot - 1), foot, m_ngSigla, m_ngInfoSize, typeInk, QColor(236, 238, 242), true, pill);
     painter->restore();
 }
 
