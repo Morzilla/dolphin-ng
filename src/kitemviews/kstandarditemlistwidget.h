@@ -11,6 +11,7 @@
 #include "kitemviews/kitemlistwidget.h"
 
 #include <QIcon>
+#include <QImage>
 #include <QPixmap>
 #include <QPointer>
 #include <QPointF>
@@ -397,6 +398,10 @@ private:
     bool m_ngCardBand = false;
     QRectF m_ngCardApp;
     QIcon m_ngCardAppIcon;
+    bool m_ngAppHooked = false;
+    QImage m_ngBandContent; // what is in the tile, and the glass over its foot: kept until what they are made of changes
+    QImage m_ngBandSheet;
+    QString m_ngBandMadeOf;
     QString m_ngInfoSize;
     QString m_ngFoldType;
     QString m_ngFoldSize;

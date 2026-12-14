@@ -5045,6 +5045,17 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         if (m_ngCardBand && !isDir && !cardMime.isEmpty()) {
             const qreal side = qRound(qMax(16.0, smallFm.height() * 1.15));
             m_ngCardAppIcon = ngOpeningProgramIcon(cardMime);
+            if (!m_ngAppHooked) {
+                // the programs or their associations changed: the icon and the room it takes are worked out again
+                // (connected after the icons' own cache was, so that is already empty when this runs)
+                m_ngAppHooked = true;
+                connect(KSycoca::self(), &KSycoca::databaseChanged, this, [this] {
+                    if (m_ngCardBand) {
+                        invalidateCache();
+                        update();
+                    }
+                });
+            }
             if (!m_ngCardAppIcon.isNull()) {
                 m_ngCardApp = QRectF(right - side, card.bottom() - qMax(5.0, pad * 0.6) - side, side, side);
             }
@@ -5411,7 +5422,8 @@ static QString ngFactsLine(const NgFileFacts &facts)
     for (int i = 0; i < facts.ownFacts && i < facts.facts.count(); ++i) {
         const NgFact &fact = facts.facts.at(i);
         const bool measured = fact.value.endsWith(QLatin1String(" min")) || fact.value.endsWith(QLatin1Char('%')) || fact.value.endsWith(QLatin1Char('B'));
-        const bool withWord = !fact.word.isEmpty() && (count.match(fact.value).hasMatch() || measured || fact.word.contains(digit));
+        // (an audio file without a bit rate has its channels as the word of its sample rate: "44,1 kHz stereo")
+        const bool withWord = !fact.word.isEmpty() && (count.match(fact.value).hasMatch() || measured || fact.word.contains(digit) || fact.value.endsWith(QLatin1String("kHz")));
         parts << (withWord ? fact.value + QLatin1Char(' ') + fact.word : fact.value);
     }
     return parts.join(QStringLiteral(" · "));
@@ -5496,8 +5508,28 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
 
     // what is in the tile, drawn apart: the glass needs the part under it
     const qreal dpr = qMax(painter->device()->devicePixelRatioF(), painter->worldTransform().m11());
+    const QRectF band(tile.left(), tile.bottom() - foot, tile.width(), foot);
+    // the glass has no edge: it comes in gradually over a stretch above the band, and is whole where the writing is
+    const qreal rise = qRound(foot * 0.45);
+    const QRectF glass(tile.left(), band.top() - rise, tile.width(), foot + rise);
+    // the two pictures are kept until something they are made of changes: a card is painted again at every step of
+    // the hover's fade, and neither depends on it
+    const QString madeOf = QStringLiteral("%1|%2x%3|%4|%5|%6|%7|%8|%9|%10")
+                               .arg(m_ngCardPreview ? m_pixmap.cacheKey() : qint64(0))
+                               .arg(tile.width())
+                               .arg(tile.height())
+                               .arg(dpr)
+                               .arg(dark)
+                               .arg(m_ngCategory)
+                               .arg(m_ngSigla, m_ngTint.name(QColor::HexArgb))
+                               .arg(foot)
+                               .arg(shot);
+    if (madeOf != m_ngBandMadeOf || m_ngBandContent.isNull()) {
+    m_ngBandMadeOf = madeOf;
+    m_ngBandSheet = QImage();
     QImage content((tile.size() * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
     if (content.isNull()) {
+        m_ngBandContent = QImage();
         return;
     }
     content.setDevicePixelRatio(dpr);
@@ -5522,10 +5554,6 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
             ngPaintContentSketch(&inside, QRectF(tile.left(), tile.top() + 1, tile.width(), tile.height() - foot * 0.55), m_ngCategory, m_ngSigla, m_ngTint, dark);
         }
     }
-    const QRectF band(tile.left(), tile.bottom() - foot, tile.width(), foot);
-    // the glass has no edge: it comes in gradually over a stretch above the band, and is whole where the writing is
-    const qreal rise = qRound(foot * 0.45);
-    const QRectF glass(tile.left(), band.top() - rise, tile.width(), foot + rise);
     const QRect under = QRectF(0, (glass.top() - tile.top()) * dpr, glass.width() * dpr, glass.height() * dpr).toAlignedRect().intersected(content.rect());
     QImage sheet;
     if (!under.isEmpty()) {
@@ -5533,6 +5561,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
         sheet = part.scaled(qMax(1, part.width() / 8), qMax(1, part.height() / 8), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                     .scaled(part.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                     .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        sheet.setDevicePixelRatio(1); // (painted on in its own pixels: the fade below is measured in them)
         // the lighter what lies under it, the darker the glass: the writing reads over a white page too
         const QColor mean = part.copy(0, part.height() - int(foot * dpr), part.width(), int(foot * dpr)).scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
         const int lightness = mean.alpha() < 128 ? (dark ? 60 : 200) : mean.lightness();
@@ -5555,6 +5584,11 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
         fade.setColorAt(1.0, QColor(0, 0, 0, 255));
         onSheet.fillRect(sheet.rect(), fade);
     }
+    m_ngBandContent = content;
+    m_ngBandSheet = sheet;
+    }
+    const QImage &content = m_ngBandContent;
+    const QImage &sheet = m_ngBandSheet;
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
