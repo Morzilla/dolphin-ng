@@ -10,7 +10,7 @@
 
 Name:           dolphin-ng
 Version:        26.08.1^%{snapdate}git%{shortcommit}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        A fork of Dolphin that rethinks how you work with your files
 License:        GPL-2.0-or-later
 URL:            https://github.com/Morzilla/dolphin-ng
