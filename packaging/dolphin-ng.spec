@@ -8,13 +8,14 @@
 # as Fedora's Dolphin libraries and must not be put on the system's library path
 %global __brp_check_rpaths %{nil}
 
-# The program uses a private header of Qt, so the package requires the Qt minor version it was built with. That version
-# is part of the release: when a Fedora moves to a new one, building the same sources again gives a newer package.
-%global qtbuilt     %(rpm -q --qf '%%{version}' qt6-qtbase 2>/dev/null | grep -oE '^[0-9]+[.][0-9]+' | sed 's/^/.qt/')
+# The program uses a private header of Qt, so the package requires the Qt minor version it was built with. When a Fedora
+# moves to a new one, the same sources are built again with "%global qtbuilt .qt6.12" put before this spec, which gives
+# a newer package (ng-testpc/qt-rebuild-check.sh does it). It must be a fixed text: a value read from the build root
+# changes the source package's name between mock's two passes and the build fails.
 
 Name:           dolphin-ng
 Version:        26.08.1^%{snapdate}git%{shortcommit}
-Release:        3%{qtbuilt}%{?dist}
+Release:        2%{?qtbuilt}%{?dist}
 Summary:        A fork of Dolphin that rethinks how you work with your files
 License:        GPL-2.0-or-later
 URL:            https://github.com/Morzilla/dolphin-ng
