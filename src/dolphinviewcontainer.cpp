@@ -381,6 +381,7 @@ public:
         connect(&m_fade, &QVariantAnimation::finished, this, [this] {
             if (m_fade.endValue().toReal() <= 0.0) {
                 m_follow.stop();
+                m_side = 0;
                 hide(); // (it has faded away)
             }
         });
@@ -471,6 +472,7 @@ public:
         } else if (!isVisible()) {
             m_follow.stop();
             m_shown = 0.0;
+            m_side = 0;
         }
     }
 
@@ -587,7 +589,14 @@ protected:
             const int leftX = pointer.x() - 18 - size.width(), rightX = pointer.x() + 18;
             const bool fitsLeft = leftX >= left, fitsRight = rightX + size.width() <= right;
             const bool wantRight = side == QLatin1String("right");
-            x = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? rightX : leftX;
+            // (The side is chosen when the view comes up, the wanted one if it fits there, and kept for as long as it
+            // is up: chosen again at every move it jumped from one side of the pointer to the other as the pointer
+            // crossed the last pixel where it still fitted, 2026-12-15. At the screen's edge it stops and the pointer
+            // goes on over it, which costs nothing: it does not take the pointer.)
+            if (m_side == 0) {
+                m_side = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? 1 : -1;
+            }
+            x = m_side > 0 ? rightX : leftX;
             x = qBound(left, x, qMax(left, right - size.width()));
             y = pointer.y() - size.height() / 2;
         }
@@ -624,6 +633,7 @@ private:
     QTimer m_follow; // while it is up: where the pointer is now
     QVariantAnimation m_fade;
     qreal m_shown = 0.0; // 0 not there, 1 whole
+    int m_side = 0; // of the pointer: -1 left, 1 right, 0 not chosen yet (see place())
     QPixmap m_pixmap;
     QMovie *m_movie = nullptr;
     QMediaPlayer *m_player = nullptr;
