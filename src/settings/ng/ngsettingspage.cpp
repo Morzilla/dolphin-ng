@@ -2335,7 +2335,7 @@ void NgSettingsPage::restoreDefaults()
     m_cardsInfo->setCurrentIndex(0);
     m_cardsMark->setCurrentIndex(0);
     m_activitySize->setCurrentIndex(1);
-    m_cardsBadge->setCurrentIndex(qMax(0, m_cardsBadge->findData(QStringLiteral("inside"))));
+    m_cardsBadge->setCurrentIndex(qMax(0, m_cardsBadge->findData(QStringLiteral("band"))));
     m_cardsPeek->setChecked(false);
     m_cardsLightbox->setChecked(true);
     m_cardsFont->setMode(DolphinFontRequester::SystemFont);

@@ -4916,7 +4916,8 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         if (ngSetting("CARDS_BADGE").toLower() == QLatin1String("row")) {
             // the chips in a row of their own under the name
             y = chipRow(x0, y, right, {m_ngSigla, sizeText, countText}, 1) + 8;
-        } else if (ngSetting("CARDS_BADGE").toLower() == QLatin1String("inside")) {
+        } else if (ngSetting("CARDS_BADGE").toLower() == QLatin1String("inside") || ngSetting("CARDS_BADGE").toLower() == QLatin1String("band")) {
+            // ("band", the default: the band is the Scheda's; a Tessera is as with "inside")
             // no badge: the type and the size are written into the drawing of the file (ngPaintContentSketch); a
             // real preview has nothing written on it, the card's first line says them instead
             m_ngInfoInside = true;
