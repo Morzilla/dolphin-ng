@@ -380,10 +380,11 @@ public:
         });
         connect(&m_fade, &QVariantAnimation::finished, this, [this] {
             if (m_fade.endValue().toReal() <= 0.0) {
+                m_follow.stop();
                 hide(); // (it has faded away)
             }
         });
-        m_watch.setInterval(140);
+        m_watch.setInterval(50); // (at 140 ms it stayed up visibly after the pointer had left for a panel or the bar)
         connect(&m_watch, &QTimer::timeout, this, [this] {
             const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
             if (m_url.isEmpty() || !m_host->isVisible() || !m_host->window()->isActiveWindow() || !m_anchor.adjusted(-2, -2, 2, 2).contains(pointer)) {
@@ -457,17 +458,18 @@ public:
     void end()
     {
         m_watch.stop();
-        m_follow.stop();
         m_url.clear();
         stopMotion();
         if (isVisible() && m_fade.endValue().toReal() != 0.0) {
-            // (it goes as it came, a little quicker)
+            // (it goes as it came, but in half the time, and goes on following the pointer while it does: at 80 ms
+            // and left where it stood it seemed to lag behind the pointer that had already gone, 2026-12-15)
             m_fade.stop();
             m_fade.setStartValue(m_shown);
             m_fade.setEndValue(0.0);
-            m_fade.setDuration(80);
+            m_fade.setDuration(45);
             m_fade.start();
         } else if (!isVisible()) {
+            m_follow.stop();
             m_shown = 0.0;
         }
     }
