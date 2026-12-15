@@ -30,7 +30,9 @@
 #include <kwidgetsaddons_version.h>
 
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QPushButton>
+#include <QTimer>
 
 DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, KActionCollection *actions)
     : KPageDialog(parent)
@@ -111,6 +113,34 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
         setCurrentPage(ngSettingsFrame); // for screenshots and for the installer
     } else if (qEnvironmentVariable("DOLPHIN_NG_OPEN_SETTINGS") == QLatin1String("actions")) {
         setCurrentPage(ngActionsFrame);
+    }
+    // DOLPHIN_NG_SETTINGS_SHOTS=<folder>: a picture of the dialog on each section of the NG page and on the quick actions
+    // page (impostazioni-dolphin-<section>.png), then Dolphin quits (with DOLPHIN_NG_SETTINGS_SHOTS_APPLY set, after applying the pages as they loaded). For looking at the pages without a desktop
+    // (QT_QPA_PLATFORM=offscreen); main.cpp opens the dialog when the variable is set.
+    const QString shots = qEnvironmentVariable("DOLPHIN_NG_SETTINGS_SHOTS");
+    if (!shots.isEmpty()) {
+        QTimer::singleShot(1200, this, [this, shots, ngSettingsPage, ngSettingsFrame, ngActionsFrame] {
+            const auto save = [this, shots](const QString &name) {
+                QCoreApplication::processEvents();
+                grab().save(shots + QStringLiteral("/impostazioni-dolphin-") + name + QStringLiteral(".png"));
+            };
+            setCurrentPage(ngSettingsFrame);
+            for (int section = 0; section < ngSettingsPage->sectionCount(); ++section) {
+                ngSettingsPage->showSection(section);
+                // (tall enough for the whole section: its content scrolls in the dialog)
+                resize(1180, 760);
+                QCoreApplication::processEvents();
+                resize(1180, qBound(760, 760 + ngSettingsPage->sectionHeight(section) - ngSettingsPage->height() + 48, 4000));
+                save(ngSettingsPage->sectionName(section));
+            }
+            resize(1180, 760);
+            setCurrentPage(ngActionsFrame);
+            save(QStringLiteral("azioni"));
+            if (qEnvironmentVariableIsSet("DOLPHIN_NG_SETTINGS_SHOTS_APPLY")) {
+                applySettings(); // (to check that what the pages load is what they store)
+            }
+            QCoreApplication::quit();
+        });
     }
 
     m_pages.append(interfaceSettingsPage);
