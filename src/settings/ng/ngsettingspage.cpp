@@ -966,6 +966,38 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     m_preview->setToolTip(ngTr("A sketch of the window with the choices of the page. Nothing changes until you apply.",
                                "Uno schizzo della finestra con le scelte della pagina. Niente cambia finché non applichi."));
     left->addWidget(m_preview, 0, Qt::AlignHCenter);
+    // Breeze NG's own settings (widget style, decoration, Aurora): the user's build or the system-wide one. A button
+    // under the list, in sight from every section (and a row of the first one)
+    const QString homeBuild = QDir::homePath() + QStringLiteral("/.local/breeze-ng");
+    QString breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"));
+    if (breezeSettings.isEmpty()) {
+        breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"), {homeBuild + QStringLiteral("/bin"), QStringLiteral("/opt/ng/breeze-ng/bin")});
+    }
+    const auto openBreezeSettings = [breezeSettings, homeBuild] {
+        QProcess process;
+        process.setProgram(breezeSettings);
+        if (breezeSettings.startsWith(homeBuild)) {
+            // the user's build finds its plugins through QT_PLUGIN_PATH, set only from the next login after installing
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            QStringList paths = env.value(QStringLiteral("QT_PLUGIN_PATH")).split(QLatin1Char(':'), Qt::SkipEmptyParts);
+            for (const QString &lib : {QStringLiteral("/lib64/plugins"), QStringLiteral("/lib/plugins")}) {
+                if (QFileInfo::exists(homeBuild + lib) && !paths.contains(homeBuild + lib)) {
+                    paths.prepend(homeBuild + lib);
+                }
+            }
+            env.insert(QStringLiteral("QT_PLUGIN_PATH"), paths.join(QLatin1Char(':')));
+            process.setProcessEnvironment(env);
+        }
+        process.startDetached();
+    };
+    if (!breezeSettings.isEmpty()) {
+        auto *breezeShortcut = new QPushButton(QIcon::fromTheme(QStringLiteral("preferences-desktop-theme")), ngTr("Breeze NG settings…", "Impostazioni di Breeze NG…"), this);
+        breezeShortcut->setToolTip(ngTr("Widget style, window decoration and the Aurora lights", "Stile dei widget, decorazione delle finestre e luci di Aurora"));
+        breezeShortcut->setFixedWidth(220);
+        connect(breezeShortcut, &QPushButton::clicked, this, openBreezeSettings);
+        left->addSpacing(4);
+        left->addWidget(breezeShortcut, 0, Qt::AlignHCenter);
+    }
     left->addStretch();
     outer->addLayout(left);
 
@@ -1149,36 +1181,13 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     m_restoreSelection = toggle(ngTr("…and the files that were selected", "…e anche i file che erano selezionati"));
     section(ngTr("General look", "Aspetto generale"), ngTr("Transparency, lights and colours are set in Breeze NG.", "Trasparenze, luci e colori si regolano in Breeze NG."));
     {
-        // Breeze NG's own settings (widget style, decoration, Aurora): the user's build or the system-wide one
-        const QString homeBuild = QDir::homePath() + QStringLiteral("/.local/breeze-ng");
-        QString breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"));
-        if (breezeSettings.isEmpty()) {
-            breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"),
-                                                            {homeBuild + QStringLiteral("/bin"), QStringLiteral("/opt/ng/breeze-ng/bin")});
-        }
         auto *breezeButton = new QPushButton(ngTr("Open…", "Apri…"), this);
         breezeButton->setEnabled(!breezeSettings.isEmpty());
         row(ngTr("Breeze NG settings", "Impostazioni di Breeze NG"),
             breezeSettings.isEmpty() ? ngTr("Breeze NG is not installed.", "Breeze NG non è installato.")
                                      : ngTr("Widget style, window decoration and the Aurora lights.", "Stile dei widget, decorazione delle finestre e luci di Aurora."),
             breezeButton);
-        connect(breezeButton, &QPushButton::clicked, this, [breezeSettings, homeBuild] {
-            QProcess process;
-            process.setProgram(breezeSettings);
-            if (breezeSettings.startsWith(homeBuild)) {
-                // the user's build finds its plugins through QT_PLUGIN_PATH, set only from the next login after installing
-                QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-                QStringList paths = env.value(QStringLiteral("QT_PLUGIN_PATH")).split(QLatin1Char(':'), Qt::SkipEmptyParts);
-                for (const QString &lib : {QStringLiteral("/lib64/plugins"), QStringLiteral("/lib/plugins")}) {
-                    if (QFileInfo::exists(homeBuild + lib) && !paths.contains(homeBuild + lib)) {
-                        paths.prepend(homeBuild + lib);
-                    }
-                }
-                env.insert(QStringLiteral("QT_PLUGIN_PATH"), paths.join(QLatin1Char(':')));
-                process.setProcessEnvironment(env);
-            }
-            process.startDetached();
-        });
+        connect(breezeButton, &QPushButton::clicked, this, openBreezeSettings);
     }
     pageNote(ngTr("Changes take effect as soon as they are applied. A DOLPHIN_NG_… variable set at start-up wins: the matching choice is disabled.",
                   "Le modifiche valgono appena applicate. Una variabile DOLPHIN_NG_… impostata all'avvio ha la precedenza: la scelta corrispondente è disattivata."));
