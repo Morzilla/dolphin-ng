@@ -972,7 +972,7 @@ protected:
 
 // The wheel over a slider, a combo box or a spin box scrolls the page, as it does everywhere else on it: those controls
 // took the wheel for themselves and changed their value under the pointer while the user was only scrolling past them
-// (reported 2026-12-15). They are changed by clicking, dragging and the keyboard.
+// (reported 2026-12-15). One that has the focus still takes it.
 class NgWheelPasses : public QObject
 {
 public:
@@ -991,9 +991,11 @@ public:
     }
 
 protected:
-    bool eventFilter(QObject *, QEvent *event) override
+    bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (event->type() == QEvent::Wheel) {
+        // (a control that has the focus, clicked or reached with the keyboard, keeps the wheel: the user chose it)
+        const auto *control = qobject_cast<const QWidget *>(watched);
+        if (event->type() == QEvent::Wheel && !(control && control->hasFocus())) {
             event->ignore(); // (not ours: it goes on to what is under the control, the page)
             return true;
         }
