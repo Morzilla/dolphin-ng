@@ -757,9 +757,21 @@ protected:
         const QPalette &pal = palette();
         // the tile, ringed in the accent when chosen (as the tiles of Breeze NG's settings)
         const QRectF frame = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
-        painter.setPen(isChecked() ? QPen(ngAccent(pal), 2) : hasFocus() ? QPen(ngInk(pal, 0.35), 1) : QPen(Qt::NoPen));
-        painter.setBrush(ngInk(pal, isChecked() ? 0.09 : underMouse() ? 0.07 : 0.04));
-        painter.drawRoundedRect(frame, 11, 11);
+        // (The chosen one must be seen at a glance, as in Breeze NG's settings: a ring of three pixels in the accent
+        // made bright enough for the ground, a wash of it over the tile, and a tick in the corner, drawn last. A ring
+        // of two pixels in the scheme's own highlight was all but lost on a dark glass, 2026-12-15.)
+        QColor ring = ngAccent(pal);
+        {
+            const bool darkGround = pal.color(QPalette::Window).lightnessF() < 0.5;
+            const qreal hue = ring.hslHueF() < 0 ? 0.58 : ring.hslHueF();
+            ring = QColor::fromHslF(hue, ring.hslSaturationF() < 0.15 ? ring.hslSaturationF() : qMax(0.60, double(ring.hslSaturationF())), darkGround ? 0.70 : 0.46);
+        }
+        QColor wash = ring;
+        wash.setAlphaF(0.20);
+        painter.setPen(isChecked() ? QPen(ring, 3) : hasFocus() ? QPen(ngInk(pal, 0.35), 1) : QPen(Qt::NoPen));
+        painter.setBrush(isChecked() ? QBrush(wash) : QBrush(ngInk(pal, underMouse() ? 0.07 : 0.04)));
+        painter.drawRoundedRect(isChecked() ? frame.adjusted(0.5, 0.5, -0.5, -0.5) : frame, 11, 11);
+        const QRectF ngTickAt(frame.right() - 28, frame.top() + 10, 18, 18);
 
         const QFontMetrics metrics(font());
         const int thumbHeight = m_description.isEmpty() ? 56 : 76;
@@ -785,6 +797,19 @@ protected:
             painter.setFont(small);
             painter.setPen(ngFaint(pal));
             painter.drawText(QRectF(10, nameRect.bottom() + 2, width() - 20, 2 * metrics.height()), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, m_description);
+        }
+        if (isChecked()) {
+            // the tick, over the picture's corner
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(ring);
+            painter.drawEllipse(ngTickAt);
+            painter.setPen(QPen(ring.lightnessF() > 0.6 ? QColor(20, 24, 32) : QColor(255, 255, 255), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QPainterPath tick;
+            tick.moveTo(ngTickAt.left() + 5.0, ngTickAt.center().y() + 0.5);
+            tick.lineTo(ngTickAt.left() + 8.0, ngTickAt.bottom() - 5.6);
+            tick.lineTo(ngTickAt.right() - 4.8, ngTickAt.top() + 5.8);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPath(tick);
         }
     }
 
