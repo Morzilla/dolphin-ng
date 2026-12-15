@@ -30,7 +30,8 @@ src/                        Dolphin's sources, with the NG code inside them
 ├── panels/information/nginfoview.cpp  the Information panel drawn again (NgInfoView; INFO=classic: Dolphin's own)
 ├── panels/places/          the sidebar (places, pinned, filters, disks): its pills and section titles are painted
 │                           by the panel, glass or plain, never left to the widget style
-├── settings/ng/            the NG settings pages (Configure › NG, NG quick actions)
+├── settings/ng/            the NG settings pages (Configure › NG, NG quick actions); ngsettingswidgets.h holds the
+│                           pieces of Breeze NG's settings window (sheets, rows, switches), copied: no shared library
 ng/                         build.sh, install.sh, the dolphin-ng launcher, ng-job, ng-transcribe, screenshots
 packaging/dolphin-ng.spec   the Fedora package (COPR morzilla/desktop-ng)
 NG.md, FEATURES.md          what Dolphin NG adds, with pictures
@@ -65,7 +66,9 @@ or keys stock Dolphin uses, or whichever closes last wins.
 - **Strings the user sees** in NG code go through `ngTr("English", "Italiano")`. Dolphin's own strings keep `i18n`.
 - **Settings** live in `dolphinrc`, group `[DolphinNG]`. Read them with `ngSetting("KEY")`; every key can be
   overridden for one run with the environment variable `DOLPHIN_NG_KEY`. A new setting gets a default in
-  `ngDefault()` (if it differs from "not set"), a control on the NG settings page and a line in `NG.md`.
+  `ngDefault()` (if it differs from "not set"), a control on the NG settings page and a line in `NG.md`. On the
+  page a control whose variable is set is disabled, and a look (Classic, Soft, Glass) changes only the choices
+  listed under its tile.
 - **Colours come from the palette.** The accent is the palette's Highlight; never hard-code a blue. A nearly
   colourless accent (saturation under 0.15) must stay neutral: do not lift its saturation. What is selected or on
   wears the accent, with text and icons white or black by its lightness (`ngOnAccent`); Aurora has its own selection
@@ -95,7 +98,8 @@ input, Dolphin NG reads these environment variables:
 | Variable                   | Effect                                                                        |
 |----------------------------|-------------------------------------------------------------------------------|
 | `DOLPHIN_NG_OPEN_SETTINGS` | `ng` or `actions`: the settings dialog opens on that page                     |
-| `DOLPHIN_NG_SETTINGS_TAB`  | the tab of the NG page shown first                                            |
+| `DOLPHIN_NG_SETTINGS_TAB`  | 0..7: the section of the NG page shown first (Getting started, Sidebar, Window and tabs, Rows, Cards, Previews, Recent Files, Advanced) |
+| `DOLPHIN_NG_SETTINGS_SHOTS` | a folder: the settings dialog opens, a picture of each section of the NG page and of the quick actions page is saved there (`impostazioni-dolphin-<section>.png`), and Dolphin NG quits; for `QT_QPA_PLATFORM=offscreen`. With `DOLPHIN_NG_SETTINGS_SHOTS_APPLY` set the pages are applied as they loaded first |
 | `DOLPHIN_NG_DEMO_SELECT`   | `name\|name\|…`: these items are selected once the folder is shown            |
 | `DOLPHIN_NG_DEMO_HOVER`    | an item drawn as if the pointer rested on it                                  |
 | `DOLPHIN_NG_DEMO_MENU`     | `Button\|Item\|/path.png[\|trigger]`: opens a bar menu, saves a picture of it |
@@ -107,7 +111,7 @@ input, Dolphin NG reads these environment variables:
 | `DOLPHIN_NG_TEST_INFO`     | the Information panel shown once the window is up (a number: also its width; 0: hidden) |
 | `DOLPHIN_NG_TEST_TOOLBAR_SAVE` | the tool bar configuration applied again twice, as saving it from Configure Toolbars does |
 | `DOLPHIN_NG_TEST_BUTTONS`  | the title bar's window buttons from "left|right" (KWin's letters: I minimize, A maximize, X close) in place of KWin's layout |
-| `DOLPHIN_NG_THEME_BUTTONS` | `on` or `off`: the title bar's window buttons drawn by the window decoration's theme (KWin's preview module) or by Dolphin NG; by default the theme's, except with Breeze NG |
+| `DOLPHIN_NG_THEME_BUTTONS` | `on` or `off`: the title bar's window buttons drawn by the window decoration's theme (KWin's preview module) or by Dolphin NG; by default the theme's, except with Breeze NG. Now a setting like any other (`THEME_BUTTONS`, NG settings → Window and tabs), as are `GLASS_DARK`, `GLASS_LIGHT`, `FROST` and `SMOKE` (Advanced): the variable wins |
 | `DOLPHIN_NG_TEST_DOCK_PROBE` | prints (NGPROBE on stderr) the places panel's and the view's geometry and the widget under each point of the edge between them |
 | `DOLPHIN_NG_TEST_FILTER_POPUP` | the search lens's popup opened (when the lens is shown) with that text typed |
 | `DOLPHIN_NG_TEST_ZOOM`     | the Information panel's preview zoomed in by that factor once it has a picture, its −/+ buttons shown |
