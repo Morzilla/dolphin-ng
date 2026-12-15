@@ -3,19 +3,28 @@
  */
 
 #include "ngsettingspage.h"
+#include "ngsettingswidgets.h"
 
 #include "kitemviews/kitemlistwidget.h"
 #include "dolphin_contentdisplaysettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "panels/places/placespanel.h"
+#include "settings/viewmodes/dolphinfontrequester.h"
+#include "settings/viewmodes/viewmodesettings.h"
+#include "views/dolphinview.h"
 
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QEvent>
 #include <QListWidget>
 
 #include <Solid/Device>
 
 #include <KColorButton>
 #include <KConfigGroup>
+#include <KProtocolInfo>
 #include <KSharedConfig>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -32,6 +41,10 @@
 #include <QToolButton>
 #include <functional>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QFile>
+#include <QSettings>
+#include <QUrl>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
@@ -39,6 +52,7 @@
 #include <QStandardPaths>
 #include <QFormLayout>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <KMessageWidget>
@@ -46,7 +60,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
-// The labels are in Italian for now, like the other dolphin-ng strings; they should go through i18n.
+// The labels are English, and Italian in an Italian session (ngTr), like the other dolphin-ng strings; they should go through i18n.
 
 namespace
 {
@@ -76,6 +90,8 @@ void reloadKWinBlur()
 }
 }
 
+using namespace NgSettingsUi;
+
 // ---------------------------------------------------------------------------------------------------------
 // dolphin-ng: the page is graphical. Every choice between looks is a row of tiles with a small drawing of the
 // look, on/off options are switches, and a miniature of the window on the left follows the choices. The combo
@@ -90,12 +106,6 @@ const QColor kindPdf(0xe0, 0x52, 0x4a), kindDoc(0x4a, 0x8f, 0xe0), kindSheet(0x4
 QString ngPlainText(QString text)
 {
     return text.remove(QLatin1Char('&'));
-}
-QColor ngInk(const QPalette &palette, qreal alpha)
-{
-    QColor colour = palette.color(QPalette::WindowText);
-    colour.setAlphaF(alpha);
-    return colour;
 }
 QColor ngWithAlpha(QColor colour, qreal alpha)
 {
@@ -556,6 +566,53 @@ void ngDrawChoice(QPainter &painter, const QRectF &rect, const QString &key, con
         }
         ngBar(painter, QRectF(pill.left() + ((id == QLatin1String("glass") || id == QLatin1String("center")) ? 16 : 7), pill.center().y() - 1.5, 12, 3), (id == QLatin1String("glass") || id == QLatin1String("center")) ? QColor(255, 255, 255) : QColor(20, 22, 26));
         ngBar(painter, QRectF(pill.left() + 33, pill.center().y() - 1.5, 14, 3), QColor(255, 255, 255, 220));
+    } else if (key == QLatin1String("tabs")) {
+        // the three bars of the window (title, location, the one above the files) and the files: the tabs in one of them
+        const int at = id == QLatin1String("titlebar") ? 0 : id == QLatin1String("top") ? 1 : 2;
+        const qreal band = 13;
+        for (int i = 0; i < 3; ++i) {
+            const QRectF bar(in.left(), in.top() + i * (band + 3), in.width(), band);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(ngInk(palette, 0.08));
+            painter.drawRoundedRect(bar, 3, 3);
+            if (i == at) {
+                ngBar(painter, QRectF(bar.left() + 6, bar.center().y() - 3, 34, 6), ngWithAlpha(palette.color(QPalette::Highlight), 0.95));
+                ngBar(painter, QRectF(bar.left() + 44, bar.center().y() - 3, 34, 6), ngInk(palette, 0.28));
+            } else if (i == 1) {
+                ngBar(painter, QRectF(bar.left() + 6, bar.center().y() - 2, bar.width() * 0.5, 4), ngInk(palette, 0.16));
+            }
+            if (i == 0) {
+                for (int dot = 0; dot < 3; ++dot) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(ngInk(palette, 0.35));
+                    painter.drawEllipse(QPointF(bar.right() - 8 - dot * 9, bar.center().y()), 2.2, 2.2);
+                }
+            }
+        }
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(ngInk(palette, 0.04));
+        painter.drawRoundedRect(QRectF(in.left(), in.top() + 3 * (band + 3), in.width(), in.bottom() - in.top() - 3 * (band + 3)), 3, 3);
+    } else if (key == QLatin1String("recentlook")) {
+        if (id == QLatin1String("classic")) {
+            static const QColor kinds[3] = {kindDoc, kindImage, kindPdf};
+            for (int i = 0; i < 3; ++i) {
+                ngMiniRow(painter, QRectF(in.left(), in.top() + i * in.height() / 3, in.width(), in.height() / 3 - 2), QStringLiteral("open"), QStringLiteral("signs"), kinds[i],
+                          i % 2, false, false, false, palette);
+            }
+        } else {
+            // a day: its name, and the cards of what happened
+            ngBar(painter, QRectF(in.left(), in.top(), in.width() * 0.3, 4), ngInk(palette, 0.45));
+            const qreal width = (in.width() - 8) / 3;
+            static const QColor kinds[3] = {kindImage, kindPdf, kindSheet};
+            for (int i = 0; i < 3; ++i) {
+                const QRectF card(in.left() + i * (width + 4), in.top() + 9, width, in.height() - 9);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(ngInk(palette, 0.10));
+                painter.drawRoundedRect(card, 4, 4);
+                ngBar(painter, QRectF(card.left() + 4, card.top() + 5, card.width() * 0.6, 3.5), ngInk(palette, 0.55));
+                ngBar(painter, QRectF(card.left() + 4, card.top() + 12, card.width() * 0.36, 3.5), ngWithAlpha(kinds[i], 0.8));
+            }
+        }
     } else if (key == QLatin1String("quickside")) {
         const QPointF cursor(in.center().x(), in.center().y() + 4);
         const QSizeF size(in.width() * 0.32, in.height() * 0.62);
@@ -702,36 +759,61 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setOpacity(isEnabled() ? 1.0 : 0.45);
         const QPalette &pal = palette();
-        const QColor accent = pal.color(QPalette::Highlight);
-        const QRectF frame = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
-        painter.setPen(isChecked() ? QPen(accent, 1.5) : hasFocus() ? QPen(ngWithAlpha(accent, 0.6), 1) : QPen(Qt::NoPen));
-        painter.setBrush(isChecked() ? ngWithAlpha(accent, 0.18) : ngInk(pal, underMouse() ? 0.10 : 0.055));
-        painter.drawRoundedRect(frame, 10, 10);
+        // the tile, ringed in the accent when chosen (as the tiles of Breeze NG's settings)
+        const QRectF frame = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
+        // (The chosen one must be seen at a glance, as in Breeze NG's settings: a ring of three pixels in the accent
+        // made bright enough for the ground, a wash of it over the tile, and a tick in the corner, drawn last. A ring
+        // of two pixels in the scheme's own highlight was all but lost on a dark glass, 2026-12-15.)
+        QColor ring = ngAccent(pal);
+        {
+            const bool darkGround = pal.color(QPalette::Window).lightnessF() < 0.5;
+            const qreal hue = ring.hslHueF() < 0 ? 0.58 : ring.hslHueF();
+            ring = QColor::fromHslF(hue, ring.hslSaturationF() < 0.15 ? ring.hslSaturationF() : qMax(0.60, double(ring.hslSaturationF())), darkGround ? 0.70 : 0.46);
+        }
+        QColor wash = ring;
+        wash.setAlphaF(0.20);
+        painter.setPen(isChecked() ? QPen(ring, 3) : hasFocus() ? QPen(ngInk(pal, 0.35), 1) : QPen(Qt::NoPen));
+        painter.setBrush(isChecked() ? QBrush(wash) : QBrush(ngInk(pal, underMouse() ? 0.07 : 0.04)));
+        painter.drawRoundedRect(isChecked() ? frame.adjusted(0.5, 0.5, -0.5, -0.5) : frame, 11, 11);
+        const QRectF ngTickAt(frame.right() - 28, frame.top() + 10, 18, 18);
 
         const QFontMetrics metrics(font());
         const int thumbHeight = m_description.isEmpty() ? 56 : 76;
         const QRectF thumb(8, 8, width() - 16, thumbHeight);
         QPainterPath clip;
-        clip.addRoundedRect(thumb, 6, 6);
+        clip.addRoundedRect(thumb, 8, 8);
         painter.save();
         painter.setClipPath(clip);
-        painter.fillRect(thumb, QColor(0, 0, 0, pal.color(QPalette::Window).lightness() < 128 ? 70 : 22));
+        painter.fillRect(thumb, ngInk(pal, 0.05));
+        painter.fillRect(thumb, QColor(0, 0, 0, pal.color(QPalette::Window).lightness() < 128 ? 50 : 12)); // (the drawings are made for a sheet a little darker)
         ngDrawChoice(painter, thumb, m_key, m_id, pal);
         painter.restore();
-        painter.setPen(QPen(ngInk(pal, 0.10), 1));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawRoundedRect(thumb.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
 
         QFont nameFont = font();
         nameFont.setWeight(QFont::DemiBold);
         painter.setFont(nameFont);
         painter.setPen(pal.color(QPalette::WindowText));
-        const QRectF nameRect(9, thumb.bottom() + 6, width() - 18, m_description.isEmpty() ? 2 * metrics.height() : metrics.height());
+        const QRectF nameRect(10, thumb.bottom() + 6, width() - 20, m_description.isEmpty() ? 2 * metrics.height() : metrics.height());
         painter.drawText(nameRect, Qt::AlignLeft | Qt::AlignTop | (m_description.isEmpty() ? Qt::TextWordWrap : Qt::TextSingleLine), ngPlainText(text()));
         if (!m_description.isEmpty()) {
-            painter.setFont(font());
-            painter.setPen(ngInk(pal, 0.62));
-            painter.drawText(QRectF(9, nameRect.bottom() + 2, width() - 18, 2 * metrics.height()), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, m_description);
+            QFont small = font();
+            small.setPointSizeF(small.pointSizeF() * 0.9);
+            painter.setFont(small);
+            painter.setPen(ngFaint(pal));
+            painter.drawText(QRectF(10, nameRect.bottom() + 2, width() - 20, 2 * metrics.height()), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, m_description);
+        }
+        if (isChecked()) {
+            // the tick, over the picture's corner
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(ring);
+            painter.drawEllipse(ngTickAt);
+            painter.setPen(QPen(ring.lightnessF() > 0.6 ? QColor(20, 24, 32) : QColor(255, 255, 255), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QPainterPath tick;
+            tick.moveTo(ngTickAt.left() + 5.0, ngTickAt.center().y() + 0.5);
+            tick.lineTo(ngTickAt.left() + 8.0, ngTickAt.bottom() - 5.6);
+            tick.lineTo(ngTickAt.right() - 4.8, ngTickAt.top() + 5.8);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPath(tick);
         }
     }
 
@@ -788,48 +870,6 @@ private:
     QList<NgTile *> m_tiles;
 };
 
-namespace
-{
-// A check box drawn as a switch
-class NgSwitch : public QCheckBox
-{
-public:
-    using QCheckBox::QCheckBox;
-    QSize sizeHint() const override
-    {
-        const QFontMetrics metrics(font());
-        return QSize(34 + 10 + metrics.horizontalAdvance(text()) + 4, qMax(26, metrics.height() + 8));
-    }
-    QSize minimumSizeHint() const override
-    {
-        return QSize(80, sizeHint().height());
-    }
-
-protected:
-    bool hitButton(const QPoint &pos) const override
-    {
-        return rect().contains(pos);
-    }
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setOpacity(isEnabled() ? 1.0 : 0.45);
-        const QPalette &pal = palette();
-        const QRectF track(0.5, (height() - 20) / 2.0, 34, 20);
-        painter.setPen(hasFocus() ? QPen(ngWithAlpha(pal.color(QPalette::Highlight), 0.8), 1) : QPen(Qt::NoPen));
-        painter.setBrush(isChecked() ? pal.color(QPalette::Highlight) : ngInk(pal, underMouse() ? 0.22 : 0.16));
-        painter.drawRoundedRect(track, 10, 10);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(isChecked() ? QColor(Qt::white) : ngInk(pal, 0.85));
-        painter.drawEllipse(QRectF(track.left() + (isChecked() ? 17 : 3), track.top() + 3, 14, 14));
-        painter.setPen(pal.color(QPalette::WindowText));
-        const QRect textRect(44, 0, width() - 44, height());
-        painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(ngPlainText(text()), Qt::ElideRight, textRect.width()));
-    }
-};
-}
-
 // The miniature of the window: it shows what the choices of the page add up to
 class NgSettingsPreview : public QWidget
 {
@@ -837,7 +877,7 @@ public:
     explicit NgSettingsPreview(QWidget *parent)
         : QWidget(parent)
     {
-        setFixedSize(250, 184);
+        setFixedSize(220, 162);
     }
     QString side = QStringLiteral("plain"), rim, rows = QStringLiteral("card"), mark, card = QStringLiteral("a");
     bool wash = true;
@@ -930,207 +970,307 @@ protected:
     }
 };
 
+// The wheel over a slider, a combo box or a spin box scrolls the page, as it does everywhere else on it: those controls
+// took the wheel for themselves and changed their value under the pointer while the user was only scrolling past them
+// (reported 2026-12-15). One that has the focus still takes it.
+class NgWheelPasses : public QObject
+{
+public:
+    using QObject::QObject;
+    static void on(QWidget *page)
+    {
+        auto *filter = new NgWheelPasses(page);
+        const auto children = page->findChildren<QWidget *>();
+        for (QWidget *child : children) {
+            if (qobject_cast<QAbstractSlider *>(child) || qobject_cast<QComboBox *>(child) || qobject_cast<QAbstractSpinBox *>(child)) {
+                if (!child->inherits("QScrollBar")) {
+                    child->installEventFilter(filter);
+                }
+            }
+        }
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // (a control that has the focus, clicked or reached with the keyboard, keeps the wheel: the user chose it)
+        const auto *control = qobject_cast<const QWidget *>(watched);
+        if (event->type() == QEvent::Wheel && !(control && control->hasFocus())) {
+            event->ignore(); // (not ours: it goes on to what is under the control, the page)
+            return true;
+        }
+        return false;
+    }
+};
+
 NgSettingsPage::NgSettingsPage(QWidget *parent)
     : SettingsPageBase(parent)
 {
+    m_hasRecent = KProtocolInfo::isKnownProtocol(QStringLiteral("ngrecent"));
     auto *outer = new QHBoxLayout(this);
-    outer->setContentsMargins(14, 4, 0, 0);
-    outer->setSpacing(20);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
 
-    // ---- left: the miniature ----------------------------------------------------------------------------
+    // ---- left: the sections of the page, as Breeze NG's settings list their pages, and under them the miniature
     auto *left = new QVBoxLayout();
-    left->setSpacing(8);
-    auto *previewCaption = new QLabel(ngTr("Preview", "Anteprima"), this);
-    previewCaption->setEnabled(false);
-    left->addWidget(previewCaption);
+    left->setContentsMargins(0, 0, 0, 0);
+    left->setSpacing(6);
+    m_nav = new QListWidget(this);
+    m_nav->setFrameShape(QFrame::NoFrame);
+    m_nav->setIconSize(QSize(22, 22));
+    m_nav->setSpacing(0); // (no gaps between the rows: the style's sliding selection is drawn by the rows it crosses, a gap cut it in two)
+    m_nav->setFixedWidth(220);
+    m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_nav->viewport()->setAutoFillBackground(false); // (a list beside the dialog's own list of pages: no sheet of its own)
+    left->addWidget(m_nav);
+    left->addSpacing(8);
     m_preview = new NgSettingsPreview(this);
-    left->addWidget(m_preview);
-    auto *previewNote = new QLabel(ngTr("A sketch of the window with the choices on the right. Nothing changes until you apply.",
-                                        "Uno schizzo della finestra con le scelte fatte a destra. Niente cambia finché non applichi."),
-                                   this);
-    previewNote->setWordWrap(true);
-    previewNote->setEnabled(false);
-    previewNote->setFixedWidth(250);
-    left->addWidget(previewNote);
-    // Breeze NG's own settings (widget style, decoration, Aurora): the user's build or the system-wide one
+    m_preview->setToolTip(ngTr("A sketch of the window with the choices of the page. Nothing changes until you apply.",
+                               "Uno schizzo della finestra con le scelte della pagina. Niente cambia finché non applichi."));
+    left->addWidget(m_preview, 0, Qt::AlignHCenter);
+    // Breeze NG's own settings (widget style, decoration, Aurora): the user's build or the system-wide one. A button
+    // under the list, in sight from every section (and a row of the first one)
     const QString homeBuild = QDir::homePath() + QStringLiteral("/.local/breeze-ng");
     QString breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"));
     if (breezeSettings.isEmpty()) {
-        breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"),
-                                                        {homeBuild + QStringLiteral("/bin"), QStringLiteral("/opt/ng/breeze-ng/bin")});
+        breezeSettings = QStandardPaths::findExecutable(QStringLiteral("breezeng-settings"), {homeBuild + QStringLiteral("/bin"), QStringLiteral("/opt/ng/breeze-ng/bin")});
     }
-    if (!breezeSettings.isEmpty()) {
-        auto *breezeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("preferences-desktop-theme")),
-                                             ngTr("Breeze NG settings…", "Impostazioni di Breeze NG…"), this);
-        breezeButton->setToolTip(ngTr("Widget style, window decoration and the Aurora lights", "Stile dei widget, decorazione delle finestre e luci di Aurora"));
-        connect(breezeButton, &QPushButton::clicked, this, [breezeSettings, homeBuild] {
-            QProcess process;
-            process.setProgram(breezeSettings);
-            if (breezeSettings.startsWith(homeBuild)) {
-                // the user's build finds its plugins through QT_PLUGIN_PATH, set only from the next login after installing
-                QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-                QStringList paths = env.value(QStringLiteral("QT_PLUGIN_PATH")).split(QLatin1Char(':'), Qt::SkipEmptyParts);
-                for (const QString &lib : {QStringLiteral("/lib64/plugins"), QStringLiteral("/lib/plugins")}) {
-                    if (QFileInfo::exists(homeBuild + lib) && !paths.contains(homeBuild + lib)) {
-                        paths.prepend(homeBuild + lib);
-                    }
+    const auto openBreezeSettings = [breezeSettings, homeBuild] {
+        QProcess process;
+        process.setProgram(breezeSettings);
+        if (breezeSettings.startsWith(homeBuild)) {
+            // the user's build finds its plugins through QT_PLUGIN_PATH, set only from the next login after installing
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            QStringList paths = env.value(QStringLiteral("QT_PLUGIN_PATH")).split(QLatin1Char(':'), Qt::SkipEmptyParts);
+            for (const QString &lib : {QStringLiteral("/lib64/plugins"), QStringLiteral("/lib/plugins")}) {
+                if (QFileInfo::exists(homeBuild + lib) && !paths.contains(homeBuild + lib)) {
+                    paths.prepend(homeBuild + lib);
                 }
-                env.insert(QStringLiteral("QT_PLUGIN_PATH"), paths.join(QLatin1Char(':')));
-                process.setProcessEnvironment(env);
             }
-            process.startDetached();
-        });
-        left->addWidget(breezeButton, 0, Qt::AlignLeft);
+            env.insert(QStringLiteral("QT_PLUGIN_PATH"), paths.join(QLatin1Char(':')));
+            process.setProcessEnvironment(env);
+        }
+        process.startDetached();
+    };
+    if (!breezeSettings.isEmpty()) {
+        auto *breezeShortcut = new QPushButton(QIcon::fromTheme(QStringLiteral("preferences-desktop-theme")), ngTr("Breeze NG settings…", "Impostazioni di Breeze NG…"), this);
+        breezeShortcut->setToolTip(ngTr("Widget style, window decoration and the Aurora lights", "Stile dei widget, decorazione delle finestre e luci di Aurora"));
+        breezeShortcut->setFixedWidth(220);
+        connect(breezeShortcut, &QPushButton::clicked, this, openBreezeSettings);
+        left->addSpacing(4);
+        left->addWidget(breezeShortcut, 0, Qt::AlignHCenter);
     }
     left->addStretch();
     outer->addLayout(left);
 
-    // ---- right: the tabs, as one pill, and a page of tiles for each ------------------------------------
-    auto *right = new QVBoxLayout();
-    right->setSpacing(12);
-    outer->addLayout(right, 1);
-    auto *tabs = new QWidget(this);
-    tabs->setObjectName(QStringLiteral("ngTabs"));
-    tabs->setAttribute(Qt::WA_StyledBackground);
-    auto *tabsLayout = new QHBoxLayout(tabs);
-    tabsLayout->setContentsMargins(3, 3, 3, 3);
-    tabsLayout->setSpacing(2);
-    right->addWidget(tabs, 0, Qt::AlignLeft);
+    // ---- right: a page for each section, scrolling on its own ------------------------------------------
     m_pages = new QStackedWidget(this);
-    right->addWidget(m_pages, 1);
-    {
-        const QString ink = palette().color(QPalette::Window).lightness() < 128 ? QStringLiteral("255, 255, 255") : QStringLiteral("0, 0, 0");
-        const int tabHeight = fontMetrics().height() + 12;
-        tabs->setStyleSheet(QStringLiteral("QWidget#ngTabs { background: rgba(%1, 0.05); border: 1px solid rgba(%1, 0.10); border-radius: %2px; }"
-                                           "QToolButton { border: 1px solid transparent; border-radius: %3px; padding: 0 14px; background: transparent; color: palette(window-text); }"
-                                           "QToolButton:hover { background: rgba(%1, 0.08); }"
-                                           "QToolButton:checked { background: rgba(%1, 0.16); border-color: rgba(%1, 0.20); }")
-                                .arg(ink)
-                                .arg((tabHeight + 6) / 2 - 1)
-                                .arg(tabHeight / 2 - 1));
-    }
-    auto *tabGroup = new QButtonGroup(this);
+    outer->addWidget(m_pages, 1);
     QVBoxLayout *page = nullptr; // the page being filled
-    auto addPage = [&](const QString &title) {
-        auto *button = new QToolButton(tabs);
-        button->setText(title);
-        button->setCheckable(true);
-        button->setFixedHeight(fontMetrics().height() + 12);
-        button->setMinimumWidth(fontMetrics().horizontalAdvance(title) + 34);
-        tabsLayout->addWidget(button);
-        tabGroup->addButton(button, m_pages->count());
-        auto *scroll = new QScrollArea(m_pages);
-        scroll->setWidgetResizable(true);
-        scroll->setFrameShape(QFrame::NoFrame);
-        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        scroll->viewport()->setAutoFillBackground(false);
-        auto *content = new QWidget(scroll);
-        content->setAutoFillBackground(false);
-        scroll->setWidget(content);
-        m_pages->addWidget(scroll);
+    QVBoxLayout *sec = nullptr; // the section being filled
+    auto addPage = [&](const char *name, const QString &icon, const QString &title, const QString &lead) {
+        auto *item = new QListWidgetItem(QIcon::fromTheme(icon), title, m_nav);
+        item->setSizeHint(QSize(0, 38));
+        item->setData(Qt::UserRole, QString::fromLatin1(name));
+        auto *content = new QWidget();
         page = new QVBoxLayout(content);
-        page->setContentsMargins(0, 0, 10, 0);
-        page->setSpacing(8);
+        page->setContentsMargins(18, 12, 18, 16);
+        page->setSpacing(12);
+        auto *heading = new QLabel(title, content);
+        QFont font = heading->font();
+        font.setPointSizeF(font.pointSizeF() * 1.25);
+        font.setWeight(QFont::DemiBold);
+        heading->setFont(font);
+        page->addWidget(heading);
+        page->addWidget(new NgFaintLabel(lead, content));
+        auto *area = new QScrollArea(m_pages);
+        area->setFrameShape(QFrame::NoFrame);
+        area->setWidgetResizable(true);
+        area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        area->setWidget(content);
+        // (after setWidget, which makes the page fill its background: on glass the window's own sheet has to show)
+        content->setAutoFillBackground(false);
+        area->viewport()->setAutoFillBackground(false);
+        new NgScrollFade(area); // (the content fades out at an edge it goes on beyond)
+        m_pages->addWidget(area);
     };
-    auto heading = [&](const QString &text) {
-        auto *label = new QLabel(text, this);
-        QFont bold = label->font();
-        bold.setWeight(QFont::DemiBold);
-        label->setFont(bold);
-        label->setContentsMargins(0, page->count() ? 8 : 0, 0, 0);
+    auto section = [&](const QString &title, const QString &hint = QString()) {
+        auto *sheet = new NgSection(title, hint, page->parentWidget());
+        page->addWidget(sheet);
+        sec = sheet->body();
+        return sheet;
+    };
+    // a line of faint text on the page, outside the sections
+    auto pageNote = [&](const QString &text) {
+        auto *label = new NgFaintLabel(text, page->parentWidget());
         page->addWidget(label);
         return label;
     };
-    auto note = [&](const QString &text) {
-        auto *label = new QLabel(text, this);
-        label->setWordWrap(true);
-        label->setEnabled(false);
-        page->addWidget(label);
-        return label;
-    };
-    // a row of tiles that drives a (hidden) combo box: one tile per entry, `names` gives each its short name
-    auto tilesFor = [&](QComboBox *combo, const QString &key, const QString &title, const QList<std::pair<QString, QString>> &names, int columns) {
-        combo->hide();
-        QLabel *label = heading(title);
-        auto *row = new NgTileRow(key, columns, this);
-        for (int i = 0; i < combo->count(); ++i) {
-            const QString id = combo->itemData(i).toString();
-            const auto &name = names.value(i);
-            row->add(id, name.first, name.second);
+    auto row = [&](const QString &label, const QString &description, QWidget *control, const QString &tip = QString(), int place = -1) {
+        // (a control too wide to stand beside its name goes under it)
+        const NgRow::Place where = place >= 0 ? NgRow::Place(place) : control && control->sizeHint().width() > 330 ? NgRow::Under : NgRow::Beside;
+        auto *line = new NgRow(label, description, control, where, sec->parentWidget());
+        if (!tip.isEmpty()) {
+            line->setToolTip(tip);
         }
-        row->finish();
-        page->addWidget(row);
-        row->picked = [combo](const QString &id) {
+        sec->addWidget(line);
+        return line;
+    };
+    auto toggle = [&](const QString &label, const QString &description = QString(), const QString &tip = QString()) {
+        auto *control = new NgSwitch(sec->parentWidget());
+        row(label, description, control, tip);
+        return static_cast<QCheckBox *>(control);
+    };
+    // a row of tiles that drives a (hidden) combo box: one tile per entry, `names` gives each its name and description
+    auto tilesFor = [&](QComboBox *combo, const QString &key, const QString &label, const QString &description, const QList<std::pair<QString, QString>> &names) {
+        combo->hide();
+        auto *tiles = new NgTileRow(key, names.count(), this);
+        for (int i = 0; i < combo->count(); ++i) {
+            const auto &name = names.value(i);
+            tiles->add(combo->itemData(i).toString(), name.first, name.second);
+        }
+        tiles->finish();
+        NgRow *line = row(label, description, tiles, QString(), NgRow::Across);
+        tiles->picked = [combo](const QString &id) {
             combo->setCurrentIndex(qMax(0, combo->findData(id)));
         };
-        auto sync = [row, combo] {
-            row->setCurrent(combo->currentData().toString());
+        auto sync = [tiles, combo] {
+            tiles->setCurrent(combo->currentData().toString());
         };
-        connect(combo, &QComboBox::currentIndexChanged, row, sync);
+        connect(combo, &QComboBox::currentIndexChanged, tiles, sync);
         m_syncs.append(sync);
-        m_parts.insert(combo, {label, row});
-        m_proxies.append({combo, row});
-        return row;
+        m_parts.insert(combo, {line});
+        m_proxies.append({combo, tiles});
+        return tiles;
     };
-    QFormLayout *form = nullptr; // the form of plain rows (sliders, spin boxes) being filled
-    auto startForm = [&] {
-        form = new QFormLayout();
-        form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
-        form->setContentsMargins(0, 0, 0, 0);
-        page->addLayout(form);
+    // a segmented choice that drives a (hidden) combo box: for the choices among a few short names
+    auto segmentFor = [&](QComboBox *combo, const QString &label, const QString &description, const QStringList &names, const QString &tip = QString()) {
+        combo->hide();
+        auto *choice = new NgSegment(names, sec->parentWidget());
+        NgRow *line = row(label, description, choice, tip);
+        // (toggled, not clicked: the arrow keys choose too)
+        connect(choice->group(), &QButtonGroup::idToggled, combo, [combo](int id, bool on) {
+            if (on) {
+                combo->setCurrentIndex(id);
+            }
+        });
+        auto sync = [choice, combo] {
+            choice->setCurrentIndex(combo->currentIndex());
+        };
+        connect(combo, &QComboBox::currentIndexChanged, choice, sync);
+        m_syncs.append(sync);
+        m_parts.insert(combo, {line});
+        m_proxies.append({combo, choice});
+        return choice;
     };
-    auto formRow = [&](const QString &label, QWidget *widget) {
-        form->addRow(label, widget);
-        m_formOf.insert(widget, form);
+    // a slider that says its value
+    auto sliderIn = [&](const QString &label, const QString &description, int from, int to, const QString &suffix, const QString &tip = QString()) {
+        auto *slider = percentSlider(sec->parentWidget(), from, to);
+        slider->setAccessibleName(label);
+        auto *value = new NgFaintLabel(QString(), sec->parentWidget());
+        value->setWordWrap(false);
+        const auto say = [value, suffix](int now) {
+            value->setText(QString::number(now) + suffix);
+        };
+        connect(slider, &QSlider::valueChanged, value, say);
+        say(slider->value());
+        row(label, description, sliderRow(slider, value, sec->parentWidget()), tip);
+        connect(slider, &QSlider::valueChanged, this, &NgSettingsPage::changed);
+        return slider;
     };
-    auto toggle = [&](const QString &text) {
-        auto *box = new NgSwitch(text, this);
-        page->addWidget(box);
-        return box;
+    const auto hiddenCombo = [this](const QList<QVariant> &values) {
+        auto *combo = new QComboBox(this);
+        for (const QVariant &value : values) {
+            combo->addItem(QString(), value);
+        }
+        combo->hide();
+        return combo;
     };
 
-    // ================= Look =================
-    addPage(ngTr("Look", "Aspetto"));
-    m_preset = new QComboBox(this);
-    m_preset->addItem(QString(), QStringLiteral("classic"));
-    m_preset->addItem(QString(), QStringLiteral("soft"));
-    m_preset->addItem(QString(), QStringLiteral("glass"));
-    NgTileRow *presetRow = tilesFor(m_preset, QStringLiteral("preset"), ngTr("Start from a look", "Parti da un aspetto"),
-                                    {{ngTr("Classic", "Classico"), ngTr("Like Dolphin: plain panel, columns, icons", "Come Dolphin: pannello normale, colonne, icone")},
-                                     {QStringLiteral("Soft"), ngTr("NG rows and cards, panel without glass", "Righe e card NG, pannello senza vetro")},
-                                     {QStringLiteral("Glass"), ngTr("Everything: glass panel, NG rows and cards", "Tutto: pannello a vetro, righe e card NG")}},
-                                    3);
-    presetRow->picked = [this](const QString &id) {
-        applyPreset(id);
-        Q_EMIT changed();
-    };
-    note(ngTr("A look fills in the other tabs; you can adjust anything before applying.", "Un aspetto compila le altre schede; puoi ritoccare tutto prima di applicare."));
-    heading(ngTr("Icons view", "Vista a icone"));
-    // (it acts on the Icons view only: named so, it read as a setting that did nothing in the others)
-    m_tiles = toggle(ngTr("Icons view: dark tiles with rounded previews", "Vista Icone: tessere scure con anteprime arrotondate"));
+    // ================= Getting started =================
+    addPage("inizio", QStringLiteral("go-home"), ngTr("Getting started", "Per iniziare"),
+            ngTr("Three starting points. A look changes only what is listed under its tile: everything else on these pages stays as it is.",
+                 "Tre punti di partenza. Un aspetto cambia solo ciò che è elencato sotto la sua tessera: tutto il resto di queste pagine resta com'è."));
+    section(ngTr("Start from a look", "Parti da un aspetto"), ngTr("You can adjust anything before applying.", "Puoi ritoccare tutto prima di applicare."));
+    {
+        auto *box = new QWidget(this);
+        auto *boxLayout = new QVBoxLayout(box);
+        boxLayout->setContentsMargins(0, 0, 0, 0);
+        boxLayout->setSpacing(4);
+        auto *presetRow = new NgTileRow(QStringLiteral("preset"), 3, box);
+        presetRow->add(QStringLiteral("classic"), ngTr("Classic", "Classico"), ngTr("Close to Dolphin: columns, stripes, icons", "Vicino a Dolphin: colonne, strisce, icone"));
+        presetRow->add(QStringLiteral("soft"), QStringLiteral("Soft"), ngTr("Card rows, sidebar without glass", "Righe a scheda, barra senza vetro"));
+        presetRow->add(QStringLiteral("glass"), QStringLiteral("Glass"), ngTr("Glass sidebar, type as card background", "Barra di vetro, tipo come sfondo"));
+        presetRow->finish();
+        presetRow->picked = [this](const QString &id) {
+            applyPreset(id);
+            Q_EMIT changed();
+        };
+        boxLayout->addWidget(presetRow);
+        // what each look changes, under its tile (the same choices for the three, see applyPreset)
+        auto *changesRow = new QHBoxLayout();
+        changesRow->setContentsMargins(0, 0, 0, 0);
+        changesRow->setSpacing(8);
+        const QStringList changes = {
+            ngTr("Sidebar: plain, disks as a classic section, no filters\nRows: columns, stripes, classic icons\nIcons view: plain\nCards: type icon",
+                 "Barra laterale: normale, dischi come sezione classica, senza filtri\nRighe: colonne, strisce, icone classiche\nVista Icone: normale\nTessere: icona del tipo"),
+            ngTr("Sidebar: plain, disks as a classic section, filters\nRows: two lines, cards, type marks\nIcons view: dark tiles\nCards: type icon",
+                 "Barra laterale: normale, dischi come sezione classica, filtri\nRighe: due linee, schede, segni del tipo\nVista Icone: tessere scure\nTessere: icona del tipo"),
+            ngTr("Sidebar: glass, disks as boxes, filters\nRows: two lines, cards, type marks\nIcons view: dark tiles\nCards: type as background",
+                 "Barra laterale: vetro, dischi come riquadri, filtri\nRighe: due linee, schede, segni del tipo\nVista Icone: tessere scure\nTessere: tipo come sfondo"),
+        };
+        for (const QString &text : changes) {
+            QLabel *label = ngNote(text, box);
+            label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+            label->setFixedWidth(176); // the width of a tile with a description
+            label->setContentsMargins(9, 0, 0, 0);
+            changesRow->addWidget(label, 0, Qt::AlignTop);
+        }
+        changesRow->addStretch();
+        boxLayout->addLayout(changesRow);
+        row(QString(), QString(), box, QString(), NgRow::Across);
+    }
+    section(ngTr("Default view", "Vista predefinita"));
+    m_perFolder = toggle(ngTr("Every folder remembers its own view", "Ogni cartella ricorda la sua vista"),
+                         ngTr("Sorting, groups, look of the cards.", "Ordinamento, gruppi, aspetto delle tessere."),
+                         ngTr("A folder with a view of its own shows \"This folder's view\" in the bar: a click goes back to the default view.",
+                              "Una cartella con una vista sua mostra \"Vista di questa cartella\" nella barra: un clic torna alla vista predefinita."));
+    // what a new start shows: Dolphin's own choice ("Show on startup"), here where it is looked for, with the selection
+    // apart (it came back with the folders, and looked like a choice just made)
+    m_startAt = hiddenCombo({true, false});
+    segmentFor(m_startAt, ngTr("At start-up", "All'avvio"), QString(),
+               {ngTr("Folders and tabs of last time", "Cartelle e schede dell'ultima volta"), ngTr("The home folder", "La cartella iniziale")});
+    m_restoreSelection = toggle(ngTr("…and the files that were selected", "…e anche i file che erano selezionati"));
+    section(ngTr("General look", "Aspetto generale"), ngTr("Transparency, lights and colours are set in Breeze NG.", "Trasparenze, luci e colori si regolano in Breeze NG."));
+    {
+        auto *breezeButton = new QPushButton(ngTr("Open…", "Apri…"), this);
+        breezeButton->setEnabled(!breezeSettings.isEmpty());
+        row(ngTr("Breeze NG settings", "Impostazioni di Breeze NG"),
+            breezeSettings.isEmpty() ? ngTr("Breeze NG is not installed.", "Breeze NG non è installato.")
+                                     : ngTr("Widget style, window decoration and the Aurora lights.", "Stile dei widget, decorazione delle finestre e luci di Aurora."),
+            breezeButton);
+        connect(breezeButton, &QPushButton::clicked, this, openBreezeSettings);
+    }
+    pageNote(ngTr("Changes take effect as soon as they are applied. A DOLPHIN_NG_… variable set at start-up wins: the matching choice is disabled.",
+                  "Le modifiche valgono appena applicate. Una variabile DOLPHIN_NG_… impostata all'avvio ha la precedenza: la scelta corrispondente è disattivata."));
     page->addStretch();
-    note(ngTr("Changes take effect as soon as they are applied. A DOLPHIN_NG_… variable set at start-up wins: the matching choice is disabled.",
-              "Le modifiche valgono appena applicate. Una variabile DOLPHIN_NG_… impostata all'avvio ha la precedenza: la scelta corrispondente è disattivata."));
 
     // ================= Sidebar =================
-    addPage(ngTr("Sidebar", "Barra laterale"));
+    addPage("barra", QStringLiteral("view-sidetree"), ngTr("Sidebar", "Barra laterale"),
+            ngTr("Backdrop, edge and sections of the panel on the left.", "Sfondo, bordo e sezioni del pannello a sinistra."));
     m_glassPanel = new QCheckBox(this);
     m_glassPanel->hide();
-    m_backdrop = new QComboBox(this);
-    m_backdrop->addItem(QString(), QString());
-    m_backdrop->addItem(QString(), QStringLiteral("lava"));
-    m_backdrop->addItem(QString(), QStringLiteral("live"));
-    m_backdrop->hide();
+    m_backdrop = hiddenCombo({QString(), QStringLiteral("lava"), QStringLiteral("live")});
+    section(ngTr("Backdrop of the panel", "Sfondo del pannello"));
     {
         // four tiles for two values: the plain panel, or a glass one over one of the three backdrops
-        heading(ngTr("Backdrop of the panel", "Sfondo del pannello"));
         m_sideRow = new NgTileRow(QStringLiteral("side"), 4, this);
         m_sideRow->add(QStringLiteral("plain"), ngTr("Plain", "Normale"));
         m_sideRow->add(QStringLiteral("image"), ngTr("Blurred image", "Immagine sfocata"));
         m_sideRow->add(QStringLiteral("lava"), ngTr("Animated gradient", "Gradiente animato"));
         m_sideRow->add(QStringLiteral("live"), ngTr("Real desktop blur", "Blur vero del desktop"));
         m_sideRow->finish();
-        page->addWidget(m_sideRow);
+        row(QString(), QString(), m_sideRow, QString(), NgRow::Across);
         m_sideRow->picked = [this](const QString &id) {
             m_glassPanel->setChecked(id != QLatin1String("plain"));
             if (id != QLatin1String("plain")) {
@@ -1145,32 +1285,29 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
         connect(m_backdrop, &QComboBox::currentIndexChanged, m_sideRow, sync);
         m_syncs.append(sync);
     }
-    startForm();
+    // (for every glass backdrop: it is the tint over the picture and over the gradient, and the glass the text shadow
+    // reckons with over the real blur)
+    m_glass = sliderIn(ngTr("How much shows", "Quanto si vede"), ngTr("With any glass backdrop.", "Con qualunque sfondo di vetro."), 0, 100, QStringLiteral(" %"),
+                       ngTr("How much of what is behind the panel shows through it.", "Quanto di ciò che sta dietro il pannello si vede attraverso."));
+    m_liveBlur = sliderIn(ngTr("Blur (whole desktop)", "Sfocatura (tutto il desktop)"),
+                          ngTr("The compositor's own: every blurred window changes with it.", "Quella del compositor: cambia per tutte le finestre sfocate."), 1, 15, QString(),
+                          ngTr("The blur strength of the compositor (KWin's Blur or Better Blur effect). It is a desktop setting: every blurred window changes with it.",
+                               "L'intensità del blur del compositor (effetto Sfocatura di KWin o Better Blur). È un'impostazione del desktop: cambia per tutte le finestre sfocate."));
+    m_liveBlur->setPageStep(1);
+    m_backdropSection = section(ngTr("Image and gradient", "Immagine e gradiente"), ngTr("What the chosen backdrop is made of.", "Di cosa è fatto lo sfondo scelto."));
     m_image = new KUrlRequester(this);
     m_image->setMode(KFile::File | KFile::ExistingOnly | KFile::LocalOnly);
     m_image->setPlaceholderText(ngTr("Desktop wallpaper", "Sfondo del desktop"));
-    m_image->setToolTip(ngTr("Image shown, blurred, behind the sidebar. Empty: the wallpaper of each screen.", "Immagine mostrata, sfocata, dietro la barra laterale. Vuoto: lo sfondo del desktop di ogni schermo."));
-    formRow(ngTr("Image:", "Immagine:"), m_image);
-    m_glass = percentSlider(this, 0, 100);
-    formRow(ngTr("How much shows:", "Quanto si vede:"), m_glass);
-    m_blur = percentSlider(this, 0, 100);
-    formRow(ngTr("Blur:", "Sfocatura:"), m_blur);
-    m_liveBlur = percentSlider(this, 1, 15);
-    m_liveBlur->setPageStep(1);
-    m_liveBlur->setToolTip(ngTr("The blur strength of the compositor (KWin's Blur or Better Blur effect). It is a desktop setting: every blurred window changes with it.",
-                                "L'intensità del blur del compositor (effetto Sfocatura di KWin o Better Blur). È un'impostazione del desktop: cambia per tutte le finestre sfocate."));
-    formRow(ngTr("Blur (whole desktop):", "Sfocatura (tutto il desktop):"), m_liveBlur);
-    m_lavaStyle = new QComboBox(this);
-    m_lavaStyle->addItem(ngTr("Flowing gradient", "Gradiente che scorre"), QString());
-    m_lavaStyle->addItem(ngTr("Blobs (lava lamp)", "Macchie (lava lamp)"), QStringLiteral("blobs"));
-    formRow(ngTr("Animation:", "Animazione:"), m_lavaStyle);
-    m_lavaSize = percentSlider(this, 10, 100);
-    formRow(ngTr("Size of the colour areas:", "Ampiezza delle zone di colore:"), m_lavaSize);
-    m_lavaColours = new QComboBox(this);
-    m_lavaColours->addItem(ngTr("Teal, amber and indigo", "Petrolio, ambra e indaco"), QString());
-    m_lavaColours->addItem(ngTr("From the desktop wallpaper", "Dallo sfondo del desktop"), QStringLiteral("wallpaper"));
-    m_lavaColours->addItem(ngTr("Custom", "Personalizzati"), QStringLiteral("custom"));
-    formRow(ngTr("Colours:", "Colori:"), m_lavaColours);
+    m_image->setFixedWidth(290);
+    row(ngTr("Image", "Immagine"), ngTr("Empty: the wallpaper of each screen.", "Vuoto: lo sfondo del desktop di ogni schermo."), m_image,
+        ngTr("Image shown, blurred, behind the sidebar.", "Immagine mostrata, sfocata, dietro la barra laterale."), NgRow::Beside);
+    m_blur = sliderIn(ngTr("Blur of the image", "Sfocatura dell'immagine"), QString(), 0, 100, QStringLiteral(" %"));
+    m_motion = toggle(ngTr("The image moves slowly", "L'immagine si muove lentamente"), ngTr("Zoom and pan.", "Zoom e scorrimento."));
+    m_lavaStyle = hiddenCombo({QString(), QStringLiteral("blobs")});
+    segmentFor(m_lavaStyle, ngTr("Animation", "Animazione"), QString(), {ngTr("Flowing gradient", "Gradiente che scorre"), ngTr("Blobs (lava lamp)", "Macchie (lava lamp)")});
+    m_lavaColours = hiddenCombo({QString(), QStringLiteral("wallpaper"), QStringLiteral("custom")});
+    segmentFor(m_lavaColours, ngTr("Colours", "Colori"), QString(),
+               {ngTr("Teal, amber, indigo", "Petrolio, ambra, indaco"), ngTr("From the wallpaper", "Dallo sfondo"), ngTr("Custom", "Personalizzati")});
     m_lavaColourRow = new QWidget(this);
     auto *colourRow = new QHBoxLayout(m_lavaColourRow);
     colourRow->setContentsMargins(0, 0, 0, 0);
@@ -1179,29 +1316,31 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
         colourRow->addWidget(button);
         connect(button, &KColorButton::changed, this, &NgSettingsPage::changed);
     }
-    colourRow->addStretch();
-    formRow(QString(), m_lavaColourRow);
-    m_lavaSpeed = percentSlider(this, 5, 100);
-    formRow(ngTr("Speed of the motion:", "Velocità del movimento:"), m_lavaSpeed);
-    m_motion = toggle(ngTr("The image moves slowly (zoom and pan)", "L'immagine si muove lentamente (zoom e scorrimento)"));
+    row(ngTr("Custom colours", "Colori personalizzati"), QString(), m_lavaColourRow);
+    m_lavaSize = sliderIn(ngTr("Size of the colour areas", "Ampiezza delle zone di colore"), QString(), 10, 100, QStringLiteral(" %"));
+    m_lavaSpeed = sliderIn(ngTr("Speed of the motion", "Velocità del movimento"), QString(), 5, 100, QStringLiteral(" %"));
 
-    m_rim = new QComboBox(this);
-    for (const char *id : {"", "diagonal", "soft", "bevel", "glow", "top"}) {
-        m_rim->addItem(QString(), QString::fromLatin1(id));
-    }
-    tilesFor(m_rim, QStringLiteral("rim"), ngTr("Edge of the panel", "Bordo del pannello"),
+    section(ngTr("Edge of the panel", "Bordo del pannello"), ngTr("The edge is not drawn with Breeze NG Aurora.", "Il bordo è ignorato con Breeze NG Aurora."));
+    m_rim = hiddenCombo({QString(), QStringLiteral("diagonal"), QStringLiteral("soft"), QStringLiteral("bevel"), QStringLiteral("glow"), QStringLiteral("top")});
+    tilesFor(m_rim, QStringLiteral("rim"), QString(), QString(),
              {{ngTr("None", "Nessuno"), {}}, {ngTr("Diagonal", "Diagonale"), {}}, {ngTr("Thin line", "Linea sottile"), {}}, {ngTr("Bevel", "Smusso"), {}},
-              {ngTr("Glow", "Alone"), {}}, {ngTr("Light from above", "Luce dall'alto"), {}}},
-             6);
-    m_panelsFlush = toggle(ngTr("The sidebar and the Information panel against the window's edges", "Barra laterale e pannello informazioni attaccati ai bordi della finestra"));
-    heading(ngTr("Sections", "Sezioni"));
-    note(ngTr("Drag them into their order: what is above the places stays at the top of the panel, what is below at its foot. The check shows or hides a section.",
-              "Trascinale nel loro ordine: quello che sta sopra le risorse resta in alto nel pannello, quello sotto in fondo. La spunta mostra o nasconde una sezione."));
+              {ngTr("Glow", "Alone"), {}}, {ngTr("Light from above", "Luce dall'alto"), {}}});
+    m_panelsFlush = toggle(ngTr("Sidebar and Information panel against the window's edges", "Barra e pannello informazioni attaccati ai bordi"));
+    m_sidebarCard = toggle(ngTr("An opaque card in place of the glass", "Scheda opaca al posto del vetro"),
+                           ngTr("In place of the real desktop blur; the image and the gradient stay.", "Al posto del blur vero del desktop; l'immagine e il gradiente restano."),
+                           ngTr("The panel keeps its rounded card, in the colour of the fields, with nothing showing through (as with Breeze NG Soft).",
+                                "Il pannello resta una scheda arrotondata, nel colore dei campi, senza niente che traspare (come con Breeze NG Soft)."));
+    section(ngTr("Sections", "Sezioni"),
+            ngTr("Drag them into their order: what is above the places stays at the top of the panel, what is below at its foot. The check shows or hides a section.",
+                 "Trascinale nel loro ordine: quello che sta sopra le risorse resta in alto nel pannello, quello sotto in fondo. La spunta mostra o nasconde una sezione."));
     m_sectionOrder = new QListWidget(this);
     m_sectionOrder->setDragDropMode(QAbstractItemView::InternalMove);
     m_sectionOrder->setDefaultDropAction(Qt::MoveAction);
     m_sectionOrder->setSelectionMode(QAbstractItemView::SingleSelection);
-    page->addWidget(m_sectionOrder);
+    m_sectionOrder->setFrameShape(QFrame::NoFrame);
+    m_sectionOrder->viewport()->setAutoFillBackground(false);
+    m_sectionOrder->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // (as tall as its four rows, see fillSectionOrder)
+    row(QString(), QString(), m_sectionOrder, QString(), NgRow::Across)->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed); // (as tall as its list, which has a fixed height)
     connect(m_sectionOrder->model(), &QAbstractItemModel::rowsMoved, this, &NgSettingsPage::changed);
     connect(m_sectionOrder, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
         // the checks drive the switches the rest of the page knows
@@ -1214,314 +1353,501 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
         }
         Q_EMIT changed();
     });
-    m_sectionsFollow = toggle(ngTr("The sections below the places come right after them, not at the foot of the panel",
-                                   "Le sezioni sotto le risorse vengono subito dopo, non in fondo al pannello"));
-    m_recentLegacy = toggle(ngTr("\"Recent Files\" shows only the files applications opened, as in Dolphin (not what was created, downloaded, moved or made)",
-                                 "\"File recenti\" mostra solo i file aperti dalle applicazioni, come in Dolphin (non ciò che è stato creato, scaricato, spostato o prodotto)"));
-    m_recentLocations = toggle(ngTr("Show \"Recent Locations\" in the places", "Mostra \"Posizioni recenti\" tra le risorse"));
-    m_recentClosed = toggle(ngTr("In \"Recent Files\", things done in one go are one line until clicked (not open on their first files)",
-                                 "In \"File recenti\" le operazioni di gruppo sono una riga sola finché non le apri (non aperte sui primi file)"));
-    m_recentClassic = toggle(ngTr("\"Recent Files\" as a plain list of items, not as cards by day with the operations that open",
-                                  "\"File recenti\" come elenco normale, non come schede per giorno con le operazioni che si aprono"));
-    m_sidebarPinned = toggle(ngTr("Pinned folders and files", "Cartelle e file fissati in alto"));
-    m_sidebarFilters = toggle(ngTr("Filters, at the bottom of the panel", "Filtri, in fondo al pannello"));
-    m_sidebarPinned->hide(); // driven by the list above
+    m_sectionsFollow = toggle(ngTr("The sections below the places come right after them", "Le sezioni sotto le risorse vengono subito dopo"),
+                              ngTr("Off: they are at the foot of the panel.", "Spento: stanno in fondo al pannello."));
+    m_sidebarPinned = new QCheckBox(this); // driven by the list above
+    m_sidebarFilters = new QCheckBox(this);
+    m_sidebarPinned->hide();
     m_sidebarFilters->hide();
-    m_devices = new QComboBox(this);
-    m_devices->addItem(ngTr("NG: boxes with their usage, at the foot", "NG: riquadri con l'uso, in fondo"), QString());
-    m_devices->addItem(ngTr("Classic: a section of the sidebar", "Classico: una sezione della barra"), QStringLiteral("list"));
-    m_devices->addItem(ngTr("Hidden (removable ones stay)", "Nascosti (restano i rimovibili)"), QStringLiteral("hide"));
-    {
-        auto *row = new QWidget(this);
-        auto *rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->addWidget(new QLabel(ngTr("Disks and partitions:", "Dischi e partizioni:"), row));
-        rowLayout->addWidget(m_devices);
-        rowLayout->addStretch();
-        page->addWidget(row);
-        m_parts.insert(m_devices, {row});
-    }
-    m_disksPos = new QComboBox(this);
-    m_disksPos->addItem(ngTr("At the foot of the panel", "In fondo al pannello"), QString());
-    m_disksPos->addItem(ngTr("Above the filters", "Sopra i filtri"), QStringLiteral("above"));
-    {
-        auto *row = new QWidget(this);
-        auto *rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->addWidget(new QLabel(ngTr("Where the disks go:", "Posizione dei dischi:"), row));
-        rowLayout->addWidget(m_disksPos);
-        rowLayout->addStretch();
-        page->addWidget(row);
-        m_parts.insert(m_disksPos, {row});
-    }
+    section(ngTr("Disks and partitions", "Dischi e partizioni"));
+    m_devices = hiddenCombo({QString(), QStringLiteral("list"), QStringLiteral("hide")});
+    segmentFor(m_devices, ngTr("How they are shown", "Come si mostrano"), ngTr("Hidden: the removable ones stay.", "Nascosti: restano i rimovibili."),
+               {ngTr("Boxes with their usage", "Riquadri con l'uso"), ngTr("Classic section", "Sezione classica"), ngTr("Hidden", "Nascosti")});
     m_deviceList = new QWidget(this);
     {
         auto *deviceLayout = new QVBoxLayout(m_deviceList);
-        deviceLayout->setContentsMargins(28, 0, 0, 4);
+        deviceLayout->setContentsMargins(0, 0, 0, 0);
         deviceLayout->setSpacing(2);
     }
-    page->addWidget(m_deviceList);
-    heading(ngTr("Window", "Finestra"));
-    m_tabsPlace = new QComboBox(this);
-    m_tabsPlace->addItem(ngTr("In the title bar, after the sidebar button", "Nella barra del titolo, dopo il pulsante della barra laterale"), QStringLiteral("titlebar"));
-    m_tabsPlace->addItem(ngTr("Above the location bar, under the system's title bar", "Sopra la barra degli indirizzi, sotto la barra del titolo di sistema"), QStringLiteral("top"));
-    m_tabsPlace->addItem(ngTr("Above the files, as in Dolphin", "Sopra i file, come in Dolphin"), QStringLiteral("classic"));
-    {
-        auto *row = new QWidget(this);
-        auto *rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->addWidget(new QLabel(ngTr("Tabs:", "Schede:"), row));
-        rowLayout->addWidget(m_tabsPlace);
-        rowLayout->addStretch();
-        page->addWidget(row);
-    }
-    m_macButtons = toggle(ngTr("Window buttons on the left, as on macOS (tabs in the title bar; new windows)",
-                               "Pulsanti della finestra a sinistra, come su macOS (schede nella barra del titolo; nuove finestre)"));
-    m_barNames = toggle(ngTr("Names beside the icons of New Folder and Split (on the right of the sort bar)",
-                             "Nomi accanto alle icone di Nuova cartella e Dividi (a destra della barra di ordinamento)"));
-    // what a new start shows: Dolphin's own choice ("Show on startup"), here where it is looked for, with the selection
-    // apart (it came back with the folders, and looked like a choice just made)
-    m_startAt = new QComboBox(this);
-    m_startAt->addItem(ngTr("The folders and tabs of last time", "Le cartelle e le schede dell'ultima volta"), true);
-    m_startAt->addItem(ngTr("The home folder", "La cartella iniziale"), false);
-    {
-        auto *row = new QWidget(this);
-        auto *rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->addWidget(new QLabel(ngTr("At start-up:", "All'avvio:"), row));
-        rowLayout->addWidget(m_startAt);
-        rowLayout->addStretch();
-        page->addWidget(row);
-    }
-    m_restoreSelection = toggle(ngTr("…and the files that were selected", "…e anche i file che erano selezionati"));
-    note(ngTr("Applies to the windows opened from now on.", "Vale per le finestre aperte da ora in poi."));
+    row(ngTr("Which ones to show", "Quali mostrare"), ngTr("It holds for the Open/Save window too.", "Vale anche per la finestra Apri/Salva."), m_deviceList, QString(), NgRow::Under);
+    page->addStretch();
+
+    // ================= Window and tabs =================
+    addPage("finestra", QStringLiteral("window"), ngTr("Window and tabs", "Finestra e schede"),
+            ngTr("Where the tabs and the window's buttons are.", "Dove stanno le schede e i pulsanti della finestra."));
+    section(ngTr("Tabs", "Schede"));
+    m_tabsPlace = hiddenCombo({QStringLiteral("titlebar"), QStringLiteral("top"), QStringLiteral("classic")});
+    tilesFor(m_tabsPlace, QStringLiteral("tabs"), QString(), QString(),
+             {{ngTr("In the title bar", "Nella barra del titolo"), ngTr("After the sidebar button", "Dopo il pulsante della barra laterale")},
+              {ngTr("Above the location bar", "Sopra gli indirizzi"), ngTr("Under the system's title bar", "Sotto la barra del titolo di sistema")},
+              {ngTr("Above the files", "Sopra i file"), ngTr("As in Dolphin", "Come in Dolphin")}});
+    section(ngTr("Bar", "Barra"), ngTr("For the windows opened from now on.", "Vale per le finestre aperte da ora in poi."));
+    m_macButtons = toggle(ngTr("Window buttons on the left", "Pulsanti della finestra a sinistra"),
+                          ngTr("As on macOS; with the tabs in the title bar.", "Come su macOS; con le schede nella barra del titolo."));
+    m_barNames = toggle(ngTr("Names beside New Folder and Split", "Nomi accanto a Nuova cartella e Dividi"),
+                        ngTr("On the right of the sort bar.", "A destra della barra di ordinamento."));
+    // the title row's own close, maximise and minimise drawn as the window decoration's theme draws them
+    m_themeButtons = hiddenCombo({QString(), QStringLiteral("on"), QStringLiteral("off")});
+    segmentFor(m_themeButtons, ngTr("Window buttons in the style of the theme", "Pulsanti della finestra nello stile del tema"),
+               ngTr("Automatic: with every decoration but Breeze NG. Never: Dolphin NG's own buttons.",
+                    "Automatico: con ogni decorazione tranne Breeze NG. Mai: i pulsanti di Dolphin NG."),
+               {ngTr("Automatic", "Automatico"), ngTr("Always", "Sempre"), ngTr("Never", "Mai")});
+    section(ngTr("Information panel", "Pannello informazioni"));
+    m_infoHover = toggle(ngTr("Follows the item under the mouse", "Segue l'elemento sotto il mouse"),
+                         ngTr("Also in the panel's context menu. Off: the panel is about the selected item.",
+                              "Anche nel menu contestuale del pannello. Spento: il pannello riguarda l'elemento selezionato."));
+    m_infoClassic = toggle(ngTr("Dolphin's Information panel", "Pannello informazioni di Dolphin"),
+                           ngTr("The classic one in place of the NG one; it then follows the mouse by Dolphin's own setting.",
+                                "Quello classico al posto di quello NG; segue allora il mouse secondo l'impostazione di Dolphin."));
     page->addStretch();
 
     // ================= Rows =================
-    addPage(ngTr("Rows", "Righe"));
+    addPage("righe", QStringLiteral("view-list-details"), ngTr("Rows", "Righe"),
+            ngTr("The list view: the shape of a row, the mark of the file type and what is written in it.",
+                 "La vista a elenco: forma della riga, segno del tipo di file e cosa c'è scritto."));
+    section(ngTr("Shape", "Forma"));
     m_twoLines = toggle(ngTr("Two-line rows, without columns", "Righe su due linee, senza colonne"));
-    m_rows = new QComboBox(this);
-    for (const char *id : {"card", "open", "line", "stripe", "none"}) {
-        m_rows->addItem(QString(), QString::fromLatin1(id));
-    }
-    tilesFor(m_rows, QStringLiteral("rows"), ngTr("Row background", "Sfondo delle righe"),
-             {{ngTr("Cards", "Schede"), {}}, {ngTr("Open", "Aperte"), {}}, {ngTr("Line", "Filo"), {}}, {ngTr("Stripes", "Strisce"), {}}, {ngTr("None", "Nessuno"), {}}}, 5);
-    m_mark = new QComboBox(this);
-    for (const char *id : {"object", "watermark", "tile", "pill", "signs", "header"}) {
-        m_mark->addItem(QString(), QString::fromLatin1(id));
-    }
-    tilesFor(m_mark, QStringLiteral("mark"), ngTr("File type mark", "Segno del tipo di file"),
+    m_rows = hiddenCombo({QStringLiteral("card"), QStringLiteral("open"), QStringLiteral("line"), QStringLiteral("stripe"), QStringLiteral("none")});
+    tilesFor(m_rows, QStringLiteral("rows"), ngTr("Row background", "Sfondo delle righe"), QString(),
+             {{ngTr("Cards", "Schede"), {}}, {ngTr("Open", "Aperte"), {}}, {ngTr("Line", "Filo"), {}}, {ngTr("Stripes", "Strisce"), {}}, {ngTr("None", "Nessuno"), {}}});
+    m_detailsCompact = toggle(ngTr("Compact rows in the Details view", "Righe compatte nella vista Dettagli"),
+                              ngTr("Also in the Columns menu of the bar.", "Anche nel menu Colonne della barra."));
+    m_detailsTiles = toggle(ngTr("Details view with tiles and coloured rows", "Dettagli con piastrelle e righe colorate"),
+                            ngTr("Also in the Columns menu of the bar.", "Anche nel menu Colonne della barra."));
+    m_colGap = sliderIn(ngTr("Room between the columns", "Spazio tra le colonne"), QString(), 0, 60, QStringLiteral(" px"));
+    section(ngTr("File type mark", "Segno del tipo di file"));
+    m_mark = hiddenCombo({QStringLiteral("object"), QStringLiteral("watermark"), QStringLiteral("tile"), QStringLiteral("pill"), QStringLiteral("signs"), QStringLiteral("header")});
+    tilesFor(m_mark, QStringLiteral("mark"), QString(), QString(),
              {{ngTr("Drawing, as on the cards", "Disegno, come le tessere"), {}}, {ngTr("Watermark", "Filigrana"), {}}, {ngTr("Tile", "Tessera"), {}}, {ngTr("Pill", "Pillola"), {}},
-              {ngTr("Marks only", "Solo segni"), {}}, {ngTr("Header", "Testata"), {}}},
-             6);
-    m_sigla = new QComboBox(this);
-    for (const char *id : {"fill", "outline", "label"}) {
-        m_sigla->addItem(QString(), QString::fromLatin1(id));
-    }
-    tilesFor(m_sigla, QStringLiteral("sigla"), ngTr("Watermark letters", "Sigla della filigrana"),
-             {{ngTr("Filled and faint", "Piena e tenue"), {}}, {ngTr("Outline only", "Solo contorno"), {}}, {ngTr("Small label", "Etichetta piccola"), {}}}, 5);
-    heading(ngTr("What each row shows", "Cosa mostra ogni riga"));
+              {ngTr("Marks only", "Solo segni"), {}}, {ngTr("Header", "Testata"), {}}});
+    m_sigla = hiddenCombo({QStringLiteral("fill"), QStringLiteral("outline"), QStringLiteral("label")});
+    tilesFor(m_sigla, QStringLiteral("sigla"), ngTr("Watermark letters", "Sigla della filigrana"), QString(),
+             {{ngTr("Filled and faint", "Piena e tenue"), {}}, {ngTr("Outline only", "Solo contorno"), {}}, {ngTr("Small label", "Etichetta piccola"), {}}});
+    m_icons = toggle(ngTr("Classic icon instead of the mark", "Icona classica invece del segno"));
     m_rowWash = toggle(ngTr("The colour of the type fades into the row", "Il colore del tipo sfuma nella riga"));
-    m_icons = toggle(ngTr("Classic icon instead of the type mark", "Icona classica invece del segno del tipo"));
+    m_folderTint = toggle(ngTr("Folders take the accent colour", "Le cartelle prendono il colore d'accento"));
+    section(ngTr("What each row shows", "Cosa mostra ogni riga"));
     m_ago = toggle(ngTr("Days elapsed, under the date", "Giorni trascorsi, sotto la data"));
     m_rowDates = toggle(ngTr("Created and modified, with the days elapsed", "Creato e modificato, con i giorni trascorsi"));
-    m_folderContentDate = toggle(ngTr("Folders sorted by date: by the newest thing inside them", "Cartelle ordinate per data: secondo l'ultima modifica del contenuto"));
-    m_folderContentDate->setToolTip(ngTr("Sorted by date modified, a folder counts as modified when something inside it was (its own date changes only when files are added or removed).\n\n"
-                                         "It reuses the walk that measures folder sizes, so it goes only as deep as that (Dolphin's depth limit), on local folders only. "
-                                         "Changes made by Dolphin or other KDE applications are taken into account at once; changes made by other programs when the folder is shown again, a few seconds later.",
-                                         "Ordinando per data di modifica, una cartella vale come modificata quando lo è qualcosa al suo interno (la sua data cambia solo quando si aggiungono o tolgono file).\n\n"
-                                         "Usa lo stesso giro che misura le dimensioni delle cartelle, quindi scende solo fin lì (il limite di profondità di Dolphin), e solo nelle cartelle locali. "
-                                         "Le modifiche fatte da Dolphin o da altre applicazioni KDE contano subito; quelle fatte da altri programmi quando la cartella viene mostrata di nuovo, qualche secondo dopo."));
-    m_folderSizes = toggle(ngTr("Folders: space used by the contents", "Cartelle: spazio occupato dal contenuto"));
-    m_folderSizes->setToolTip(ngTr("Measures the contents of folders (Dolphin's setting “Folder size: size of contents”, with its depth limit). Otherwise only the number of items.", "Misura il contenuto delle cartelle (impostazione di Dolphin «Dimensione delle cartelle: dimensione del contenuto», con il suo limite di profondità). Altrimenti solo il numero di elementi."));
-    {
-        auto *warning = new KMessageWidget(ngTr("This can slow the computer down for a while: every folder you open is measured down to its "
-                                                "subfolders, which keeps the disk busy (a few seconds for large folders, longer on network "
-                                                "or slow disks). The window stays usable meanwhile; the sizes appear one by one.",
-                                                "Può rallentare il computer per un po': ogni cartella che apri viene misurata fino alle "
-                                                "sottocartelle e il disco resta occupato (qualche secondo per le cartelle grandi, di più su "
-                                                "dischi di rete o lenti). Intanto la finestra resta utilizzabile; le dimensioni compaiono "
-                                                "una alla volta."),
-                                           this);
-        warning->setMessageType(KMessageWidget::Warning);
-        warning->setCloseButtonVisible(false);
-        warning->setWordWrap(true);
-        page->addWidget(warning);
-    }
+    m_rowActions = toggle(ngTr("Quick actions on the row under the mouse", "Azioni rapide sulla riga sotto il mouse"));
+    m_selectCheck = toggle(ngTr("A round check mark on the selected items", "Segno di spunta tondo sugli elementi selezionati"));
+    section(ngTr("Folders", "Cartelle"));
+    m_folderContentDate = toggle(ngTr("Sorted by date: by the newest thing inside them", "Ordinate per data secondo l'ultima modifica del contenuto"), QString(),
+                                 ngTr("Sorted by date modified, a folder counts as modified when something inside it was (its own date changes only when files are added or removed).\n\n"
+                                      "It reuses the walk that measures folder sizes, so it goes only as deep as that (Dolphin's depth limit), on local folders only. "
+                                      "Changes made by Dolphin or other KDE applications are taken into account at once; changes made by other programs when the folder is shown again, a few seconds later.",
+                                      "Ordinando per data di modifica, una cartella vale come modificata quando lo è qualcosa al suo interno (la sua data cambia solo quando si aggiungono o tolgono file).\n\n"
+                                      "Usa lo stesso giro che misura le dimensioni delle cartelle, quindi scende solo fin lì (il limite di profondità di Dolphin), e solo nelle cartelle locali. "
+                                      "Le modifiche fatte da Dolphin o da altre applicazioni KDE contano subito; quelle fatte da altri programmi quando la cartella viene mostrata di nuovo, qualche secondo dopo."));
+    m_folderSizes = toggle(ngTr("Size: space used by the contents", "Dimensione: spazio occupato dal contenuto"),
+                           ngTr("Slower in large folders: every folder you open is measured down to its subfolders, which keeps the disk busy for a while "
+                                "(longer on network or slow disks). The window stays usable meanwhile; the sizes appear one by one.",
+                                "Più lento nelle cartelle grandi: ogni cartella che apri viene misurata fino alle sottocartelle e il disco resta occupato per un po' "
+                                "(di più su dischi di rete o lenti). Intanto la finestra resta utilizzabile; le dimensioni compaiono una alla volta."),
+                           ngTr("Measures the contents of folders (Dolphin's setting “Folder size: size of contents”, with its depth limit). Otherwise only the number of items.",
+                                "Misura il contenuto delle cartelle (impostazione di Dolphin «Dimensione delle cartelle: dimensione del contenuto», con il suo limite di profondità). Altrimenti solo il numero di elementi."));
+    m_groupsFolders = hiddenCombo({QString(), QStringLiteral("first")});
+    segmentFor(m_groupsFolders, ngTr("In groups, folders go", "Nei gruppi, le cartelle stanno"), ngTr("Also in the Groups menu of the bar.", "Anche nel menu Gruppi della barra."),
+               {ngTr("With the files", "Insieme ai file"), ngTr("First", "Per prime")},
+               ngTr("With the files: each folder goes where its own size, date or name puts it.", "Insieme ai file: ogni cartella va dove la mettono la sua dimensione, data o nome."));
     page->addStretch();
 
     // ================= Cards =================
-    addPage(ngTr("Cards", "Card"));
-    m_cards = new QComboBox(this);
-    for (const char *id : {"a", "b", "c"}) {
-        m_cards->addItem(QString(), QString::fromLatin1(id));
-    }
-    tilesFor(m_cards, QStringLiteral("cards"), ngTr("Default kind of card", "Tipo di card predefinito"),
+    addPage("tessere", QStringLiteral("view-list-icons"), ngTr("Cards", "Tessere"),
+            ngTr("The cards view. \"Tessera\", \"Scheda\" and \"Dossier\" are the three kinds; the rest holds for all of them.",
+                 "La vista a tessere. \"Tessera\", \"Scheda\" e \"Dossier\" sono i tre tipi; il resto vale per tutti."));
+    section(ngTr("Default kind", "Tipo predefinito"),
+            ngTr("For every folder without a look of its own: the Cards button in the bar gives the folder it shows a look of its own.",
+                 "Per tutte le cartelle senza un aspetto loro: il pulsante Card nella barra dà alla cartella aperta un aspetto suo."));
+    m_cards = hiddenCombo({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")});
+    tilesFor(m_cards, QStringLiteral("cards"), QString(), QString(),
              {{QStringLiteral("Tessera"), ngTr("Preview on top, details below", "Anteprima in alto, dettagli sotto")},
               {QStringLiteral("Scheda"), ngTr("Icon on the left, everything in three lines", "Icona a sinistra, tutto in tre righe")},
-              {QStringLiteral("Dossier"), ngTr("The days elapsed, large", "I giorni trascorsi in grande")}},
-             3);
-    {
-        auto *note = new QLabel(ngTr("For every folder without a look of its own: the Cards button in the bar gives the folder it shows a look of its own.",
-                                     "Per tutte le cartelle senza un aspetto loro: il pulsante Card nella barra dà alla cartella aperta un aspetto suo."),
-                                this);
-        note->setWordWrap(true);
-        note->setEnabled(false);
-        page->addWidget(note);
-    }
-    m_perFolder = toggle(ngTr("Every folder remembers its own view (sorting, groups, look of the cards)", "Ogni cartella ricorda la sua vista (ordinamento, gruppi, aspetto delle card)"));
-    m_perFolder->setToolTip(ngTr("A folder with a view of its own shows \"This folder's view\" in the bar: a click goes back to the default view.",
-                                 "Una cartella con una vista sua mostra \"Vista di questa cartella\" nella barra: un clic torna alla vista predefinita."));
-    connect(m_perFolder, &QAbstractButton::toggled, this, &NgSettingsPage::changed);
-    m_cardsFit = new QComboBox(this);
-    m_cardsFit->addItem(QString(), QString());
-    m_cardsFit->addItem(QString(), QStringLiteral("stretch"));
-    tilesFor(m_cardsFit, QStringLiteral("fit"), ngTr("Grid", "Griglia"), {{ngTr("Fixed size", "Misura fissa"), {}}, {ngTr("Fill the row", "Riempi la riga"), {}}}, 5);
-    m_cardsMark = new QComboBox(this);
-    m_cardsMark->addItem(QString(), QString());
-    m_cardsMark->addItem(QString(), QStringLiteral("type"));
-    tilesFor(m_cardsMark, QStringLiteral("cardsmark"), ngTr("Type mark", "Segno del tipo"),
-             {{ngTr("Type icon", "Icona del tipo"), {}}, {ngTr("Type as background", "Tipo come sfondo"), {}}}, 5);
-    m_cardsBadge = new QComboBox(this);
-    m_cardsBadge->addItem(QString(), QString());
-    m_cardsBadge->addItem(QString(), QStringLiteral("glass"));
-    m_cardsBadge->addItem(QString(), QStringLiteral("row"));
-    m_cardsBadge->addItem(QString(), QStringLiteral("fold"));
-    m_cardsBadge->addItem(QString(), QStringLiteral("center"));
-    m_cardsBadge->addItem(QString(), QStringLiteral("inside"));
-    m_cardsBadge->addItem(QString(), QStringLiteral("band"));
-    tilesFor(m_cardsBadge, QStringLiteral("badge"), ngTr("Type and size (Tessera)", "Tipo e dimensione (Tessera)"),
+              {QStringLiteral("Dossier"), ngTr("The days elapsed, large", "I giorni trascorsi in grande")}});
+    m_cardsFit = hiddenCombo({QString(), QStringLiteral("stretch")});
+    segmentFor(m_cardsFit, ngTr("Grid", "Griglia"), QString(), {ngTr("Fixed size", "Misura fissa"), ngTr("Fill the row", "Riempi la riga")});
+    // (it acts on the Icons view only: named so, it read as a setting that did nothing in the others)
+    m_tiles = toggle(ngTr("Icons view with dark tiles and rounded previews", "Vista Icone con tessere scure e anteprime arrotondate"));
+    section(ngTr("Type and size of the file", "Tipo e dimensione del file"));
+    m_cardsBadge = hiddenCombo({QString(), QStringLiteral("glass"), QStringLiteral("row"), QStringLiteral("fold"), QStringLiteral("center"), QStringLiteral("inside"), QStringLiteral("band")});
+    tilesFor(m_cardsBadge, QStringLiteral("badge"), QString(), QString(),
              {{ngTr("Solid badge", "Etichetta piena"), {}}, {ngTr("Glass badge", "Etichetta di vetro"), {}}, {ngTr("A row of their own", "Riga separata"), {}},
               {ngTr("Folded corner", "Angolo piegato"), ngTr("In glass; larger for heavier files", "In vetro; più grande per i file pesanti")},
               {ngTr("Pill in the middle", "Pillola centrale"), ngTr("Glass, flat, at the foot of the picture", "Vetro piatto, in basso al centro")},
               {ngTr("In the drawing", "Nel disegno"), ngTr("Written on the box, the page, the folder", "Scritti sulla scatola, sulla pagina, sulla cartella")},
               {ngTr("Glass band (Scheda)", "Fascia di vetro (Scheda)"),
                ngTr("Frosted glass over the foot of the picture, the type in a pill of its colour; the card also tells what the file holds and shows the program that opens it",
-                    "Vetro smerigliato sul fondo dell'anteprima, il tipo in una pillola del suo colore; la scheda dice anche cosa contiene il file e mostra il programma che lo apre")}}, 5);
-    m_activitySize = new QComboBox(this);
-    m_activitySize->addItem(QString(), QStringLiteral("small"));
-    m_activitySize->addItem(QString(), QString());
-    m_activitySize->addItem(QString(), QStringLiteral("large"));
-    tilesFor(m_activitySize, QStringLiteral("activity"), ngTr("Work in progress on a card", "Lavoro in corso sulla tessera"),
-             {{ngTr("Small", "Piccola"), {}}, {ngTr("Medium", "Media"), {}}, {ngTr("Large", "Grande"), {}}}, 5);
-    startForm();
-    m_cardsInfo = new QComboBox(this);
-    m_cardsInfo->addItem(ngTr("Created and modified", "Creato e modificato"), QString());
-    m_cardsInfo->addItem(ngTr("Type and permissions too", "Anche tipo e permessi"), QStringLiteral("full"));
-    formRow(ngTr("Details in the card:", "Dettagli nella card:"), m_cardsInfo);
+                    "Vetro smerigliato sul fondo dell'anteprima, il tipo in una pillola del suo colore; la scheda dice anche cosa contiene il file e mostra il programma che lo apre")}});
+    m_cardsMark = hiddenCombo({QString(), QStringLiteral("type")});
+    tilesFor(m_cardsMark, QStringLiteral("cardsmark"), ngTr("Type mark", "Segno del tipo"), QString(),
+             {{ngTr("Type icon", "Icona del tipo"), {}}, {ngTr("Type as background", "Tipo come sfondo"), {}}});
+    m_cardsInfo = hiddenCombo({QString(), QStringLiteral("full")});
+    segmentFor(m_cardsInfo, ngTr("Details in the card", "Dettagli nella tessera"), QString(),
+               {ngTr("Created and modified", "Creato e modificato"), ngTr("Type and permissions too", "Anche tipo e permessi")});
+    section(ngTr("On the card", "Sulla tessera"));
+    m_activitySize = hiddenCombo({QStringLiteral("small"), QString(), QStringLiteral("large")});
+    tilesFor(m_activitySize, QStringLiteral("activity"), ngTr("Work in progress", "Lavoro in corso"),
+             ngTr("The size of the mark of a quick action at work.", "La misura dell'indicatore di un'azione rapida."),
+             {{ngTr("Small", "Piccola"), {}}, {ngTr("Medium", "Media"), {}}, {ngTr("Large", "Grande"), {}}});
+    m_cardsPeek = toggle(ngTr("Small folders list their first items", "Le cartelle piccole elencano i primi elementi"));
+    m_cardsLightbox = toggle(ngTr("The eye on a picture opens the full screen view", "L'occhio su un'immagine apre la vista a tutto schermo"),
+                             ngTr("Off: it opens the preview card, as for the other files.", "Spento: apre la scheda di anteprima, come per gli altri file."));
+    m_cardsFont = new DolphinFontRequester(this);
+    row(ngTr("Font of the cards", "Carattere delle tessere"), ngTr("The system's, or one of your choice.", "Di sistema o uno a scelta."), m_cardsFont, QString(), NgRow::Beside);
+    connect(m_cardsFont, &DolphinFontRequester::changed, this, &NgSettingsPage::changed);
+    pageNote(ngTr("Switch to the view from the View menu (Cards, Ctrl+4) or with the “Cards” button in the filter bar; zooming changes the size of the cards.",
+                  "La vista si attiva dal menu Visualizza (Card, Ctrl+4) o dal pulsante «Card» nella barra dei filtri; lo zoom cambia la misura delle card."));
     page->addStretch();
-    note(ngTr("Switch to the view from the View menu (Cards, Ctrl+4) or with the “Cards” button in the filter bar; zooming changes the size of the cards.", "La vista si attiva dal menu Visualizza (Card, Ctrl+4) o dal pulsante «Card» nella barra dei filtri; lo zoom cambia la misura delle card."));
 
     // ================= Previews =================
-    addPage(ngTr("Previews", "Anteprime"));
-    heading(ngTr("Quick view", "Anteprima al volo"));
-    note(ngTr("Shown when the pointer rests on the small picture of an image, a GIF, a video or a PDF, on cards and rows.",
-              "Compare fermando il mouse sulla miniatura di immagini, GIF, video e PDF, nelle card e nelle righe."));
+    addPage("anteprime", QStringLiteral("view-preview"), ngTr("Previews", "Anteprime"),
+            ngTr("Two different things: the quick view when the mouse passes over a file, and the preview card that opens from the eye.",
+                 "Due cose diverse: l'anteprima al volo quando il mouse passa su un file, e la scheda di anteprima che si apre dall'occhio."));
+    const auto delayBox = [this](int from, int to, int step, bool atOnce) {
+        auto *spin = new QSpinBox(this);
+        spin->setRange(from, to);
+        spin->setSingleStep(step);
+        spin->setSuffix(QStringLiteral(" ms"));
+        if (atOnce) {
+            spin->setSpecialValueText(ngTr("At once", "Subito"));
+        }
+        return spin;
+    };
+    section(ngTr("Quick view", "Anteprima al volo"),
+            ngTr("Shown when the pointer rests on the small picture of an image, a GIF, a video or a PDF, on cards and rows.",
+                 "Compare fermando il mouse sulla miniatura di immagini, GIF, video e PDF, nelle tessere e nelle righe."));
     m_quickView = toggle(ngTr("On in Dolphin NG", "Attiva in Dolphin NG"));
-    startForm();
-    m_quickDelay = new QSpinBox(this);
-    m_quickDelay->setRange(0, 3000);
-    m_quickDelay->setSingleStep(50);
-    m_quickDelay->setSuffix(QStringLiteral(" ms"));
-    m_quickDelay->setSpecialValueText(ngTr("At once", "Subito"));
-    formRow(ngTr("After:", "Dopo:"), m_quickDelay);
-    m_quickSide = new QComboBox(this);
-    m_quickSide->addItem(QString(), QString());
-    m_quickSide->addItem(QString(), QStringLiteral("right"));
-    m_quickSide->addItem(QString(), QStringLiteral("auto"));
-    NgTileRow *quickSideRow = tilesFor(m_quickSide, QStringLiteral("quickside"), ngTr("Where it shows", "Dove compare"),
-                                       {{ngTr("Left of the cursor", "A sinistra del cursore"), {}}, {ngTr("Right of the cursor", "A destra del cursore"), {}},
-                                        {ngTr("Next to the card", "Accanto alla card"), {}}},
-                                       5);
-    connect(m_quickSide, &QComboBox::currentIndexChanged, this, &NgSettingsPage::changed);
-    connect(m_quickView, &QCheckBox::toggled, quickSideRow, &QWidget::setEnabled);
-    connect(m_quickView, &QCheckBox::toggled, m_quickSide, &QWidget::setEnabled);
-    connect(m_quickView, &QCheckBox::toggled, this, &NgSettingsPage::changed);
-    connect(m_quickView, &QCheckBox::toggled, m_quickDelay, &QWidget::setEnabled);
-    connect(m_quickDelay, &QSpinBox::valueChanged, this, &NgSettingsPage::changed);
-    heading(ngTr("Preview card (the eye)", "Scheda di anteprima (l'occhio)"));
+    m_quickDelay = delayBox(0, 3000, 50, true);
+    row(ngTr("Shows after", "Compare dopo"), QString(), m_quickDelay);
+    m_quickSide = hiddenCombo({QString(), QStringLiteral("right"), QStringLiteral("auto")});
+    NgChoice *quickSideRow = segmentFor(m_quickSide, ngTr("Where it shows", "Dove compare"), QString(),
+                                        {ngTr("Left of the cursor", "A sinistra del cursore"), ngTr("Right of the cursor", "A destra del cursore"), ngTr("Next to the card", "Accanto alla tessera")});
+    section(ngTr("Preview card (the eye)", "Scheda di anteprima (l'occhio)"));
     m_hoverPreview = toggle(ngTr("Opens when the mouse rests on the eye", "Si apre fermando il mouse sull'occhio"));
-    startForm();
-    m_hoverDelay = new QSpinBox(this);
-    m_hoverDelay->setRange(100, 5000);
-    m_hoverDelay->setSingleStep(100);
-    m_hoverDelay->setSuffix(QStringLiteral(" ms"));
-    formRow(ngTr("After:", "Dopo:"), m_hoverDelay);
-    m_float = toggle(ngTr("Floats above the window (it can leave the pane)", "Galleggia sopra la finestra (può uscire dal riquadro)"));
+    m_hoverDelay = delayBox(100, 5000, 100, false);
+    row(ngTr("After", "Dopo"), QString(), m_hoverDelay);
+    m_float = toggle(ngTr("Floats above the window", "Galleggia sopra la finestra"), ngTr("It can leave the pane.", "Può uscire dal riquadro."));
     // the open/save window (Dialog NG) has a setting of its own: one may want the quick preview here and not there
-    heading(ngTr("Open/Save window (Dialog NG)", "Finestra Apri/Salva (Dialog NG)"));
-    note(ngTr("The file window of every application, when Dialog NG is installed.", "La finestra dei file di tutte le applicazioni, se Dialog NG è installato."));
-    m_dialogQuick = toggle(ngTr("On in the Open/Save window", "Attiva nella finestra Apri/Salva"));
-    startForm();
-    m_dialogDelay = new QSpinBox(this);
-    m_dialogDelay->setRange(0, 3000);
-    m_dialogDelay->setSingleStep(50);
-    m_dialogDelay->setSuffix(QStringLiteral(" ms"));
-    m_dialogDelay->setSpecialValueText(ngTr("At once", "Subito"));
-    formRow(ngTr("After:", "Dopo:"), m_dialogDelay);
-    m_dialogSize = new QComboBox(this);
-    m_dialogSize->addItem(ngTr("Small", "Piccola"), QStringLiteral("small"));
-    m_dialogSize->addItem(ngTr("Medium", "Media"), QStringLiteral("medium"));
-    m_dialogSize->addItem(ngTr("Large", "Grande"), QStringLiteral("large"));
-    formRow(ngTr("Size:", "Dimensione:"), m_dialogSize);
-    connect(m_dialogQuick, &QCheckBox::toggled, m_dialogDelay, &QWidget::setEnabled);
-    connect(m_dialogQuick, &QCheckBox::toggled, m_dialogSize, &QWidget::setEnabled);
-    connect(m_dialogDelay, &QSpinBox::valueChanged, this, &NgSettingsPage::changed);
-    connect(m_dialogSize, &QComboBox::currentIndexChanged, this, &NgSettingsPage::changed);
+    section(ngTr("Open/Save window (Dialog NG)", "Finestra Apri/Salva (Dialog NG)"),
+            ngTr("The file window of every application, when Dialog NG is installed. The same options are in the window's View menu.",
+                 "La finestra dei file di tutte le applicazioni, se Dialog NG è installato. Le stesse opzioni si trovano nel menu Vista della finestra."));
+    m_dialogQuick = toggle(ngTr("Quick view", "Anteprima al volo"));
+    m_dialogDelay = delayBox(0, 3000, 50, true);
+    row(ngTr("Shows after", "Compare dopo"), QString(), m_dialogDelay);
+    m_dialogSize = hiddenCombo({QStringLiteral("small"), QStringLiteral("medium"), QStringLiteral("large")});
+    NgChoice *dialogSizeRow = segmentFor(m_dialogSize, ngTr("Size", "Dimensione"), QString(), {ngTr("Small", "Piccola"), ngTr("Medium", "Media"), ngTr("Large", "Grande")});
+    m_dialogGlass = toggle(ngTr("Glass sidebar", "Barra laterale di vetro"),
+                           ngTr("For the windows opened from now on. With Breeze NG Aurora the whole window is glass already.",
+                                "Per le finestre aperte da ora in poi. Con Breeze NG Aurora tutta la finestra è già di vetro."));
     page->addStretch();
 
-    connect(tabGroup, &QButtonGroup::idClicked, this, [this](int index) {
+    // ================= Recent Files =================
+    // everything about "Recent Files" in one place: the look of the list (Dolphin NG's own settings), what the
+    // ng-recent component lists and its tray icon (its own files in ~/.config/ng-recent), what the ng-fsevents
+    // service records (~/.config/ng-fsevents)
+    addPage("recenti", QStringLiteral("document-open-recent"), ngTr("Recent Files", "File recenti"),
+            ngTr("One page for everything about \"Recent Files\": the list, what it holds and what the service records.",
+                 "Una pagina sola per tutto ciò che riguarda \"File recenti\": l'elenco, cosa contiene e cosa registra il servizio."));
+    bool fsEvents = false; // the file change service is installed (the test of ng-recent's tray icon)
+    for (const char *dir : {"/etc/systemd/system", "/usr/local/lib/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}) {
+        fsEvents = fsEvents || QFileInfo::exists(QLatin1String(dir) + QLatin1String("/ng-fsevents.service"));
+    }
+    const bool trayIcon = !QStandardPaths::findExecutable(QStringLiteral("ng-recent-status")).isEmpty();
+    if (!m_hasRecent) {
+        pageNote(ngTr("The ng-recent component is not installed: \"Recent Files\" is the desktop's own list, only what applications opened, and has nothing to set here.",
+                      "Il componente ng-recent non è installato: \"File recenti\" è l'elenco del desktop, solo ciò che le applicazioni hanno aperto, e qui non ha niente da regolare."));
+    }
+    // (the rows are made all the same, for loading and applying; their sections are shown only with the component)
+    section(ngTr("Look", "Aspetto"))->setVisible(m_hasRecent);
+    m_recentLook = hiddenCombo({QString(), QStringLiteral("classic")});
+    tilesFor(m_recentLook, QStringLiteral("recentlook"), QString(), QString(), {{ngTr("Cards by day", "Schede per giorno"), {}}, {ngTr("Plain list", "Elenco normale"), {}}});
+    m_recentClosed = toggle(ngTr("Things done in one go are one line until clicked", "Le operazioni di gruppo sono una riga sola finché non le apri"),
+                            ngTr("Off: they are open on their first files.", "Spento: sono aperte sui primi file."));
+    section(ngTr("What to list", "Cosa elencare"))->setVisible(m_hasRecent);
+    m_showOpened = toggle(ngTr("The files that were only opened too", "Anche i file soltanto aperti"),
+                          ngTr("Off: only what was created, downloaded, moved or changed. Also in the options of the tray icon.",
+                               "Spento: solo ciò che è stato creato, scaricato, spostato o modificato. Anche nelle opzioni dell'icona nel vassoio."));
+    m_recentLegacy = toggle(ngTr("Only the files applications opened, as in Dolphin", "Solo i file aperti dalle applicazioni, come in Dolphin"),
+                            ngTr("The desktop's own list, in place of what was created, downloaded, moved or made.",
+                                 "L'elenco del desktop, al posto di ciò che è stato creato, scaricato, spostato o prodotto."));
+    m_recentLocations = toggle(ngTr("Show \"Recent Locations\" in the places", "Mostra \"Posizioni recenti\" tra le risorse"));
+    {
+        auto *control = new QWidget(this);
+        auto *controlLayout = new QHBoxLayout(control);
+        controlLayout->setContentsMargins(0, 0, 0, 0);
+        m_hiddenOperations = new NgFaintLabel(QString(), control);
+        m_hiddenOperations->setWordWrap(false);
+        m_showHiddenOperations = new QPushButton(ngTr("Show them again", "Mostra di nuovo"), control);
+        controlLayout->addWidget(m_hiddenOperations);
+        controlLayout->addWidget(m_showHiddenOperations);
+        row(ngTr("Hidden operations", "Operazioni nascoste"),
+            ngTr("Those taken off the list with \"Hide this operation\". They come back at once.", "Quelle tolte dall'elenco con \"Nascondi questa operazione\". Tornano subito."),
+            control);
+        connect(m_showHiddenOperations, &QPushButton::clicked, this, [this] {
+            // (the list is made anew when its settings file changes: nothing to tell ng-recent)
+            QSettings list(QStringLiteral("ng-recent"), QStringLiteral("list"));
+            list.remove(QStringLiteral("HiddenOperations"));
+            list.sync();
+            updateHiddenOperations();
+        });
+    }
+    section(ngTr("In real time (ng-fsevents)", "In tempo reale (ng-fsevents)"),
+            fsEvents ? ngTr("What the file change service records for you: three text files, opened in the editor and read again as soon as they are saved.",
+                            "Cosa registra per te il servizio delle modifiche ai file: tre file di testo, aperti nell'editor e riletti appena salvati.")
+                     : QString())
+        ->setVisible(m_hasRecent && (fsEvents || trayIcon));
+    if (fsEvents) {
+        const QString folder = QDir::homePath() + QStringLiteral("/.config/ng-fsevents");
+        // the same files, made with the same first lines, as the options of ng-recent's tray icon
+        const auto listButton = [&](const QString &title, const QString &hint, const QString &name, const QString &firstLines) {
+            auto *button = new QPushButton(ngTr("Edit…", "Modifica…"), this);
+            row(title, hint, button);
+            connect(button, &QPushButton::clicked, this, [folder, name, firstLines] {
+                QFile file(folder + QLatin1Char('/') + name);
+                if (!file.exists() && QDir().mkpath(folder) && file.open(QIODevice::WriteOnly)) {
+                    file.write(firstLines.toUtf8());
+                    file.close();
+                }
+                QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()));
+            });
+        };
+        listButton(ngTr("Left out", "Esclusi"),
+                   ngTr("One per line: a name with * (\"*.iso\") or a folder (\"KVM/\"). Hidden things and the disks of virtual machines are left out already, for everyone.",
+                        "Uno per riga: un nome con * (\"*.iso\") o una cartella (\"KVM/\"). Le cose nascoste e i dischi delle macchine virtuali sono già esclusi, per tutti."),
+                   QStringLiteral("exclude"),
+                   ngTr("# What the file change service (ng-fsevents) leaves out for you, one entry per line.\n"
+                        "#\n"
+                        "# Already left out, for every user of this computer, by the system file\n"
+                        "#     /etc/ng-fsevents/exclude\n"
+                        "# as it comes: hidden folders and hidden files, and the disks of virtual machines.\n"
+                        "# There is no need to repeat them here. To have one of them recorded, that file is the\n"
+                        "# one to change (as administrator).\n"
+                        "#\n"
+                        "# Here you add your own:\n"
+                        "#   a file name, with * and ?:          *.iso\n"
+                        "#   a folder of the home:               KVM/\n"
+                        "#   a folder's name, wherever it is:    temp-*/\n",
+                        "# Cosa il servizio delle modifiche ai file (ng-fsevents) esclude per te, una voce per riga.\n"
+                        "#\n"
+                        "# Già esclusi, per tutti gli utenti di questo computer, dal file di sistema\n"
+                        "#     /etc/ng-fsevents/exclude\n"
+                        "# così come viene installato: cartelle e file nascosti, e i dischi delle macchine virtuali.\n"
+                        "# Non serve ripeterli qui. Per farne registrare uno va modificato quel file\n"
+                        "# (come amministratore).\n"
+                        "#\n"
+                        "# Qui aggiungi le tue:\n"
+                        "#   un nome di file, con * e ?:         *.iso\n"
+                        "#   una cartella della home:            KVM/\n"
+                        "#   un nome di cartella, ovunque sia:   temp-*/\n"));
+        listButton(ngTr("Only these", "Solo questi"),
+                   ngTr("Empty: everything is recorded. With entries (\"*.docx\", \"Documents/\"), only those are.",
+                        "Vuoto: viene registrato tutto. Con delle voci (\"*.docx\", \"Documenti/\"), solo quelle."),
+                   QStringLiteral("include"),
+                   ngTr("# The only things the file change service (ng-fsevents) records, one entry per line.\n"
+                        "# While this file has no entries, everything is recorded. What the other file leaves out\n"
+                        "# (exclude, beside this one) stays out all the same.\n#\n"
+                        "# A file name, with * and ?:        *.docx\n"
+                        "# A folder of the home:             Documents/\n"
+                        "# With names and folders together, a file must match one of each.\n",
+                        "# Le sole cose che il servizio delle modifiche ai file (ng-fsevents) registra, una voce per riga.\n"
+                        "# Finché questo file non ha voci, viene registrato tutto. Ciò che l'altro file esclude\n"
+                        "# (exclude, accanto a questo) resta comunque fuori.\n#\n"
+                        "# Un nome di file, con * e ?:       *.docx\n"
+                        "# Una cartella della home:          Documenti/\n"
+                        "# Con nomi e cartelle insieme, un file deve corrispondere a uno di ciascuno.\n"));
+        listButton(ngTr("Recorded all the same", "Registrati comunque"),
+                   ngTr("Folders recorded even though hidden or left out, where programs keep files of yours (\"~/.var/app/*/Downloads/\"). "
+                        "Telegram's downloads are there already, for everyone.",
+                        "Cartelle registrate anche se nascoste o escluse, dove i programmi tengono file tuoi (\"~/.var/app/*/Downloads/\"). "
+                        "I download di Telegram ci sono già, per tutti."),
+                   QStringLiteral("always"),
+                   ngTr("# Folders the file change service (ng-fsevents) records for you all the same, even though they\n"
+                        "# are hidden or left out: places where programs keep files that are your own.\n"
+                        "#\n"
+                        "# Already recorded, for every user of this computer, by the system file\n"
+                        "#     /etc/ng-fsevents/always\n"
+                        "# as it comes: Telegram's downloads and the Downloads folder of any Flatpak application.\n"
+                        "#\n"
+                        "# Here you add your own, one folder a line (of the home, or absolute). A * or ? stands for\n"
+                        "# any name within one part of the path:\n"
+                        "#   ~/.var/app/com.example.App/data/files/\n"
+                        "#   ~/.local/share/*/attachments/\n",
+                        "# Cartelle che il servizio delle modifiche ai file (ng-fsevents) registra comunque per te, anche\n"
+                        "# se sono nascoste o escluse: posti in cui i programmi tengono file che sono tuoi.\n"
+                        "#\n"
+                        "# Già registrate, per tutti gli utenti di questo computer, dal file di sistema\n"
+                        "#     /etc/ng-fsevents/always\n"
+                        "# così come viene installato: i download di Telegram e la cartella Downloads di ogni app Flatpak.\n"
+                        "#\n"
+                        "# Qui aggiungi le tue, una cartella per riga (della home, o assoluta). Un * o ? vale per\n"
+                        "# qualsiasi nome dentro una parte del percorso:\n"
+                        "#   ~/.var/app/com.example.App/data/files/\n"
+                        "#   ~/.local/share/*/attachments/\n"));
+    }
+    m_onlyProblems = nullptr;
+    if (trayIcon) {
+        m_onlyProblems = toggle(ngTr("Icon in the tray only when something is wrong", "Icona nel vassoio solo quando qualcosa non va"),
+                                ngTr("The icon reads this when it starts: it holds from the next login (its own Options window changes it at once).",
+                                     "L'icona lo legge quando parte: vale dal prossimo accesso (la sua finestra Opzioni lo cambia subito)."));
+    }
+    page->addStretch();
+
+    // ================= Advanced =================
+    addPage("avanzate", QStringLiteral("configure"), ngTr("Advanced", "Avanzate"),
+            ngTr("Options that were only environment variables or keys written by hand. They are seldom needed.",
+                 "Opzioni che esistevano solo come variabili d'ambiente o chiavi da scrivere a mano. Servono di rado."));
+    section(ngTr("Performance", "Prestazioni"), ngTr("Read when Dolphin NG starts: they need a restart.", "Lette all'avvio di Dolphin NG: richiedono un riavvio."));
+    m_itemCache = toggle(ngTr("Keep the pictures of the items in memory", "Memoria delle immagini degli elementi"),
+                         ngTr("An item that does not change is drawn once and copied. Off: drawn again at every repaint.",
+                              "Un elemento che non cambia viene disegnato una volta e copiato. Spento: ridisegnato a ogni aggiornamento."));
+    m_liveResize = toggle(ngTr("Light redrawing of the cards while the window is resized", "Ridisegno leggero delle tessere mentre si ridimensiona"));
+    section(ngTr("Glass of the sidebar", "Vetro della barra laterale"),
+            ngTr("The veil over the glass, with any glass backdrop and not with Breeze NG Aurora.", "Il velo sopra il vetro, con qualunque sfondo di vetro e non con Breeze NG Aurora."));
+    m_frost = sliderIn(ngTr("Frost", "Brina"), ngTr("The white veil, on a light colour scheme.", "Il velo bianco, con uno schema di colori chiaro."), 0, 100, QStringLiteral(" %"));
+    m_smoke = sliderIn(ngTr("Smoke", "Fumo"), ngTr("The veil of the window's colour, on a dark scheme.", "Il velo del colore della finestra, con uno schema scuro."), 0, 100,
+                       QStringLiteral(" %"));
+    section(ngTr("Real desktop blur, on X11", "Blur vero del desktop, su X11"),
+            ngTr("The darkening of the glass follows what is behind the window, between these two values.",
+                 "Lo scurimento del vetro segue ciò che sta dietro la finestra, tra questi due valori."));
+    m_glassDark = sliderIn(ngTr("Over a dark backdrop", "Su sfondo scuro"), QString(), 0, 100, QStringLiteral(" %"));
+    m_glassLight = sliderIn(ngTr("Over a light backdrop", "Su sfondo chiaro"), QString(), 0, 100, QStringLiteral(" %"));
+    page->addStretch();
+
+    m_nav->setFixedHeight(m_nav->count() * 38 + 8); // all the sections, never a scroll bar
+    connect(m_nav, &QListWidget::currentRowChanged, this, [this](int index) {
         m_pages->setCurrentIndex(index);
         updatePreview();
     });
-    {
-        // DOLPHIN_NG_SETTINGS_TAB=0..4 opens the page on that tab (screenshots, links from elsewhere)
-        const int first = qBound(0, qEnvironmentVariableIntValue("DOLPHIN_NG_SETTINGS_TAB"), m_pages->count() - 1);
-        tabGroup->button(first)->setChecked(true);
-        m_pages->setCurrentIndex(first);
-    }
+    // DOLPHIN_NG_SETTINGS_TAB=0..7 opens the page on that section (screenshots, links from elsewhere)
+    showSection(qBound(0, qEnvironmentVariableIntValue("DOLPHIN_NG_SETTINGS_TAB"), m_pages->count() - 1));
 
     loadSettings();
     for (const auto &sync : std::as_const(m_syncs)) {
         sync(); // a value that loads as the first entry changes nothing, so no signal marked its tile
     }
-    presetRow->setCurrent(QString()); // a look is a starting point, not a stored value: none is marked
 
     // what the environment decides cannot be changed here
-    const struct {
-        QWidget *widget;
-        const char *name;
-    } bound[] = {{m_glassPanel, "SIDEBAR"}, {m_backdrop, "GLASS_MODE"}, {m_image, "GLASS_IMAGE"},   {m_glass, "GLASS"},      {m_blur, "GLASS_BLUR"},
-                 {m_motion, "GLASS_MOTION"}, {m_lavaStyle, "LAVA_STYLE"}, {m_lavaSize, "LAVA_SIZE"}, {m_lavaColours, "LAVA_COLORS"}, {m_lavaSpeed, "LAVA_SPEED"},
-                 {m_rim, "GLASS_RIM"},      {m_devices, "DEVICES"},     {m_twoLines, "LIST"},        {m_rows, "ROWS"},        {m_icons, "ICONS"},
-                 {m_mark, "MARK"},          {m_sigla, "SIGLA"},         {m_ago, "DATE_AGO"},         {m_tiles, "TILES"},          {m_rowDates, "ROW_DATES"},
-                 {m_rowWash, "ROW_WASH"}, {m_hoverPreview, "PREVIEW_HOVER"}, {m_hoverDelay, "PREVIEW_HOVER"}, {m_float, "PREVIEW_FLOAT"}, {m_cards, "CARDS"}, {m_cardsFit, "CARDS_FIT"}, {m_cardsInfo, "CARDS_INFO"}, {m_cardsMark, "CARDS_MARK"}, {m_cardsBadge, "CARDS_BADGE"}, {m_activitySize, "ACTIVITY_SIZE"}, {m_sidebarFilters, "SIDEBAR_FILTERS"}, {m_sidebarPinned, "SIDEBAR_PINNED"}, {m_recentLegacy, "RECENT_LEGACY"}, {m_recentLocations, "RECENT_LOCATIONS"}, {m_recentClassic, "RECENT_LOOK"}, {m_recentClosed, "RECENT_GROUPS"}};
-    for (const auto &entry : bound) {
-        entry.widget->setEnabled(!ngSettingFromEnvironment(entry.name));
+    const QList<std::pair<QWidget *, const char *>> bound = {
+        {m_glassPanel, "SIDEBAR"},
+        {m_sidebarCard, "SIDEBAR"},
+        {m_backdrop, "GLASS_MODE"},
+        {m_image, "GLASS_IMAGE"},
+        {m_glass, "GLASS"},
+        {m_blur, "GLASS_BLUR"},
+        {m_motion, "GLASS_MOTION"},
+        {m_lavaStyle, "LAVA_STYLE"},
+        {m_lavaSize, "LAVA_SIZE"},
+        {m_lavaColours, "LAVA_COLORS"},
+        {m_lavaColourRow, "LAVA_COLORS"},
+        {m_lavaSpeed, "LAVA_SPEED"},
+        {m_rim, "GLASS_RIM"},
+        {m_devices, "DEVICES"},
+        {m_panelsFlush, "PANELS_EDGE"},
+        {m_sectionsFollow, "SIDEBAR_FOLLOW"},
+        {m_sectionOrder, "SIDEBAR_ORDER"},
+        {m_sectionOrder, "SIDEBAR_DISKS"},
+        {m_sectionOrder, "SIDEBAR_FILTERS"},
+        {m_sectionOrder, "SIDEBAR_PINNED"},
+        {m_sidebarFilters, "SIDEBAR_FILTERS"},
+        {m_sidebarPinned, "SIDEBAR_PINNED"},
+        {m_tabsPlace, "TABS"},
+        {m_macButtons, "TITLE_BUTTONS"},
+        {m_barNames, "BAR_NAMES"},
+        {m_themeButtons, "THEME_BUTTONS"},
+        {m_infoHover, "INFO_HOVER"},
+        {m_infoClassic, "INFO"},
+        {m_restoreSelection, "RESTORE_SELECTION"},
+        {m_twoLines, "LIST"},
+        {m_rows, "ROWS"},
+        {m_detailsCompact, "DETAILS_DENSITY"},
+        {m_detailsTiles, "DETAILS_LOOK"},
+        {m_colGap, "COLGAP"},
+        {m_icons, "ICONS"},
+        {m_mark, "MARK"},
+        {m_sigla, "SIGLA"},
+        {m_rowWash, "ROW_WASH"},
+        {m_folderTint, "FOLDER_TINT"},
+        {m_ago, "DATE_AGO"},
+        {m_rowDates, "ROW_DATES"},
+        {m_rowActions, "ROW_ACTIONS"},
+        {m_selectCheck, "SELECT_CHECK"},
+        {m_folderContentDate, "SORT_FOLDERS_BY_CONTENT"},
+        {m_groupsFolders, "GROUPS_FOLDERS"},
+        {m_tiles, "TILES"},
+        {m_cards, "CARDS"},
+        {m_cardsFit, "CARDS_FIT"},
+        {m_cardsInfo, "CARDS_INFO"},
+        {m_cardsMark, "CARDS_MARK"},
+        {m_cardsBadge, "CARDS_BADGE"},
+        {m_activitySize, "ACTIVITY_SIZE"},
+        {m_cardsPeek, "CARDS_PEEK"},
+        {m_cardsLightbox, "CARDS_LIGHTBOX"},
+        {m_quickView, "CARDS_QUICKVIEW"},
+        {m_quickDelay, "CARDS_QUICKVIEW"},
+        {m_quickSide, "CARDS_QUICKVIEW_SIDE"},
+        {m_hoverPreview, "PREVIEW_HOVER"},
+        {m_hoverDelay, "PREVIEW_HOVER"},
+        {m_float, "PREVIEW_FLOAT"},
+        {m_recentLegacy, "RECENT_LEGACY"},
+        {m_recentLocations, "RECENT_LOCATIONS"},
+        {m_recentLook, "RECENT_LOOK"},
+        {m_recentClosed, "RECENT_GROUPS"},
+        {m_itemCache, "ITEM_CACHE"},
+        {m_liveResize, "LIVE_RESIZE"},
+        {m_glassDark, "GLASS_DARK"},
+        {m_glassLight, "GLASS_LIGHT"},
+        {m_frost, "FROST"},
+        {m_smoke, "SMOKE"},
+    };
+    for (const auto &[widget, name] : bound) {
+        if (ngSettingFromEnvironment(name)) {
+            widget->setEnabled(false);
+        }
     }
     for (const auto &[model, proxy] : std::as_const(m_proxies)) {
-        proxy->setEnabled(model->isEnabled()); // the tiles follow the value they drive
+        proxy->setEnabled(model->isEnabled()); // the tiles and the segments follow the value they drive
     }
     m_sideRow->setEnabled(m_glassPanel->isEnabled() && m_backdrop->isEnabled());
-    quickSideRow->setEnabled(m_quickView->isChecked());
+    // (the delay and the side of the quick view follow its switch, unless the environment holds them)
+    const bool quickDelayFree = !ngSettingFromEnvironment("CARDS_QUICKVIEW"), quickSideFree = !ngSettingFromEnvironment("CARDS_QUICKVIEW_SIDE");
+    const auto quickViewToggled = [this, quickSideRow, quickDelayFree, quickSideFree](bool on) {
+        m_quickDelay->setEnabled(on && quickDelayFree);
+        m_quickSide->setEnabled(on && quickSideFree);
+        quickSideRow->setEnabled(on && quickSideFree);
+    };
+    connect(m_quickView, &QCheckBox::toggled, this, quickViewToggled);
+    quickViewToggled(m_quickView->isChecked());
+    const auto dialogQuickToggled = [this, dialogSizeRow](bool on) {
+        m_dialogDelay->setEnabled(on);
+        m_dialogSize->setEnabled(on);
+        dialogSizeRow->setEnabled(on);
+    };
+    connect(m_dialogQuick, &QCheckBox::toggled, this, dialogQuickToggled);
+    dialogQuickToggled(m_dialogQuick->isChecked());
+    const bool restoreSelectionFree = !ngSettingFromEnvironment("RESTORE_SELECTION");
+    connect(m_startAt, &QComboBox::currentIndexChanged, this, [this, restoreSelectionFree] {
+        m_restoreSelection->setEnabled(m_startAt->currentData().toBool() && restoreSelectionFree);
+    });
+    m_restoreSelection->setEnabled(m_startAt->currentData().toBool() && restoreSelectionFree);
 
-    connect(m_dialogQuick, &QCheckBox::toggled, this, &NgSettingsPage::changed);
-    for (QCheckBox *box : {m_panelsFlush, m_sectionsFollow, m_recentLegacy, m_recentLocations, m_recentClassic, m_recentClosed, m_glassPanel, m_motion, m_twoLines, m_icons, m_ago, m_tiles, m_hoverPreview, m_folderSizes, m_rowDates, m_float, m_sidebarFilters, m_sidebarPinned, m_rowWash, m_folderContentDate}) {
+    QList<QCheckBox *> boxes = {m_perFolder,      m_restoreSelection, m_glassPanel,  m_sidebarCard,   m_motion,        m_panelsFlush,      m_sectionsFollow,
+                                m_sidebarFilters, m_sidebarPinned,    m_macButtons,  m_barNames,      m_infoHover,     m_infoClassic,      m_twoLines,
+                                m_detailsCompact, m_detailsTiles,     m_icons,       m_rowWash,       m_folderTint,    m_ago,              m_rowDates,
+                                m_rowActions,     m_selectCheck,      m_folderSizes, m_tiles,         m_cardsPeek,     m_cardsLightbox,    m_quickView,
+                                m_hoverPreview,   m_float,            m_dialogQuick, m_dialogGlass,   m_recentLegacy,  m_recentLocations,  m_recentClosed,
+                                m_showOpened,     m_itemCache,        m_liveResize,  m_folderContentDate};
+    if (m_onlyProblems) {
+        boxes.append(m_onlyProblems);
+    }
+    for (QCheckBox *box : std::as_const(boxes)) {
         connect(box, &QCheckBox::toggled, this, &NgSettingsPage::changed);
     }
-    connect(m_hoverDelay, &QSpinBox::valueChanged, this, &NgSettingsPage::changed);
-    connect(m_restoreSelection, &QCheckBox::toggled, this, &NgSettingsPage::changed);
-    connect(m_barNames, &QCheckBox::toggled, this, &NgSettingsPage::changed);
-    connect(m_macButtons, &QCheckBox::toggled, this, &NgSettingsPage::changed);
-    connect(m_startAt, &QComboBox::currentIndexChanged, this, &NgSettingsPage::changed);
-    connect(m_startAt, &QComboBox::currentIndexChanged, this, [this] {
-        m_restoreSelection->setEnabled(m_startAt->currentData().toBool());
-    });
-    for (QComboBox *combo : {m_tabsPlace, m_backdrop, m_devices, m_disksPos, m_lavaStyle, m_lavaColours, m_rim, m_rows, m_mark, m_sigla, m_cards, m_cardsFit, m_cardsInfo, m_cardsMark, m_cardsBadge, m_activitySize}) {
+    for (QComboBox *combo : {m_startAt, m_tabsPlace, m_themeButtons, m_backdrop, m_devices, m_lavaStyle, m_lavaColours, m_rim, m_rows, m_mark, m_sigla, m_groupsFolders,
+                             m_cards, m_cardsFit, m_cardsInfo, m_cardsMark, m_cardsBadge, m_activitySize, m_quickSide, m_dialogSize, m_recentLook}) {
         connect(combo, &QComboBox::currentIndexChanged, this, &NgSettingsPage::changed);
     }
-    for (QSlider *slider : {m_glass, m_blur, m_liveBlur, m_lavaSize, m_lavaSpeed}) {
-        connect(slider, &QSlider::valueChanged, this, &NgSettingsPage::changed);
+    for (QSpinBox *spin : {m_hoverDelay, m_quickDelay, m_dialogDelay}) {
+        connect(spin, &QSpinBox::valueChanged, this, &NgSettingsPage::changed);
     }
     connect(m_image, &KUrlRequester::textChanged, this, &NgSettingsPage::changed);
 
@@ -1535,9 +1861,59 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     connect(this, &NgSettingsPage::changed, this, &NgSettingsPage::updatePreview);
     updateDependencies();
     updatePreview();
+    NgWheelPasses::on(this);
 }
 
 NgSettingsPage::~NgSettingsPage() = default;
+
+int NgSettingsPage::sectionCount() const
+{
+    return m_pages->count();
+}
+
+void NgSettingsPage::showSection(int index)
+{
+    if (index >= 0 && index < m_nav->count()) {
+        m_nav->setCurrentRow(index);
+        m_pages->setCurrentIndex(index);
+        updatePreview();
+    }
+}
+
+QString NgSettingsPage::sectionName(int index) const
+{
+    const QListWidgetItem *item = m_nav->item(index);
+    return item ? item->data(Qt::UserRole).toString() : QString();
+}
+
+int NgSettingsPage::sectionHeight(int index) const
+{
+    const auto *scroll = qobject_cast<QScrollArea *>(m_pages->widget(index));
+    if (!scroll || !scroll->widget()) {
+        return 0;
+    }
+    const QWidget *content = scroll->widget();
+    const int height = content->heightForWidth(scroll->viewport()->width());
+    return height >= 0 ? height : content->sizeHint().height();
+}
+
+void NgSettingsPage::scrollSection(int index, qreal fraction)
+{
+    if (const auto *scroll = qobject_cast<QScrollArea *>(m_pages->widget(index))) {
+        QScrollBar *bar = scroll->verticalScrollBar();
+        bar->setValue(bar->minimum() + qRound((bar->maximum() - bar->minimum()) * fraction));
+    }
+}
+
+void NgSettingsPage::updateHiddenOperations()
+{
+    if (!m_hiddenOperations) {
+        return;
+    }
+    const int count = QSettings(QStringLiteral("ng-recent"), QStringLiteral("list")).value(QStringLiteral("HiddenOperations")).toStringList().size();
+    m_hiddenOperations->setText(count == 0 ? ngTr("None", "Nessuna") : QString::number(count));
+    m_showHiddenOperations->setEnabled(count > 0);
+}
 
 void NgSettingsPage::fillSectionOrder(const QStringList &order, bool pinned, bool filters, bool disks)
 {
@@ -1602,19 +1978,18 @@ void NgSettingsPage::fillDevices()
         m_deviceList->layout()->addWidget(box);
         m_deviceBoxes.append({udi, box});
     }
-    m_deviceList->setVisible(!m_deviceBoxes.isEmpty());
+    rowOf(m_deviceList)->setVisible(!m_deviceBoxes.isEmpty());
 }
 
 void NgSettingsPage::showOption(QWidget *option, bool shown)
 {
-    if (QFormLayout *form = m_formOf.value(option)) {
-        form->setRowVisible(option, shown);
-    }
-    for (QWidget *part : m_parts.value(option)) {
-        part->setVisible(shown);
-    }
-    if (!m_formOf.contains(option) && !m_parts.contains(option)) {
-        option->setVisible(shown);
+    // the whole row: of the tiles or the segments a hidden value drives, or the one the control is in
+    if (m_parts.contains(option)) {
+        for (QWidget *part : m_parts.value(option)) {
+            part->setVisible(shown);
+        }
+    } else {
+        rowOf(option)->setVisible(shown);
     }
 }
 
@@ -1632,10 +2007,10 @@ void NgSettingsPage::updatePreview()
     m_preview->card = m_cards->currentData().toString();
     m_preview->stretch = m_cardsFit->currentIndex() == 1;
     m_preview->typeBackground = m_cardsMark->currentIndex() == 1;
-    // the tab decides which view the miniature shows: rows on "Rows", cards on "Cards" and "Previews"
-    const int tab = m_pages->currentIndex();
-    m_preview->cardsView = tab == 3 || tab == 4 || (tab != 2 && m_twoLines->isChecked());
-    m_preview->quickView = tab == 4 && m_quickView->isChecked();
+    // the section decides which view the miniature shows: rows on "Rows", cards on "Cards" and "Previews"
+    const int section = m_pages->currentIndex();
+    m_preview->cardsView = section == 4 || section == 5 || (section != 3 && m_twoLines->isChecked());
+    m_preview->quickView = section == 5 && m_quickView->isChecked();
     m_preview->quickSide = m_quickSide->currentData().toString();
     m_preview->update();
 }
@@ -1647,8 +2022,9 @@ void NgSettingsPage::updateDependencies()
     const bool picture = glass && mode.isEmpty();
     const bool gradient = glass && mode == QLatin1String("lava");
 
+    m_backdropSection->setVisible(picture || gradient); // (the section of what the image and the gradient are made of)
     showOption(m_image, picture);
-    showOption(m_glass, picture);
+    showOption(m_glass, glass); // (the tint over the picture and over the gradient, the glass the live blur's text shadow reckons with)
     showOption(m_blur, picture);
     showOption(m_liveBlur, glass && mode == QLatin1String("live"));
     showOption(m_motion, picture);
@@ -1658,18 +2034,27 @@ void NgSettingsPage::updateDependencies()
     showOption(m_lavaColourRow, gradient && m_lavaColours->currentIndex() == 2);
     showOption(m_lavaSpeed, gradient || (picture && m_motion->isChecked()));
     showOption(m_rim, glass);
+    showOption(m_sidebarCard, glass);
     showOption(m_devices, glass);
-    showOption(m_disksPos, false); // the disks' place is in the sections' order now
     m_deviceList->setEnabled(!glass || m_devices->currentData().toString() != QLatin1String("hide"));
 
     const bool marks = !m_icons->isChecked();
     showOption(m_mark, marks);
-    showOption(m_sigla, marks && m_mark->currentIndex() == 0);
+    showOption(m_sigla, marks && m_mark->currentData().toString() == QLatin1String("watermark")); // (the letters are the watermark's)
     showOption(m_hoverDelay, m_hoverPreview->isChecked());
 }
 
 void NgSettingsPage::loadSettings()
 {
+    // values of earlier versions, still read where they are used, are stored as what they mean now
+    const auto convert = [](const char *key, const char *was, const QString &now) {
+        if (!ngSettingFromEnvironment(key)
+            && KSharedConfig::openConfig()->group(QStringLiteral("DolphinNG")).readEntry(key, QString()).toLower() == QLatin1String(was)) {
+            setNgSetting(key, now);
+        }
+    };
+    convert("GLASS_RIM", "show", QStringLiteral("diagonal"));
+    convert("DEVICES", "show", QStringLiteral("list"));
     m_perFolder->setChecked(!GeneralSettings::globalViewProps());
     m_startAt->setCurrentIndex(GeneralSettings::rememberOpenedTabs() ? 0 : 1);
     m_restoreSelection->setChecked(ngSetting("RESTORE_SELECTION").toLower() == QLatin1String("on"));
@@ -1677,6 +2062,10 @@ void NgSettingsPage::loadSettings()
     m_macButtons->setChecked(ngSetting("TITLE_BUTTONS").toLower() == QLatin1String("left"));
     m_restoreSelection->setEnabled(GeneralSettings::rememberOpenedTabs());
     m_glassPanel->setChecked(ngSetting("SIDEBAR").toLower() != QLatin1String("plain"));
+    m_sidebarCard->setChecked(ngSetting("SIDEBAR").toLower() == QLatin1String("card"));
+    m_themeButtons->setCurrentIndex(qMax(0, m_themeButtons->findData(ngSetting("THEME_BUTTONS").toLower())));
+    m_infoHover->setChecked(ngSetting("INFO_HOVER").toLower() == QLatin1String("on"));
+    m_infoClassic->setChecked(ngSetting("INFO").toLower() == QLatin1String("classic"));
     m_backdrop->setCurrentIndex(qMax(0, m_backdrop->findData(ngSetting("GLASS_MODE").toLower())));
     m_image->setText(ngSetting("GLASS_IMAGE"));
     m_glass->setValue(qBound(0, ngSettingInt("GLASS", 55), 100));
@@ -1702,7 +2091,6 @@ void NgSettingsPage::loadSettings()
     {
         const QString devices = ngSetting("DEVICES").toLower();
         m_devices->setCurrentIndex(devices == QLatin1String("hide") ? 2 : devices.isEmpty() ? 0 : 1); // "show" was the old "list"
-        m_disksPos->setCurrentIndex(ngSetting("DISKS_POS").toLower() == QLatin1String("above") ? 1 : 0);
         m_tabsPlace->setCurrentIndex(qMax(0, m_tabsPlace->findData(ngSetting("TABS").toLower())));
     }
     fillSectionOrder(ngSidebarOrder(), ngSetting("SIDEBAR_PINNED").toLower() != QLatin1String("hide"),
@@ -1714,7 +2102,12 @@ void NgSettingsPage::loadSettings()
     m_sectionsFollow->setChecked(ngSetting("SIDEBAR_FOLLOW").toLower() == QLatin1String("list"));
     m_recentLegacy->setChecked(ngSetting("RECENT_LEGACY") == QLatin1String("1"));
     m_recentLocations->setChecked(ngSetting("RECENT_LOCATIONS") == QLatin1String("1"));
-    m_recentClassic->setChecked(ngSetting("RECENT_LOOK").toLower() == QLatin1String("classic"));
+    m_recentLook->setCurrentIndex(ngSetting("RECENT_LOOK").toLower() == QLatin1String("classic") ? 1 : 0);
+    m_showOpened->setChecked(QSettings(QStringLiteral("ng-recent"), QStringLiteral("list")).value(QStringLiteral("ShowOpened"), false).toBool());
+    if (m_onlyProblems) {
+        m_onlyProblems->setChecked(QSettings(QStringLiteral("ng-recent"), QStringLiteral("status")).value(QStringLiteral("OnlyProblems"), false).toBool());
+    }
+    updateHiddenOperations();
     m_recentClosed->setChecked(ngSetting("RECENT_GROUPS").toLower() == QLatin1String("closed"));
     m_folderContentDate->setChecked(ngSetting("SORT_FOLDERS_BY_CONTENT").toLower() != QLatin1String("off"));
 
@@ -1731,6 +2124,13 @@ void NgSettingsPage::loadSettings()
     m_ago->setChecked(ngSetting("DATE_AGO").toLower() != QLatin1String("hide"));
     m_rowDates->setChecked(ngSetting("ROW_DATES").toLower() != QLatin1String("hide"));
     m_rowWash->setChecked(ngSetting("ROW_WASH").toLower() != QLatin1String("hide"));
+    m_detailsCompact->setChecked(ngSetting("DETAILS_DENSITY").toLower() == QLatin1String("compact"));
+    m_detailsTiles->setChecked(ngSetting("DETAILS_LOOK").toLower() == QLatin1String("tiles"));
+    m_colGap->setValue(qBound(0, ngSettingInt("COLGAP", 28), 60));
+    m_folderTint->setChecked(ngSetting("FOLDER_TINT").toLower() != QLatin1String("off"));
+    m_rowActions->setChecked(ngSetting("ROW_ACTIONS").toLower() != QLatin1String("hide"));
+    m_selectCheck->setChecked(ngSetting("SELECT_CHECK").toLower() == QLatin1String("show"));
+    m_groupsFolders->setCurrentIndex(ngSetting("GROUPS_FOLDERS").toLower() == QLatin1String("first") ? 1 : 0);
     m_folderSizes->setChecked(ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentSize);
     const int hover = ngSettingInt("PREVIEW_HOVER", 0);
     m_hoverPreview->setChecked(hover > 0);
@@ -1743,11 +2143,24 @@ void NgSettingsPage::loadSettings()
         m_dialogSize->setCurrentIndex(qMax(0, m_dialogSize->findData(dialog.readEntry("QuickSize", QStringLiteral("medium")))));
         m_dialogDelay->setEnabled(m_dialogQuick->isChecked());
         m_dialogSize->setEnabled(m_dialogQuick->isChecked());
+        const KConfigGroup dialogSidebar(KSharedConfig::openConfig(QStringLiteral("dialog-ngrc")), QStringLiteral("Sidebar"));
+        m_dialogGlass->setChecked(dialogSidebar.readEntry("Glass", true));
     }
+    m_cardsPeek->setChecked(ngSetting("CARDS_PEEK").toLower() == QLatin1String("show"));
+    m_cardsLightbox->setChecked(ngSetting("CARDS_LIGHTBOX").toLower() != QLatin1String("off"));
+    {
+        const ViewModeSettings cards(DolphinView::CardsView);
+        m_cardsFont->setMode(cards.useSystemFont() ? DolphinFontRequester::SystemFont : DolphinFontRequester::CustomFont);
+        m_cardsFont->setCustomFont(cards.viewFont());
+    }
+    m_itemCache->setChecked(ngSetting("ITEM_CACHE").toLower() != QLatin1String("off"));
+    m_liveResize->setChecked(ngSetting("LIVE_RESIZE").toLower() != QLatin1String("off"));
+    m_glassDark->setValue(qBound(0, ngSettingInt("GLASS_DARK", 90), 100));
+    m_glassLight->setValue(qBound(0, ngSettingInt("GLASS_LIGHT", 10), 100));
+    m_frost->setValue(qBound(0, ngSettingInt("FROST", 55), 100));
+    m_smoke->setValue(qBound(0, ngSettingInt("SMOKE", 45), 100));
     m_tiles->setChecked(ngSetting("TILES").toLower() != QLatin1String("off"));
-    static const char *const looks[] = {"a", "b", "c"};
     m_cards->setCurrentIndex(int(ngCardStyle()));
-    Q_UNUSED(looks)
     m_cardsFit->setCurrentIndex(ngCardsStretch() ? 1 : 0);
     m_cardsInfo->setCurrentIndex(ngSetting("CARDS_INFO").toLower() == QLatin1String("full") ? 1 : 0);
     m_cardsMark->setCurrentIndex(ngSetting("CARDS_MARK").toLower() == QLatin1String("type") ? 1 : 0);
@@ -1756,9 +2169,7 @@ void NgSettingsPage::loadSettings()
     const QString quick = ngSetting("CARDS_QUICKVIEW").toLower();
     m_quickView->setChecked(quick != QLatin1String("off"));
     m_quickDelay->setValue(qBound(0, quick.toInt(), 3000));
-    m_quickDelay->setEnabled(m_quickView->isChecked());
     m_quickSide->setCurrentIndex(qMax(0, m_quickSide->findData(ngSetting("CARDS_QUICKVIEW_SIDE").toLower())));
-    m_quickSide->setEnabled(m_quickView->isChecked());
 }
 
 void NgSettingsPage::applySettings()
@@ -1774,7 +2185,56 @@ void NgSettingsPage::applySettings()
     setNgSetting("RESTORE_SELECTION", m_restoreSelection->isChecked() ? QStringLiteral("on") : QString());
     setNgSetting("BAR_NAMES", m_barNames->isChecked() ? QStringLiteral("on") : QString());
     setNgSetting("TITLE_BUTTONS", m_macButtons->isChecked() ? QStringLiteral("left") : QString());
-    setNgSetting("SIDEBAR", m_glassPanel->isChecked() ? QString() : QStringLiteral("plain"));
+    // (not while the environment decides them: the control then shows the environment's value, which is not a choice
+    // made here to be kept)
+    const auto put = [](const char *key, const QString &value) {
+        if (!ngSettingFromEnvironment(key)) {
+            setNgSetting(key, value);
+        }
+    };
+    const auto putNumber = [&put](const char *key, int value, int byDefault) {
+        put(key, value == byDefault ? QString() : QString::number(value));
+    };
+    setNgSetting("SIDEBAR", !m_glassPanel->isChecked() ? QStringLiteral("plain") : m_sidebarCard->isChecked() ? QStringLiteral("card") : QString());
+    put("THEME_BUTTONS", m_themeButtons->currentData().toString());
+    put("INFO_HOVER", m_infoHover->isChecked() ? QStringLiteral("on") : QString());
+    put("INFO", m_infoClassic->isChecked() ? QStringLiteral("classic") : QString());
+    put("DETAILS_DENSITY", m_detailsCompact->isChecked() ? QStringLiteral("compact") : QString());
+    put("DETAILS_LOOK", m_detailsTiles->isChecked() ? QStringLiteral("tiles") : QString());
+    putNumber("COLGAP", m_colGap->value(), 28);
+    put("FOLDER_TINT", m_folderTint->isChecked() ? QString() : QStringLiteral("off"));
+    put("ROW_ACTIONS", m_rowActions->isChecked() ? QString() : QStringLiteral("hide"));
+    put("SELECT_CHECK", m_selectCheck->isChecked() ? QStringLiteral("show") : QString());
+    put("GROUPS_FOLDERS", m_groupsFolders->currentData().toString());
+    put("CARDS_PEEK", m_cardsPeek->isChecked() ? QStringLiteral("show") : QString());
+    put("CARDS_LIGHTBOX", m_cardsLightbox->isChecked() ? QString() : QStringLiteral("off"));
+    put("ITEM_CACHE", m_itemCache->isChecked() ? QString() : QStringLiteral("off"));
+    put("LIVE_RESIZE", m_liveResize->isChecked() ? QString() : QStringLiteral("off"));
+    putNumber("GLASS_DARK", m_glassDark->value(), 90);
+    putNumber("GLASS_LIGHT", m_glassLight->value(), 10);
+    putNumber("FROST", m_frost->value(), 55);
+    putNumber("SMOKE", m_smoke->value(), 45);
+    {
+        ViewModeSettings cards(DolphinView::CardsView);
+        const bool systemFont = m_cardsFont->mode() == DolphinFontRequester::SystemFont;
+        if (cards.useSystemFont() != systemFont || (!systemFont && cards.viewFont() != m_cardsFont->currentFont())) {
+            cards.setUseSystemFont(systemFont);
+            cards.setViewFont(m_cardsFont->currentFont());
+            cards.save();
+        }
+    }
+    {
+        // ng-recent's own settings: the list is made anew when list.conf changes; its tray icon reads status.conf
+        // when it starts
+        QSettings list(QStringLiteral("ng-recent"), QStringLiteral("list"));
+        if (list.value(QStringLiteral("ShowOpened"), false).toBool() != m_showOpened->isChecked()) {
+            list.setValue(QStringLiteral("ShowOpened"), m_showOpened->isChecked());
+        }
+        QSettings status(QStringLiteral("ng-recent"), QStringLiteral("status"));
+        if (m_onlyProblems && status.value(QStringLiteral("OnlyProblems"), false).toBool() != m_onlyProblems->isChecked()) {
+            status.setValue(QStringLiteral("OnlyProblems"), m_onlyProblems->isChecked());
+        }
+    }
     setNgSetting("GLASS_MODE", m_backdrop->currentData().toString());
     setNgSetting("GLASS_IMAGE", m_image->text().trimmed());
     setNgSetting("GLASS", QString::number(m_glass->value()));
@@ -1796,11 +2256,10 @@ void NgSettingsPage::applySettings()
                                 : QStringLiteral("%1,%2,%3").arg(m_lavaColour[0]->color().name(), m_lavaColour[1]->color().name(), m_lavaColour[2]->color().name()));
     setNgSetting("GLASS_RIM", m_rim->currentData().toString());
     setNgSetting("DEVICES", m_devices->currentData().toString());
-    setNgSetting("DISKS_POS", m_disksPos->currentData().toString());
+    // (DISKS_POS is no longer written: the disks' place is in the sections' order; the sidebar still reads it while
+    // no order was ever stored)
     setNgSetting("TABS", m_tabsPlace->currentData().toString());
     setNgSetting("SIDEBAR_FOLLOW", m_sectionsFollow->isChecked() ? QStringLiteral("list") : QString());
-    // (not while the environment decides them: the switch then shows the environment's value, which is not a choice
-    // made here to be kept)
     if (!ngSettingFromEnvironment("RECENT_LEGACY")) {
         setNgSetting("RECENT_LEGACY", m_recentLegacy->isChecked() ? QStringLiteral("1") : QString());
     }
@@ -1811,7 +2270,7 @@ void NgSettingsPage::applySettings()
         setNgSetting("RECENT_GROUPS", m_recentClosed->isChecked() ? QStringLiteral("closed") : QString());
     }
     if (!ngSettingFromEnvironment("RECENT_LOOK")) {
-        setNgSetting("RECENT_LOOK", m_recentClassic->isChecked() ? QStringLiteral("classic") : QString());
+        setNgSetting("RECENT_LOOK", m_recentLook->currentData().toString());
     }
     {
         QStringList order;
@@ -1867,6 +2326,11 @@ void NgSettingsPage::applySettings()
         dialog.writeEntry("QuickDelay", m_dialogDelay->value());
         dialog.writeEntry("QuickSize", m_dialogSize->currentData().toString());
         dialog.sync();
+        KConfigGroup dialogSidebar(KSharedConfig::openConfig(QStringLiteral("dialog-ngrc")), QStringLiteral("Sidebar"));
+        if (dialogSidebar.readEntry("Glass", true) != m_dialogGlass->isChecked()) {
+            dialogSidebar.writeEntry("Glass", m_dialogGlass->isChecked());
+            dialogSidebar.sync();
+        }
     }
     setNgSetting("PREVIEW_HOVER", m_hoverPreview->isChecked() ? QString::number(m_hoverDelay->value()) : QString());
     setNgSetting("TILES", m_tiles->isChecked() ? QString() : QStringLiteral("off"));
@@ -1887,6 +2351,7 @@ void NgSettingsPage::restoreDefaults()
     m_perFolder->setChecked(true);
     // the same look as ngDefault() in kitemlistwidget.cpp
     m_glassPanel->setChecked(true);
+    m_sidebarCard->setChecked(false);
     m_backdrop->setCurrentIndex(qMax(0, m_backdrop->findData(QStringLiteral("live"))));
     m_image->clear();
     m_glass->setValue(55);
@@ -1898,35 +2363,49 @@ void NgSettingsPage::restoreDefaults()
     m_lavaColours->setCurrentIndex(0);
     m_rim->setCurrentIndex(qMax(0, m_rim->findData(QStringLiteral("diagonal"))));
     m_devices->setCurrentIndex(0);
-    m_disksPos->setCurrentIndex(0);
     m_tabsPlace->setCurrentIndex(0);
     m_startAt->setCurrentIndex(0);
     m_restoreSelection->setChecked(false);
     m_barNames->setChecked(false);
     m_macButtons->setChecked(false);
+    m_themeButtons->setCurrentIndex(0);
+    m_infoHover->setChecked(false);
+    m_infoClassic->setChecked(false);
     m_sectionsFollow->setChecked(false);
     m_recentLegacy->setChecked(false);
     m_recentLocations->setChecked(false);
-    m_recentClassic->setChecked(false);
+    m_recentLook->setCurrentIndex(0);
     m_recentClosed->setChecked(false);
+    m_showOpened->setChecked(false);
+    if (m_onlyProblems) {
+        m_onlyProblems->setChecked(false);
+    }
     fillSectionOrder({QStringLiteral("places"), QStringLiteral("pinned"), QStringLiteral("filters"), QStringLiteral("disks")}, true, true, true);
     for (const auto &entry : std::as_const(m_deviceBoxes)) {
         entry.second->setChecked(true);
     }
     m_twoLines->setChecked(true);
     m_rows->setCurrentIndex(0);
+    m_detailsCompact->setChecked(false);
+    m_detailsTiles->setChecked(false);
+    m_colGap->setValue(28);
     m_icons->setChecked(false);
     m_mark->setCurrentIndex(qMax(0, m_mark->findData(QStringLiteral("object"))));
     m_sigla->setCurrentIndex(0);
     m_ago->setChecked(true);
     m_rowDates->setChecked(true);
     m_rowWash->setChecked(true);
+    m_folderTint->setChecked(true);
+    m_rowActions->setChecked(true);
+    m_selectCheck->setChecked(false);
+    m_groupsFolders->setCurrentIndex(0);
     m_hoverPreview->setChecked(false);
     m_hoverDelay->setValue(700);
     m_float->setChecked(false);
     m_dialogQuick->setChecked(true);
     m_dialogDelay->setValue(0);
     m_dialogSize->setCurrentIndex(1);
+    m_dialogGlass->setChecked(true);
     m_folderSizes->setChecked(false);
     m_tiles->setChecked(true);
     m_sidebarFilters->setChecked(true);
@@ -1938,29 +2417,46 @@ void NgSettingsPage::restoreDefaults()
     m_cardsInfo->setCurrentIndex(0);
     m_cardsMark->setCurrentIndex(0);
     m_activitySize->setCurrentIndex(1);
-    m_cardsBadge->setCurrentIndex(qMax(0, m_cardsBadge->findData(QStringLiteral("inside"))));
+    m_cardsBadge->setCurrentIndex(qMax(0, m_cardsBadge->findData(QStringLiteral("band"))));
+    m_cardsPeek->setChecked(false);
+    m_cardsLightbox->setChecked(true);
+    m_cardsFont->setMode(DolphinFontRequester::SystemFont);
     m_quickView->setChecked(true);
     m_quickDelay->setValue(0);
     m_quickSide->setCurrentIndex(0);
+    m_itemCache->setChecked(true);
+    m_liveResize->setChecked(true);
+    m_glassDark->setValue(90);
+    m_glassLight->setValue(10);
+    m_frost->setValue(55);
+    m_smoke->setValue(45);
 }
 
+// A look is a starting point for what is seen, and changes that only: the sidebar (glass or not, how the disks are
+// shown, the filters), the rows (two lines or columns, their background, marks or icons), the Icons view's tiles and
+// the cards' type mark. The same choices for the three looks, so that one undoes another; everything else on the page
+// (the view per folder, the start-up, the previews, the disks ticked, the backdrop chosen for the glass...) stays.
+// The tiles of the first section list these.
 void NgSettingsPage::applyPreset(const QString &name)
 {
-    restoreDefaults(); // Glass is the look the fork was designed around: the defaults
-    if (name == QLatin1String("classic")) {
-        // as close to stock Dolphin as the fork gets
-        m_glassPanel->setChecked(false);
-        m_devices->setCurrentIndex(1); // the classic section
-        m_sidebarFilters->setChecked(false);
-        m_twoLines->setChecked(false);
-        m_rows->setCurrentIndex(3); // alternating stripes
-        m_icons->setChecked(true);
-        m_tiles->setChecked(false);
-    } else if (name == QLatin1String("soft")) {
-        m_glassPanel->setChecked(false);
-        m_devices->setCurrentIndex(1);
-    } else {
-        m_cardsMark->setCurrentIndex(1); // the type as the background of the cards
+    const bool classic = name == QLatin1String("classic"), glass = name == QLatin1String("glass");
+    m_glassPanel->setChecked(glass);
+    m_devices->setCurrentIndex(glass ? 0 : 1); // NG's boxes with the glass, else the classic section
+    m_sidebarFilters->setChecked(!classic);
+    m_twoLines->setChecked(!classic);
+    m_rows->setCurrentIndex(classic ? 3 : 0); // alternating stripes | cards
+    m_icons->setChecked(classic);
+    m_tiles->setChecked(!classic);
+    m_cardsMark->setCurrentIndex(glass ? 1 : 0); // the type as the background of the cards
+    {
+        // (the filters' check in the list of sections follows its switch)
+        const QSignalBlocker blocker(m_sectionOrder);
+        for (int row = 0; row < m_sectionOrder->count(); ++row) {
+            QListWidgetItem *item = m_sectionOrder->item(row);
+            if (item->data(Qt::UserRole).toString() == QLatin1String("filters")) {
+                item->setCheckState(classic ? Qt::Unchecked : Qt::Checked);
+            }
+        }
     }
     updateDependencies();
 }

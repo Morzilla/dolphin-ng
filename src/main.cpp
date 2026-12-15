@@ -365,6 +365,13 @@ int main(int argc, char **argv)
 
     mainWindow->setSessionAutoSaveEnabled(GeneralSettings::rememberOpenedTabs());
 
+    if (qEnvironmentVariableIsSet("DOLPHIN_NG_SETTINGS_SHOTS")) {
+        // dolphin-ng: pictures of the settings dialog, then quit (see DolphinSettingsDialog)
+        QTimer::singleShot(800, mainWindow, [mainWindow] {
+            QMetaObject::invokeMethod(mainWindow, "editSettings");
+        });
+    }
+
     if (adminWorkerInfoWanted) {
         Admin::guideUserTowardsUsingAdminWorker();
     }

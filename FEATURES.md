@@ -23,6 +23,18 @@ card with its details, in a grid that follows the width of the window. Three loo
 |---|---|
 | ![Tessera cards](ng/screenshots/features/tessera.png) | ![Scheda cards](ng/screenshots/features/scheda.png) |
 
+The Scheda above has type and size written in the drawing of the file. A new installation shows it with the
+**glass band** instead: the picture of a file is one tile for every kind (the preview cropped to fill it, or the
+drawing of the kind) with a band of frosted glass over its foot, light on a light colour scheme, that carries the
+type as a pill in the colour of the kind and the size. The second line tells what the file holds (pages, words and
+reading time, lines, megapixels, duration…) in place of the name of its kind, which the band already gives. The
+icon of the program that opens the file by default stands at the card's bottom right, gives way to the quick
+actions and follows a change of the default program. Folders keep their drawing, and a Tessera keeps type and
+size in its drawing. NG settings → Cards → Type and size of the file chooses between the band and the other ways
+(`CARDS_BADGE` in `dolphinrc`, group `[DolphinNG]`: `band` is the default).
+
+![Scheda cards with the glass band, on an Italian desktop in the dark Aurora look: the type as a pill and the size on the band at the foot of each picture, "1 pagina" or "1600×1000 1,6 megapix…" on the second line, the icon of the program that opens the file at the bottom right](ng/screenshots/features/scheda-band.png)
+
 **Dossier** is the file's identity card: a header in the colour of its kind, then what is inside the file, three
 facts large with their word (pages, words and reading time; size in pixels, when a photo was taken and with what
 aperture; duration, resolution and frame rate; files and unpacked size of a ZIP; lines and encoding of a text), where
@@ -47,13 +59,14 @@ per unit (Folders, Pages, Words, Duration, Pixels, Other). In the two-line rows 
 ## Files drawn, not iconised
 
 - **Type and size are written into a drawing of the file** instead of a badge: as the title of a page (an archive
-  is a page with a zip down its side), on the front of a folder.
+  is a page with a zip down its side), on the front of a folder. (On a Scheda with the glass band, the default,
+  they are on the band.)
 - **Real previews become objects:** a picture is a print with its white margin (type and size on it), a PDF a
   page with a footer, a video a frame on a strip of film.
 - **A folder with its own cover** (folder.jpg, cover.jpg, front.jpg, albumart.jpg, also .png or .webp) shows that
   picture whole inside the folder on its Tessera card: an album looks like its record.
 - **Folders** wear the accent colour, so they stand out from files; they are flat folders with their item count, and their size when Dolphin measures folders
-  (NG settings → Rows; it keeps the disk busy for a while, and the option says so).
+  (NG settings → Rows → Folders; it keeps the disk busy for a while, and the option says so).
 - **The well-known folders of the home** (Desktop, Downloads, Documents, Pictures, Music, Videos, Templates,
   Public, from xdg-user-dirs) are recognised by where they are, with their own colour and sign.
 
@@ -71,8 +84,9 @@ pill of icons, and the work in progress on the file; what a folder holds, by kin
 came from and who made it; its rating and tags, changed on the spot. With several items
 selected: their pictures, how many and how large, and a bar of the kinds they are. The panel is about the item
 selected; "Show item on hover" in its right-click menu makes it follow the pointer too (off by default), and a file
-seen again is shown at once, its preview not loaded anew. NG setting `INFO=classic` (in `dolphinrc`, group
-`[DolphinNG]`) brings back Dolphin's own panel.
+seen again is shown at once, its preview not loaded anew. Both are also in NG settings → Window and tabs →
+Information panel, where "Dolphin's Information panel" (`INFO=classic` in `dolphinrc`, group `[DolphinNG]`) brings
+back Dolphin's own panel.
 
 ## Quick actions
 
@@ -195,14 +209,50 @@ soft shadow of the opposite tone, as on macOS, so that it stays readable over a 
 NG's settings → Transparency → Text shadow (*When the contrast may be low*, *Always*, *Never*).
 
 The sidebar takes the whole left side of the window: by default the window has no title bar of its own, and the
-sidebar button, the tabs and the window's buttons make its top row (NG settings → Sidebar → Window to change it).
+sidebar button, the tabs and the window's buttons make its top row (NG settings → Window and tabs to change it).
 
 ![The glass sidebar](ng/screenshots/features/sidebar.png)
 
 ## Settings
 
-Settings → Configure Dolphin → **NG** has everything above as switches and tiles, with a sketch of the window
-that follows the choices: three starting looks (Classic, Soft, Glass), then pages for the look, the sidebar, the
-rows, the cards and the previews.
+Settings → Configure Dolphin → **NG** has everything above, in the look of Breeze NG's own settings window: a list
+of sections on the left with a sketch of the window that follows the choices, and each section a page of sheets
+with a title, where every option is a row with its name and what it does on the left and its control on the right
+(a switch, a few names to pick from, a slider that says its value, tiles that draw each choice).
 
-![The NG settings page](ng/screenshots/features/settings.png)
+- **Getting started**: three starting looks (Classic, Soft, Glass). A look changes only what is listed under its
+  tile; everything else on the pages stays as it is. Then whether every folder remembers its own view, what a
+  new start shows, and a button to Breeze NG's settings.
+- **Sidebar**: the backdrop of the panel (plain, a blurred image, an animated gradient, the real desktop blur),
+  how much shows through it, its edge, an opaque card in place of the glass, the sections in their order, the disks.
+- **Window and tabs**: where the tabs are, the window's buttons on the left or drawn in the style of the
+  decoration's theme, the Information panel.
+- **Rows**: the shape of a row and its background, compact rows and tiles in the Details view, the room between
+  the columns, the mark of the file type, what each row shows (dates, quick actions, a check on selected items),
+  and the folders: their colour, sorting by what is inside, sizes, whether they go first in groups.
+- **Cards**: the default kind, the grid, how type and size are shown, the type mark, the mark of work in progress,
+  small folders that list their first items, what the eye on a picture opens, the font of the cards.
+- **Previews**: the quick view on hover and the preview card that opens from the eye; and, for the Open/Save
+  window ([Dialog NG](https://github.com/Morzilla/dialog-ng)), its quick view, its size and its glass sidebar.
+- **Recent Files**: the look of the list, whether it also has the files that were only opened, KDE's own list and
+  "Recent Locations", the hidden operations shown again, the three lists of the
+  [ng-fsevents](https://github.com/Morzilla/ng-fsevents) service (left out, only these, recorded all the same) and
+  the tray icon only when something is wrong. Shown only with [ng-recent](https://github.com/Morzilla/ng-recent)
+  (and the service) installed.
+- **Advanced**: what used to be only an environment variable or a key written by hand: items kept as pictures,
+  the light redrawing of the cards while the window is resized (both need a restart), the veil over the sidebar's
+  glass and its darkening with the real desktop blur on X11.
+
+Nothing changes until it is applied. A setting forced with a `DOLPHIN_NG_…` variable has its control disabled.
+The keys behind the options that are new on the page are listed in [NG.md](NG.md#settings).
+
+The pictures are of an Italian desktop with a dark colour scheme, drawn without a compositor, so nothing shows
+through the window in them.
+
+| Getting started | Sidebar | Rows |
+|---|---|---|
+| <img src="ng/screenshots/features/settings-start.png" width="270" alt="NG settings, Getting started: the three looks with what each changes, the default view, start-up, Breeze NG's settings"> | <img src="ng/screenshots/features/settings-sidebar.png" width="270" alt="NG settings, Sidebar: tiles for the backdrop and the edge of the panel, sliders, the sections in their order, the disks"> | <img src="ng/screenshots/features/settings-rows.png" width="270" alt="NG settings, Rows: row background and type mark as tiles, switches for what each row shows, the folders"> |
+
+| Cards | Previews | Recent Files |
+|---|---|---|
+| <img src="ng/screenshots/features/settings-cards.png" width="270" alt="NG settings, Cards: the default kind, type and size of the file with the glass band of the Scheda, type mark, work in progress, font"> | <img src="ng/screenshots/features/settings-previews.png" width="270" alt="NG settings, Previews: the quick view, the preview card, the Open/Save window of Dialog NG"> | <img src="ng/screenshots/features/settings-recent.png" width="270" alt="NG settings, Recent Files: the look of the list, what to list, hidden operations, the three lists of ng-fsevents"> |

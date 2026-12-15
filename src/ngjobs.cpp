@@ -719,6 +719,15 @@ NgHistoryPage::NgHistoryPage(QWidget *parent)
         NgActivity::clearHistory();
         rebuild(true);
     });
+    // (the same choice is on the settings' quick actions page)
+    connect(NgSettings::instance(), &NgSettings::changed, this, [this] {
+        const int index = ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0;
+        if (m_grouping->currentIndex() != index) {
+            const QSignalBlocker blocker(m_grouping);
+            m_grouping->setCurrentIndex(index);
+            rebuild(true);
+        }
+    });
     connect(m_grouping, &QComboBox::currentIndexChanged, this, [this](int index) {
         KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("DolphinNG"));
         group.writeEntry("JOBS_GROUPING", index == 1 ? QStringLiteral("action") : QStringLiteral("day"));

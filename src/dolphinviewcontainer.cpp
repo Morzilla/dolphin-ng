@@ -346,18 +346,46 @@ private:
 class NgQuickView : public QWidget
 {
 public:
+    // A window of its own, of the kind tool tips are: it may leave Dolphin's window, up to the screen's edges (kept
+    // inside the view it looked cramped, cut at the window's border and pushed to the other side of the pointer,
+    // 2026-12-15). It takes neither the pointer nor the focus. On Wayland such a window is placed by the compositor
+    // at every move, relative to Dolphin's: tried on KWin 6.8.4, it moves and leaves its parent.
+    // CARDS_QUICKVIEW_WINDOW=inside keeps it a part of the view, as it was.
     explicit NgQuickView(QWidget *host)
-        : QWidget(host)
+        : QWidget(host, ngSetting("CARDS_QUICKVIEW_WINDOW").toLower() == QLatin1String("inside")
+                            ? Qt::Widget
+                            : Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus)
         , m_host(host)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_NoSystemBackground);
+        if (isWindow()) {
+            setAttribute(Qt::WA_TranslucentBackground);
+            setAttribute(Qt::WA_ShowWithoutActivating);
+        }
         hide();
         // The view says when the pointer leaves the picture, but only while the pointer moves over the view: leaving
         // towards a panel or the bar, a list that changes under a still pointer, a switch to another window say
         // nothing, and the quick view stayed open. So while it is up it checks for itself that the pointer is still
         // on the item it was opened for.
-        m_watch.setInterval(140);
+        m_follow.setInterval(16);
+        connect(&m_follow, &QTimer::timeout, this, [this] {
+            if (isVisible()) {
+                place();
+            }
+        });
+        connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_shown = value.toReal();
+            update();
+        });
+        connect(&m_fade, &QVariantAnimation::finished, this, [this] {
+            if (m_fade.endValue().toReal() <= 0.0) {
+                m_follow.stop();
+                m_side = 0;
+                hide(); // (it has faded away)
+            }
+        });
+        m_watch.setInterval(50); // (at 140 ms it stayed up visibly after the pointer had left for a panel or the bar)
         connect(&m_watch, &QTimer::timeout, this, [this] {
             const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
             if (m_url.isEmpty() || !m_host->isVisible() || !m_host->window()->isActiveWindow() || !m_anchor.adjusted(-2, -2, 2, 2).contains(pointer)) {
@@ -433,6 +461,13 @@ public:
         m_watch.stop();
         m_url.clear();
         stopMotion();
+        // (It goes at once. It faded out for a while, 80 ms and then 45: a view on its way out stood in the way of
+        // the next one, which came up where the old one was, and the going looked like a stutter, 2026-12-15. It
+        // fades in only.)
+        m_fade.stop();
+        m_follow.stop();
+        m_shown = 0.0;
+        m_side = 0;
         hide();
     }
 
@@ -490,51 +525,88 @@ protected:
         m_pixmap = pixmap;
         const int pad = 8;
         const QSize size = shown + QSize(2 * pad, 2 * pad);
+        m_size = size;
+        place();
+        // (it comes up in a tenth of a second, not at a stroke; one that is up already, for the item before, stays up)
+        if (!isVisible() || m_fade.endValue().toReal() < 1.0) {
+            m_fade.stop();
+            m_fade.setStartValue(isVisible() ? m_shown : 0.0);
+            m_fade.setEndValue(1.0);
+            m_fade.setDuration(110);
+            m_fade.start();
+        }
+        show();
+        raise();
+        place(); // (once more now that it is shown: a window just made takes its place from this)
+        update();
+        m_follow.start();
+    }
+
+    // Where it stands: beside the pointer on the chosen side (CARDS_QUICKVIEW_SIDE left or right), or beside the card
+    // ("auto"). Called again as the pointer moves, so that it follows it.
+    void place()
+    {
+        const QSize size = m_size;
+        if (size.isEmpty()) {
+            return;
+        }
+        // where it may go, in the host's coordinates: the whole screen when it is a window of its own, the host otherwise
+        QRect area(0, 0, m_host->width(), m_host->height());
+        if (isWindow() && QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+            // (On Wayland a program is not told where its window is on the screen: the screen's rectangle "in the
+            // host's coordinates" was reckoned as if Dolphin's window stood in the screen's top left corner, and
+            // the view could never pass the window's left or top edge, the side it opens on by default, 2026-12-15.
+            // No limit of ours there: the compositor, which does know, keeps such a window on the screen.)
+            area = QRect(-100000, -100000, 200000, 200000);
+        } else if (isWindow()) {
+            const QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+            const QRect available = (screen ? screen : m_host->screen())->availableGeometry();
+            area = QRect(m_host->mapFromGlobal(available.topLeft()), available.size());
+        }
+        const int left = area.left() + 6, right = area.right() - 5, top = area.top() + 6, bottom = area.bottom() - 5;
         // beside the card: to its right, else to its left; never over it, so that the pointer stays on the card
         int x = m_anchor.right() + 10;
-        if (x + size.width() > m_host->width() - 6) {
+        if (x + size.width() > right) {
             x = m_anchor.left() - 10 - size.width();
         }
-        if (x < 6) {
-            x = qBound(6, m_anchor.center().x() - size.width() / 2, qMax(6, m_host->width() - 6 - size.width()));
+        if (x < left) {
+            x = qBound(left, m_anchor.center().x() - size.width() / 2, qMax(left, right - size.width()));
         }
         int y = m_anchor.center().y() - size.height() / 2;
         if (x < m_anchor.right() && x + size.width() > m_anchor.left()) {
             y = m_anchor.bottom() + 10; // no room at either side: below the card, or above it
-            if (y + size.height() > m_host->height() - 6) {
+            if (y + size.height() > bottom) {
                 y = m_anchor.top() - 10 - size.height();
             }
         }
         // CARDS_QUICKVIEW_SIDE: left (default) or right of the pointer, or "auto": beside the card, as computed above
         const QString side = ngSetting("CARDS_QUICKVIEW_SIDE", QStringLiteral("left")).toLower();
-        const bool wideAnchor = m_anchor.width() > m_host->width() * 0.6; // a row, not a card
-        if (side != QLatin1String("auto") && !wideAnchor) {
-            // a card: on the chosen side of the card itself, never over it. Its actions and its eye are on the picture,
-            // and a view that opened at the pointer covered them
-            const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
-            const int leftX = m_anchor.left() - 10 - size.width(), rightX = m_anchor.right() + 10;
-            const bool fitsLeft = leftX >= 6, fitsRight = rightX + size.width() <= m_host->width() - 6;
-            const bool wantRight = side == QLatin1String("right");
-            if (fitsLeft || fitsRight) {
-                x = (wantRight ? fitsRight : !fitsLeft) ? rightX : leftX;
-                y = pointer.y() - size.height() / 2;
-            } // neither side has room: below or above the card, as computed above
-        } else if (side != QLatin1String("auto")) {
+        // (cards as rows, since 2026-12-15, asked for: it follows the pointer. Until then a card's view stood beside
+        // the card, not to cover the actions and the eye on its picture: beside the pointer, never under it, it
+        // leaves what the pointer is on in sight.)
+        if (side != QLatin1String("auto")) {
             const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
             // on the chosen side of the pointer; when it does not fit there, on the other one, so that it never
             // covers what the pointer is on (the small previews of the rows sit at the very left of the view)
             const int leftX = pointer.x() - 18 - size.width(), rightX = pointer.x() + 18;
-            const bool fitsLeft = leftX >= 6, fitsRight = rightX + size.width() <= m_host->width() - 6;
+            const bool fitsLeft = leftX >= left, fitsRight = rightX + size.width() <= right;
             const bool wantRight = side == QLatin1String("right");
-            x = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? rightX : leftX;
-            x = qBound(6, x, qMax(6, m_host->width() - 6 - size.width()));
+            // (The side is chosen when the view comes up, the wanted one if it fits there, and kept for as long as it
+            // is up: chosen again at every move it jumped from one side of the pointer to the other as the pointer
+            // crossed the last pixel where it still fitted, 2026-12-15. At the screen's edge it stops and the pointer
+            // goes on over it, which costs nothing: it does not take the pointer.)
+            if (m_side == 0) {
+                m_side = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? 1 : -1;
+            }
+            x = m_side > 0 ? rightX : leftX;
+            x = qBound(left, x, qMax(left, right - size.width()));
             y = pointer.y() - size.height() / 2;
         }
-        y = qBound(6, y, qMax(6, m_host->height() - 6 - size.height()));
-        setGeometry(x, y, size.width(), size.height());
-        show();
-        raise();
-        update();
+        y = qBound(top, y, qMax(top, bottom - size.height()));
+        const QRect wanted(isWindow() ? m_host->mapToGlobal(QPoint(x, y)) : QPoint(x, y), size);
+        if (geometry() != wanted) {
+            setGeometry(wanted);
+        }
     }
 
     void paintEvent(QPaintEvent *) override
@@ -542,6 +614,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.setOpacity(m_shown);
         const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         painter.setPen(QPen(QColor(255, 255, 255, 46), 1));
         painter.setBrush(QColor(22, 23, 26, 242));
@@ -558,6 +631,11 @@ private:
     QUrl m_url;
     QTimer m_watch;
     QRect m_anchor;
+    QSize m_size; // of the whole view, frame included
+    QTimer m_follow; // while it is up: where the pointer is now
+    QVariantAnimation m_fade;
+    qreal m_shown = 0.0; // 0 not there, 1 whole
+    int m_side = 0; // of the pointer: -1 left, 1 right, 0 not chosen yet (see place())
     QPixmap m_pixmap;
     QMovie *m_movie = nullptr;
     QMediaPlayer *m_player = nullptr;

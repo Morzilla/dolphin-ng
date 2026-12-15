@@ -26,6 +26,8 @@
 > - **Cards**, a fourth view mode in three looks: *Tessera* (the picture on top), *Scheda* (compact, three lines) and
 >   *Dossier*, the file's identity card (pages and words, size in pixels, duration, where it was downloaded from).
 >   A file without a preview gets a drawing of what it holds: a page, a sheet, lines of code, a waveform.
+>   New: the Scheda's **glass band**, now the default: the type as a pill and the size on a band of glass at the
+>   foot of the picture, what the file holds on the second line, the program that opens it at the card's corner.
 > - **Drawn rows**: the details view where every row carries that drawing, its type, size and how long ago it changed.
 > - **A Content column**: pages, words, duration or pixels with their unit, read from the file, no search index needed.
 > - **One bar** for sorting, filtering by kind of file and grouping, one click each; it stays on one line in a narrow window.
@@ -53,7 +55,8 @@
 > - **The same look in every app's Open/Save window** with [Dialog NG](https://github.com/Morzilla/dialog-ng), and
 >   in the whole desktop with [Breeze NG](https://github.com/Morzilla/breeze-ng) (Soft, Glass, Aurora Glass, dark and light).
 >
-> Every setting has a page of its own (Configure › NG): nothing is imposed.
+> Every setting has a page of its own (Configure › NG), in sections: Getting started, Sidebar, Window and tabs,
+> Rows, Cards, Previews, Recent Files, Advanced. Nothing is imposed.
 >
 > **Every feature in detail, with pictures: [NG.md](NG.md)** and the longer tour in [FEATURES.md](FEATURES.md).
 >

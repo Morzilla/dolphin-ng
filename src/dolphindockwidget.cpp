@@ -498,8 +498,9 @@ void DolphinDockWidget::updateGlass()
     if (luminance < 0) {
         return;
     }
-    static const int dark = ngEnvInt("DOLPHIN_NG_GLASS_DARK", 90);
-    static const int light = ngEnvInt("DOLPHIN_NG_GLASS_LIGHT", 10);
+    // (settings GLASS_DARK and GLASS_LIGHT, or the environment's DOLPHIN_NG_GLASS_DARK and DOLPHIN_NG_GLASS_LIGHT)
+    const int dark = qBound(0, ngSettingInt("GLASS_DARK", 90), 100);
+    const int light = qBound(0, ngSettingInt("GLASS_LIGHT", 10), 100);
     const qreal target = dark + (light - dark) * luminance;
     const qreal next = qAbs(target - m_glass) < 1.5 ? target : m_glass + (target - m_glass) * 0.45; // ease towards the target
     static const bool debug = qEnvironmentVariableIsSet("DOLPHIN_NG_GLASS_DEBUG");
@@ -827,19 +828,19 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         QPainterPath clip;
         clip.addRoundedRect(card, radius, radius);
         painter.setClipPath(clip, Qt::IntersectClip);
-        painter.fillRect(card, QColor(255, 255, 255, qRound(ngEnvInt("DOLPHIN_NG_FROST", 55) * 255 / 100.0)));
+        painter.fillRect(card, QColor(255, 255, 255, qRound(qBound(0, ngSettingInt("FROST", 55), 100) * 255 / 100.0)));
         painter.restore();
     }
     if (frosted && !ngAurora() && ngIsDark(palette())) {
         // a dark scheme: smoke of the window's colour over the wallpaper, as the frost on a light one, so that light
         // text reads on the glass over a light wallpaper or window behind (it was white on a pale blue; issue #9).
-        // DOLPHIN_NG_SMOKE: how dense, in percent
+        // the setting SMOKE (or DOLPHIN_NG_SMOKE): how dense, in percent; FROST (DOLPHIN_NG_FROST) is the same for the frost above
         painter.save();
         QPainterPath clip;
         clip.addRoundedRect(card, radius, radius);
         painter.setClipPath(clip, Qt::IntersectClip);
         QColor smoke = palette().color(QPalette::Window);
-        smoke.setAlphaF(qBound(0, ngEnvInt("DOLPHIN_NG_SMOKE", 45), 100) / 100.0);
+        smoke.setAlphaF(qBound(0, ngSettingInt("SMOKE", 45), 100) / 100.0);
         painter.fillRect(card, smoke);
         painter.restore();
     }
