@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      472e99729d9455229b17c91ac94d56be497c75a5
+%global commit      33fe7510f285a59b7ebec3bf218fc315db497883
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612111443
+%global snapdate    202612151737
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,11 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Tue Dec 15 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612151737git33fe751-1
+- Card view: a glass band with the type and the size, what the file holds and the program that opens it; the default for new installations
+- NG settings in sections, in the look of Breeze NG's settings, with a shortcut to them
+- The preview under the pointer follows it, fades in and may leave the window
+
 * Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612041236gitd7f0ed4-1
 - Recent Files: the icon of its type for a file without a preview; a fresh list shown once, not at each operation's answer; the calendar counts what the list shows
 - Preview panel: the pinned button in the full accent on Aurora
