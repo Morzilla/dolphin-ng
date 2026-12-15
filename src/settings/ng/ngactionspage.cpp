@@ -14,6 +14,7 @@
 #include <KSharedConfig>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDateTime>
 #include <QFontDatabase>
 #include <climits>
@@ -196,6 +197,36 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     outer->setContentsMargins(14, 4, 0, 0);
     outer->setSpacing(12);
 
+    // how the work of quick actions runs: all together (as it starts), or one after the other
+    m_oneAtATime = new QCheckBox(ngTr("Run quick actions one at a time (the others wait in the queue)", "Esegui le azioni rapide una alla volta (le altre aspettano in coda)"), this);
+    m_oneAtATime->setToolTip(ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue.",
+                                  "Spento: ogni azione parte subito, in parallelo. Acceso: una nuova azione aspetta che quella al lavoro sia finita; il pulsante dei lavori nella barra del titolo mostra la coda."));
+    m_oneAtATime->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
+    connect(m_oneAtATime, &QCheckBox::toggled, this, [this] {
+        Q_EMIT changed();
+    });
+    // (the history of the jobs by day or by action: the choice of the jobs view, here beside how the jobs run)
+    m_jobsGrouping = new QComboBox(this);
+    m_jobsGrouping->addItem(ngTr("Day", "Giorno"), QStringLiteral("day"));
+    m_jobsGrouping->addItem(ngTr("Action", "Azione"), QStringLiteral("action"));
+    m_jobsGrouping->setCurrentIndex(ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0);
+    m_jobsGrouping->setEnabled(!ngSettingFromEnvironment("JOBS_GROUPING"));
+    m_jobsGrouping->setToolTip(ngTr("How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view.",
+                                    "Come la vista dei lavori (il pulsante dei lavori nella barra del titolo) raggruppa i lavori finiti. La stessa scelta è in quella vista."));
+    connect(m_jobsGrouping, &QComboBox::currentIndexChanged, this, [this] {
+        Q_EMIT changed();
+    });
+    m_oneAtATime->setEnabled(!ngSettingFromEnvironment("JOBS_SERIES"));
+    auto *running = new QHBoxLayout();
+    running->setSpacing(8);
+    running->addWidget(m_oneAtATime);
+    running->addSpacing(16);
+    running->addWidget(new QLabel(ngTr("Job history grouped by:", "Cronologia dei lavori raggruppata per:"), this));
+    running->addWidget(m_jobsGrouping);
+    running->addStretch();
+    outer->addLayout(running);
+
+
     // ---- the pill, as a card will show it
     auto *top = new QHBoxLayout();
     auto *pillCaption = new QLabel(ngTr("On a card:", "Sulla card:"), this);
@@ -212,16 +243,6 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     intro->setWordWrap(true);
     intro->setEnabled(false);
     outer->addWidget(intro);
-
-    // how the work of quick actions runs: all together (as it starts), or one after the other
-    m_oneAtATime = new QCheckBox(ngTr("Run quick actions one at a time (the others wait in the queue)", "Esegui le azioni rapide una alla volta (le altre aspettano in coda)"), this);
-    m_oneAtATime->setToolTip(ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue.",
-                                  "Spento: ogni azione parte subito, in parallelo. Acceso: una nuova azione aspetta che quella al lavoro sia finita; il pulsante dei lavori nella barra del titolo mostra la coda."));
-    m_oneAtATime->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
-    connect(m_oneAtATime, &QCheckBox::toggled, this, [this] {
-        Q_EMIT changed();
-    });
-    outer->addWidget(m_oneAtATime);
 
     auto *panes = new QHBoxLayout();
     panes->setSpacing(14);
@@ -863,7 +884,13 @@ void NgActionsPage::applySettings()
     m_deleted.clear();
     group.sync();
     KConfigGroup general = KSharedConfig::openConfig()->group(QStringLiteral("DolphinNG"));
-    general.writeEntry("JOBS_SERIES", m_oneAtATime->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
+    if (!ngSettingFromEnvironment("JOBS_SERIES")) {
+        general.writeEntry("JOBS_SERIES", m_oneAtATime->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
+    }
+    if (!ngSettingFromEnvironment("JOBS_GROUPING") && (ngSetting("JOBS_GROUPING") == QLatin1String("action")) != (m_jobsGrouping->currentIndex() == 1)) {
+        // (written only when it differs: the jobs view stores the same key at once, and may have done so meanwhile)
+        general.writeEntry("JOBS_GROUPING", m_jobsGrouping->currentData().toString());
+    }
     general.sync();
     ngQuickActionsChanged();
     ngSettingsInvalidate();
@@ -895,6 +922,7 @@ void NgActionsPage::restoreDefaults()
     }
     m_deleted = deleted;
     m_oneAtATime->setChecked(false); // (in parallel)
+    m_jobsGrouping->setCurrentIndex(0); // (by day)
     m_row = 0;
     showKinds();
     showList();

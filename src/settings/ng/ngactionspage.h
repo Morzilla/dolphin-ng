@@ -13,6 +13,7 @@
 
 class KIconButton;
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -79,6 +80,7 @@ private:
     QCheckBox *m_isMain;
     QCheckBox *m_confirm;
     QCheckBox *m_oneAtATime = nullptr; // quick actions run one after the other (the group DolphinNG's JOBS_SERIES)
+    QComboBox *m_jobsGrouping = nullptr; // the history of the jobs by day or by action (JOBS_GROUPING, the jobs view's own choice)
     QLabel *m_builtinNote;
     QPushButton *m_copy;
     QPushButton *m_delete;
