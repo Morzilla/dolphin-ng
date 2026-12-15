@@ -461,19 +461,14 @@ public:
         m_watch.stop();
         m_url.clear();
         stopMotion();
-        if (isVisible() && m_fade.endValue().toReal() != 0.0) {
-            // (it goes as it came, but in half the time, and goes on following the pointer while it does: at 80 ms
-            // and left where it stood it seemed to lag behind the pointer that had already gone, 2026-12-15)
-            m_fade.stop();
-            m_fade.setStartValue(m_shown);
-            m_fade.setEndValue(0.0);
-            m_fade.setDuration(45);
-            m_fade.start();
-        } else if (!isVisible()) {
-            m_follow.stop();
-            m_shown = 0.0;
-            m_side = 0;
-        }
+        // (It goes at once. It faded out for a while, 80 ms and then 45: a view on its way out stood in the way of
+        // the next one, which came up where the old one was, and the going looked like a stutter, 2026-12-15. It
+        // fades in only.)
+        m_fade.stop();
+        m_follow.stop();
+        m_shown = 0.0;
+        m_side = 0;
+        hide();
     }
 
 protected:
@@ -542,6 +537,7 @@ protected:
         }
         show();
         raise();
+        place(); // (once more now that it is shown: a window just made takes its place from this)
         update();
         m_follow.start();
     }
@@ -556,7 +552,13 @@ protected:
         }
         // where it may go, in the host's coordinates: the whole screen when it is a window of its own, the host otherwise
         QRect area(0, 0, m_host->width(), m_host->height());
-        if (isWindow()) {
+        if (isWindow() && QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+            // (On Wayland a program is not told where its window is on the screen: the screen's rectangle "in the
+            // host's coordinates" was reckoned as if Dolphin's window stood in the screen's top left corner, and
+            // the view could never pass the window's left or top edge, the side it opens on by default, 2026-12-15.
+            // No limit of ours there: the compositor, which does know, keeps such a window on the screen.)
+            area = QRect(-100000, -100000, 200000, 200000);
+        } else if (isWindow()) {
             const QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
             const QRect available = (screen ? screen : m_host->screen())->availableGeometry();
             area = QRect(m_host->mapFromGlobal(available.topLeft()), available.size());
