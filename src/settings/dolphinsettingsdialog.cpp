@@ -31,6 +31,7 @@
 
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QPushButton>
 #include <QTimer>
 
@@ -121,7 +122,10 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
     if (!shots.isEmpty()) {
         QTimer::singleShot(1200, this, [this, shots, ngSettingsPage, ngSettingsFrame, ngActionsFrame] {
             const auto save = [this, shots](const QString &name) {
-                QCoreApplication::processEvents();
+                // (a moment for the style's animations: the selection sliding to the section in the list)
+                QEventLoop wait;
+                QTimer::singleShot(450, &wait, &QEventLoop::quit);
+                wait.exec();
                 grab().save(shots + QStringLiteral("/impostazioni-dolphin-") + name + QStringLiteral(".png"));
             };
             setCurrentPage(ngSettingsFrame);

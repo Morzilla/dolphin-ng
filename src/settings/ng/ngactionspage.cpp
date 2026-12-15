@@ -3,6 +3,7 @@
  */
 
 #include "ngactionspage.h"
+#include "ngsettingswidgets.h"
 #include "kitemviews/kitemlistwidget.h"
 
 #include <KConfigGroup>
@@ -197,35 +198,37 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     outer->setContentsMargins(14, 4, 0, 0);
     outer->setSpacing(12);
 
-    // how the work of quick actions runs: all together (as it starts), or one after the other
-    m_oneAtATime = new QCheckBox(ngTr("Run quick actions one at a time (the others wait in the queue)", "Esegui le azioni rapide una alla volta (le altre aspettano in coda)"), this);
-    m_oneAtATime->setToolTip(ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue.",
-                                  "Spento: ogni azione parte subito, in parallelo. Acceso: una nuova azione aspetta che quella al lavoro sia finita; il pulsante dei lavori nella barra del titolo mostra la coda."));
-    m_oneAtATime->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
-    connect(m_oneAtATime, &QCheckBox::toggled, this, [this] {
-        Q_EMIT changed();
-    });
-    // (the history of the jobs by day or by action: the choice of the jobs view, here beside how the jobs run)
-    m_jobsGrouping = new QComboBox(this);
-    m_jobsGrouping->addItem(ngTr("Day", "Giorno"), QStringLiteral("day"));
-    m_jobsGrouping->addItem(ngTr("Action", "Azione"), QStringLiteral("action"));
-    m_jobsGrouping->setCurrentIndex(ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0);
-    m_jobsGrouping->setEnabled(!ngSettingFromEnvironment("JOBS_GROUPING"));
-    m_jobsGrouping->setToolTip(ngTr("How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view.",
-                                    "Come la vista dei lavori (il pulsante dei lavori nella barra del titolo) raggruppa i lavori finiti. La stessa scelta è in quella vista."));
-    connect(m_jobsGrouping, &QComboBox::currentIndexChanged, this, [this] {
-        Q_EMIT changed();
-    });
-    m_oneAtATime->setEnabled(!ngSettingFromEnvironment("JOBS_SERIES"));
-    auto *running = new QHBoxLayout();
-    running->setSpacing(8);
-    running->addWidget(m_oneAtATime);
-    running->addSpacing(16);
-    running->addWidget(new QLabel(ngTr("Job history grouped by:", "Cronologia dei lavori raggruppata per:"), this));
-    running->addWidget(m_jobsGrouping);
-    running->addStretch();
-    outer->addLayout(running);
-
+    // how the work of quick actions runs: all together (as it starts), or one after the other; and how the jobs
+    // view groups its history. A section of rows, as on the NG page
+    {
+        using namespace NgSettingsUi;
+        auto *running = new NgSection(ngTr("Running", "Esecuzione"), QString(), this);
+        m_oneAtATime = new NgSwitch(running);
+        m_oneAtATime->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
+        m_oneAtATime->setEnabled(!ngSettingFromEnvironment("JOBS_SERIES"));
+        connect(m_oneAtATime, &QCheckBox::toggled, this, [this] {
+            Q_EMIT changed();
+        });
+        auto *seriesRow = new NgRow(ngTr("One at a time", "Una alla volta"), ngTr("The others wait in the queue.", "Le altre aspettano in coda."), m_oneAtATime, NgRow::Beside, running);
+        seriesRow->setToolTip(ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue.",
+                                   "Spento: ogni azione parte subito, in parallelo. Acceso: una nuova azione aspetta che quella al lavoro sia finita; il pulsante dei lavori nella barra del titolo mostra la coda."));
+        running->body()->addWidget(seriesRow);
+        // (the history of the jobs by day or by action: the choice of the jobs view, here beside how the jobs run)
+        m_jobsGrouping = new NgSegment({ngTr("Day", "Giorno"), ngTr("Action", "Azione")}, running);
+        m_jobsGrouping->setCurrentIndex(ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0);
+        m_jobsGrouping->setEnabled(!ngSettingFromEnvironment("JOBS_GROUPING"));
+        connect(m_jobsGrouping->group(), &QButtonGroup::idToggled, this, [this] {
+            Q_EMIT changed();
+        });
+        running->body()->addWidget(new NgRow(ngTr("Job history grouped by", "Cronologia dei lavori raggruppata per"),
+                                             ngTr("How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view.",
+                                                  "Come la vista dei lavori (il pulsante dei lavori nella barra del titolo) raggruppa i lavori finiti. La stessa scelta è in quella vista."),
+                                             m_jobsGrouping, NgRow::Beside, running));
+        auto *runningLine = new QHBoxLayout(); // (clear of the window's edge, as the columns below)
+        runningLine->setContentsMargins(0, 0, 10, 0);
+        runningLine->addWidget(running);
+        outer->addLayout(runningLine);
+    }
 
     // ---- the pill, as a card will show it
     auto *top = new QHBoxLayout();
@@ -889,7 +892,7 @@ void NgActionsPage::applySettings()
     }
     if (!ngSettingFromEnvironment("JOBS_GROUPING") && (ngSetting("JOBS_GROUPING") == QLatin1String("action")) != (m_jobsGrouping->currentIndex() == 1)) {
         // (written only when it differs: the jobs view stores the same key at once, and may have done so meanwhile)
-        general.writeEntry("JOBS_GROUPING", m_jobsGrouping->currentData().toString());
+        general.writeEntry("JOBS_GROUPING", (m_jobsGrouping->currentIndex() == 1 ? QStringLiteral("action") : QStringLiteral("day")));
     }
     general.sync();
     ngQuickActionsChanged();

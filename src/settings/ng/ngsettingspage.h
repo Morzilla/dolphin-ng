@@ -54,17 +54,16 @@ private:
     void loadSettings();
     void applyPreset(const QString &name); // classic | soft | glass: changes the choices of the look only, applied with the dialog
     void updateHiddenOperations(); // the count beside "Show hidden operations again"
-    QButtonGroup *m_sections = nullptr;
-    QComboBox *m_preset;
+    QListWidget *m_nav = nullptr; // the sections, listed as Breeze NG's settings list their pages
+    QWidget *m_backdropSection = nullptr; // what the image and the gradient are made of: shown with those backdrops
     void updateDependencies(); // show only the rows the chosen backdrop uses
     void showOption(QWidget *option, bool shown); // an option with everything that belongs to it (its heading, its form row)
     void updatePreview(); // the miniature follows the page
     NgSettingsPreview *m_preview;
     QStackedWidget *m_pages;
     NgTileRow *m_sideRow; // plain panel, or glass over one of three backdrops
-    QHash<QWidget *, QList<QWidget *>> m_parts;
-    QHash<QWidget *, QFormLayout *> m_formOf;
-    QList<std::pair<QWidget *, QWidget *>> m_proxies; // a hidden value and the tiles that drive it
+    QHash<QWidget *, QList<QWidget *>> m_parts; // a hidden value and the row of what drives it
+    QList<std::pair<QWidget *, QWidget *>> m_proxies; // a hidden value and the tiles or segments that drive it
     QList<std::function<void()>> m_syncs;
 
     // sidebar
