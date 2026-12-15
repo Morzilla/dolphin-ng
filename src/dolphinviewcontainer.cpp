@@ -346,12 +346,23 @@ private:
 class NgQuickView : public QWidget
 {
 public:
+    // A window of its own, of the kind tool tips are: it may leave Dolphin's window, up to the screen's edges (kept
+    // inside the view it looked cramped, cut at the window's border and pushed to the other side of the pointer,
+    // 2026-12-15). It takes neither the pointer nor the focus. On Wayland such a window is placed by the compositor
+    // at every move, relative to Dolphin's: tried on KWin 6.8.4, it moves and leaves its parent.
+    // CARDS_QUICKVIEW_WINDOW=inside keeps it a part of the view, as it was.
     explicit NgQuickView(QWidget *host)
-        : QWidget(host)
+        : QWidget(host, ngSetting("CARDS_QUICKVIEW_WINDOW").toLower() == QLatin1String("inside")
+                            ? Qt::Widget
+                            : Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus)
         , m_host(host)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_NoSystemBackground);
+        if (isWindow()) {
+            setAttribute(Qt::WA_TranslucentBackground);
+            setAttribute(Qt::WA_ShowWithoutActivating);
+        }
         hide();
         // The view says when the pointer leaves the picture, but only while the pointer moves over the view: leaving
         // towards a panel or the bar, a list that changes under a still pointer, a switch to another window say
@@ -539,25 +550,31 @@ protected:
         if (size.isEmpty()) {
             return;
         }
+        // where it may go, in the host's coordinates: the whole screen when it is a window of its own, the host otherwise
+        QRect area(0, 0, m_host->width(), m_host->height());
+        if (isWindow()) {
+            const QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+            const QRect available = (screen ? screen : m_host->screen())->availableGeometry();
+            area = QRect(m_host->mapFromGlobal(available.topLeft()), available.size());
+        }
+        const int left = area.left() + 6, right = area.right() - 5, top = area.top() + 6, bottom = area.bottom() - 5;
         // beside the card: to its right, else to its left; never over it, so that the pointer stays on the card
         int x = m_anchor.right() + 10;
-        if (x + size.width() > m_host->width() - 6) {
+        if (x + size.width() > right) {
             x = m_anchor.left() - 10 - size.width();
         }
-        if (x < 6) {
-            x = qBound(6, m_anchor.center().x() - size.width() / 2, qMax(6, m_host->width() - 6 - size.width()));
+        if (x < left) {
+            x = qBound(left, m_anchor.center().x() - size.width() / 2, qMax(left, right - size.width()));
         }
         int y = m_anchor.center().y() - size.height() / 2;
         if (x < m_anchor.right() && x + size.width() > m_anchor.left()) {
             y = m_anchor.bottom() + 10; // no room at either side: below the card, or above it
-            if (y + size.height() > m_host->height() - 6) {
+            if (y + size.height() > bottom) {
                 y = m_anchor.top() - 10 - size.height();
             }
         }
         // CARDS_QUICKVIEW_SIDE: left (default) or right of the pointer, or "auto": beside the card, as computed above
         const QString side = ngSetting("CARDS_QUICKVIEW_SIDE", QStringLiteral("left")).toLower();
-        const bool wideAnchor = m_anchor.width() > m_host->width() * 0.6; // a row, not a card
-        Q_UNUSED(wideAnchor)
         // (cards as rows, since 2026-12-15, asked for: it follows the pointer. Until then a card's view stood beside
         // the card, not to cover the actions and the eye on its picture: beside the pointer, never under it, it
         // leaves what the pointer is on in sight.)
@@ -566,15 +583,16 @@ protected:
             // on the chosen side of the pointer; when it does not fit there, on the other one, so that it never
             // covers what the pointer is on (the small previews of the rows sit at the very left of the view)
             const int leftX = pointer.x() - 18 - size.width(), rightX = pointer.x() + 18;
-            const bool fitsLeft = leftX >= 6, fitsRight = rightX + size.width() <= m_host->width() - 6;
+            const bool fitsLeft = leftX >= left, fitsRight = rightX + size.width() <= right;
             const bool wantRight = side == QLatin1String("right");
             x = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? rightX : leftX;
-            x = qBound(6, x, qMax(6, m_host->width() - 6 - size.width()));
+            x = qBound(left, x, qMax(left, right - size.width()));
             y = pointer.y() - size.height() / 2;
         }
-        y = qBound(6, y, qMax(6, m_host->height() - 6 - size.height()));
-        if (geometry() != QRect(x, y, size.width(), size.height())) {
-            setGeometry(x, y, size.width(), size.height());
+        y = qBound(top, y, qMax(top, bottom - size.height()));
+        const QRect wanted(isWindow() ? m_host->mapToGlobal(QPoint(x, y)) : QPoint(x, y), size);
+        if (geometry() != wanted) {
+            setGeometry(wanted);
         }
     }
 
