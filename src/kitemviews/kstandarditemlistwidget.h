@@ -10,6 +10,8 @@
 #include "dolphin_export.h"
 #include "kitemviews/kitemlistwidget.h"
 
+#include <QIcon>
+#include <QImage>
 #include <QPixmap>
 #include <QPointer>
 #include <QPointF>
@@ -239,6 +241,7 @@ private:
     bool ngSortedByUse() const; // dolphin-ng: the view is sorted by when files were used (Recent Files)
     void paintNgPin(QPainter *painter); // CARDS_BADGE=fold: the folded glass corner with the type and size
     void paintNgPreviewObject(QPainter *painter, const QRectF &band, const QPixmap &pixmap, bool whole = false);
+    void paintNgBandTile(QPainter *painter, bool dark);
     void paintNgCardTags(QPainter *painter);
     void paintNgHangingRibbons(QPainter *painter, const QList<QRectF> &anchors, const QStringList &tags, const QStringList &labels);
     qreal ngLayoutActionPill(const QList<NgQuickAction> &quickActions, qreal x, qreal y, qreal right, qreal actionHeight, const QFontMetricsF &chipFm, bool alignRight,
@@ -390,6 +393,15 @@ private:
     // CARDS_BADGE=fold: type and size written on the back of the band's corner, folded over like a page in glass
     // CARDS_BADGE=inside: the type and the size written into the drawing of the file
     bool m_ngInfoInside = false;
+    // CARDS_BADGE=band (the Scheda): the picture is a tile with a band of the type's colour at its foot; the program
+    // that opens the file stands at the card's bottom right
+    bool m_ngCardBand = false;
+    QRectF m_ngCardApp;
+    QIcon m_ngCardAppIcon;
+    bool m_ngAppHooked = false;
+    QImage m_ngBandContent; // what is in the tile, and the glass over its foot: kept until what they are made of changes
+    QImage m_ngBandSheet;
+    QString m_ngBandMadeOf;
     QString m_ngInfoSize;
     QString m_ngFoldType;
     QString m_ngFoldSize;

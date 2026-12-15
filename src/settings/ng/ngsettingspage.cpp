@@ -478,6 +478,29 @@ void ngDrawChoice(QPainter &painter, const QRectF &rect, const QString &key, con
             painter.drawText(QRectF(box.left(), box.top() + 8, box.width(), 16), Qt::AlignCenter, QStringLiteral("RPM"));
             return;
         }
+        if (id == QLatin1String("band")) {
+            // a tile: the picture, a band of frosted glass over its foot with the type in a pill and the size
+            const QRectF tile(rect.center().x() - 34, rect.top() + 10, 68, rect.height() - 20);
+            QPainterPath shape;
+            shape.addRoundedRect(tile, 6, 6);
+            painter.save();
+            painter.setClipPath(shape, Qt::IntersectClip);
+            painter.fillRect(tile, ngPictureBrush(tile));
+            const QRectF foot(tile.left(), tile.bottom() - 15, tile.width(), 15);
+            QLinearGradient glass(foot.left(), foot.top() - 7, foot.left(), foot.top());
+            glass.setColorAt(0.0, QColor(16, 17, 22, 0));
+            glass.setColorAt(1.0, QColor(16, 17, 22, 140));
+            painter.fillRect(QRectF(foot.left(), foot.top() - 7, foot.width(), 7), glass);
+            painter.fillRect(foot, QColor(16, 17, 22, 140));
+            painter.restore();
+            const qreal hue = kindPdf.hslHueF() < 0 ? 0 : kindPdf.hslHueF();
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor::fromHslF(hue, 0.9, 0.76));
+            painter.drawRoundedRect(QRectF(foot.left() + 5, foot.center().y() - 4.5, 22, 9), 4.5, 4.5);
+            ngBar(painter, QRectF(foot.left() + 10, foot.center().y() - 1.5, 12, 3), QColor::fromHslF(hue, 1.0, 0.15));
+            ngBar(painter, QRectF(foot.right() - 24, foot.center().y() - 1.5, 18, 3), QColor(236, 238, 242, 220));
+            return;
+        }
         if (id == QLatin1String("fold")) {
             // a picture with its bottom right corner folded over, in glass
             painter.fillRect(rect, ngPictureBrush(rect));
@@ -1366,11 +1389,15 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     m_cardsBadge->addItem(QString(), QStringLiteral("fold"));
     m_cardsBadge->addItem(QString(), QStringLiteral("center"));
     m_cardsBadge->addItem(QString(), QStringLiteral("inside"));
+    m_cardsBadge->addItem(QString(), QStringLiteral("band"));
     tilesFor(m_cardsBadge, QStringLiteral("badge"), ngTr("Type and size (Tessera)", "Tipo e dimensione (Tessera)"),
              {{ngTr("Solid badge", "Etichetta piena"), {}}, {ngTr("Glass badge", "Etichetta di vetro"), {}}, {ngTr("A row of their own", "Riga separata"), {}},
               {ngTr("Folded corner", "Angolo piegato"), ngTr("In glass; larger for heavier files", "In vetro; più grande per i file pesanti")},
               {ngTr("Pill in the middle", "Pillola centrale"), ngTr("Glass, flat, at the foot of the picture", "Vetro piatto, in basso al centro")},
-              {ngTr("In the drawing", "Nel disegno"), ngTr("Written on the box, the page, the folder", "Scritti sulla scatola, sulla pagina, sulla cartella")}}, 5);
+              {ngTr("In the drawing", "Nel disegno"), ngTr("Written on the box, the page, the folder", "Scritti sulla scatola, sulla pagina, sulla cartella")},
+              {ngTr("Glass band (Scheda)", "Fascia di vetro (Scheda)"),
+               ngTr("Frosted glass over the foot of the picture, the type in a pill of its colour; the card also tells what the file holds and shows the program that opens it",
+                    "Vetro smerigliato sul fondo dell'anteprima, il tipo in una pillola del suo colore; la scheda dice anche cosa contiene il file e mostra il programma che lo apre")}}, 5);
     m_activitySize = new QComboBox(this);
     m_activitySize->addItem(QString(), QStringLiteral("small"));
     m_activitySize->addItem(QString(), QString());
