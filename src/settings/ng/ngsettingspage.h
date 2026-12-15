@@ -49,6 +49,7 @@ public:
     void showSection(int index);
     QString sectionName(int index) const; // a short name for file names: inizio, barra, ...
     int sectionHeight(int index) const; // the height its content asks for
+    void scrollSection(int index, qreal fraction); // 0: its top, 1: its foot
 
 private:
     void loadSettings();

@@ -137,6 +137,22 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
                 resize(1180, qBound(760, 760 + ngSettingsPage->sectionHeight(section) - ngSettingsPage->height() + 48, 4000));
                 save(ngSettingsPage->sectionName(section));
             }
+            // DOLPHIN_NG_SETTINGS_SHOTS_SCROLL: then each section in a window it does not fit, scrolled to its middle
+            // (impostazioni-dolphin-<section>-scorre.png), and to its top and foot (-cima, -fondo): the fade at the
+            // edges the content goes on beyond
+            if (qEnvironmentVariableIsSet("DOLPHIN_NG_SETTINGS_SHOTS_SCROLL")) {
+                resize(1180, 620);
+                for (int section = 0; section < ngSettingsPage->sectionCount(); ++section) {
+                    ngSettingsPage->showSection(section);
+                    QCoreApplication::processEvents();
+                    ngSettingsPage->scrollSection(section, 0.5);
+                    save(ngSettingsPage->sectionName(section) + QStringLiteral("-scorre"));
+                    ngSettingsPage->scrollSection(section, 0.0);
+                    save(ngSettingsPage->sectionName(section) + QStringLiteral("-cima"));
+                    ngSettingsPage->scrollSection(section, 1.0);
+                    save(ngSettingsPage->sectionName(section) + QStringLiteral("-fondo"));
+                }
+            }
             resize(1180, 760);
             setCurrentPage(ngActionsFrame);
             save(QStringLiteral("azioni"));

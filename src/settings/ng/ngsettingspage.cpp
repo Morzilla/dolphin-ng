@@ -48,6 +48,7 @@
 #include <QStandardPaths>
 #include <QFormLayout>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <KMessageWidget>
@@ -996,6 +997,7 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
         // (after setWidget, which makes the page fill its background: on glass the window's own sheet has to show)
         content->setAutoFillBackground(false);
         area->viewport()->setAutoFillBackground(false);
+        new NgScrollFade(area); // (the content fades out at an edge it goes on beyond)
         m_pages->addWidget(area);
     };
     auto section = [&](const QString &title, const QString &hint = QString()) {
@@ -1821,6 +1823,14 @@ int NgSettingsPage::sectionHeight(int index) const
     const QWidget *content = scroll->widget();
     const int height = content->heightForWidth(scroll->viewport()->width());
     return height >= 0 ? height : content->sizeHint().height();
+}
+
+void NgSettingsPage::scrollSection(int index, qreal fraction)
+{
+    if (const auto *scroll = qobject_cast<QScrollArea *>(m_pages->widget(index))) {
+        QScrollBar *bar = scroll->verticalScrollBar();
+        bar->setValue(bar->minimum() + qRound((bar->maximum() - bar->minimum()) * fraction));
+    }
 }
 
 void NgSettingsPage::updateHiddenOperations()

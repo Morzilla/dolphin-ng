@@ -13,14 +13,17 @@
 // read the same on a light scheme, on a dark one and on Breeze NG's glass.
 
 #include <QAbstractButton>
+#include <QAbstractScrollArea>
 #include <QBoxLayout>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QEvent>
 #include <QFrame>
+#include <QGraphicsOpacityEffect>
 #include <QLabel>
 #include <QPainter>
 #include <QPalette>
+#include <QScrollBar>
 #include <QSlider>
 
 #include <cmath>
@@ -392,6 +395,64 @@ inline QWidget *sliderRow(QSlider *s, QLabel *value, QWidget *parent)
     row->setFixedWidth(290);
     return row;
 }
+
+//* Where a page scrolls, its content fades out towards an edge that has more beyond it, in place of being cut
+//* there: at the top once it is scrolled, at the bottom while there is more below. It is the content's own opacity
+//* that fades (a mask on a graphics effect of the scroll area's viewport), so what is behind shows through: the
+//* window's sheet, which on Breeze NG's glass is no colour one could paint over the content. While everything fits
+//* the effect is off, and the page is painted as any other.
+class NgScrollFade : public QObject
+{
+public:
+    explicit NgScrollFade(QAbstractScrollArea *area, int length = 28)
+        : QObject(area)
+        , m_area(area)
+        , m_length(length)
+    {
+        m_effect = new QGraphicsOpacityEffect(area->viewport());
+        m_effect->setOpacity(1.0);
+        m_effect->setEnabled(false);
+        area->viewport()->setGraphicsEffect(m_effect);
+        area->viewport()->installEventFilter(this);
+        QScrollBar *bar = area->verticalScrollBar();
+        connect(bar, &QScrollBar::valueChanged, this, &NgScrollFade::update);
+        connect(bar, &QScrollBar::rangeChanged, this, &NgScrollFade::update);
+        update();
+    }
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize) {
+            update();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    void update()
+    {
+        const QScrollBar *bar = m_area->verticalScrollBar();
+        const int height = m_area->viewport()->height();
+        const bool above = bar->value() > bar->minimum(), below = bar->value() < bar->maximum();
+        if ((!above && !below) || height < 4 * m_length) {
+            m_effect->setEnabled(false);
+        } else {
+            // (in the viewport's coordinates: clear at an edge with more beyond it, whole a fade's length inside)
+            const qreal part = qreal(m_length) / height;
+            QLinearGradient mask(0, 0, 0, height);
+            mask.setColorAt(0.0, above ? QColor(0, 0, 0, 0) : QColor(0, 0, 0, 255));
+            mask.setColorAt(part, QColor(0, 0, 0, 255));
+            mask.setColorAt(1.0 - part, QColor(0, 0, 0, 255));
+            mask.setColorAt(1.0, below ? QColor(0, 0, 0, 0) : QColor(0, 0, 0, 255));
+            m_effect->setOpacityMask(mask);
+            m_effect->setEnabled(true);
+        }
+        // (with an effect the viewport is not scrolled by moving its pixels: all of it is painted again)
+        m_area->viewport()->update();
+    }
+    QAbstractScrollArea *m_area;
+    QGraphicsOpacityEffect *m_effect;
+    int m_length;
+};
 
 //* the row a control is in
 inline QWidget *rowOf(QWidget *control)
