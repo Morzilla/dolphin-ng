@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      33fe7510f285a59b7ebec3bf218fc315db497883
+%global commit      7b9629c87d6554892ba4dfeca7d58f763fda0559
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612151737
+%global snapdate    202612161921
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,9 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Wed Dec 16 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612161921git7b9629c-1
+- Settings: the chosen segment's label is read on the accent
+
 * Tue Dec 15 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612151737git33fe751-1
 - Card view: a glass band with the type and the size, what the file holds and the program that opens it; the default for new installations
 - NG settings in sections, in the look of Breeze NG's settings, with a shortcut to them
