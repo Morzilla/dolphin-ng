@@ -158,6 +158,16 @@ protected:
     QButtonGroup *m_group;
 };
 
+// What is written on the full accent: white, or a dark ink where the accent is a light one. (Not the palette's text on a
+// selection: in Breeze NG Aurora that is made for a pale sheet of the accent, a deep blue, and on the full one, the
+// chosen segment of these pages, it was hardly read, 2026-12-16)
+inline QColor ngOnAccent(const QPalette &palette)
+{
+    const QColor accent = ngAccent(palette);
+    const qreal light = 0.2126 * accent.redF() * accent.redF() + 0.7152 * accent.greenF() * accent.greenF() + 0.0722 * accent.blueF() * accent.blueF();
+    return light > 0.50 ? QColor(20, 28, 42) : QColor(255, 255, 255);
+}
+
 //* one choice of a segmented control
 class NgSegmentButton : public QAbstractButton
 {
@@ -200,7 +210,7 @@ protected:
         QFont face = font();
         face.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
         p.setFont(face);
-        p.setPen(isChecked() ? pal.color(QPalette::HighlightedText) : pal.color(QPalette::WindowText));
+        p.setPen(isChecked() ? ngOnAccent(pal) : pal.color(QPalette::WindowText));
         p.drawText(rect(), Qt::AlignCenter, plainText());
     }
     void enterEvent(QEnterEvent *) override
