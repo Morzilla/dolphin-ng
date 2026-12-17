@@ -2816,9 +2816,9 @@ msgstr[2] "и ещё %1 файлов"
 #, qt-format
 msgid "looked for among the first %1 file"
 msgid_plural "looked for among the first %1 files"
-msgstr[0] "искали среди первого %1 файла"
-msgstr[1] "искали среди первых %1 файлов"
-msgstr[2] "искали среди первых %1 файлов"
+msgstr[0] "искали среди первых файлов: %1"
+msgstr[1] "искали среди первых файлов: %1"
+msgstr[2] "искали среди первых файлов: %1"
 
 #: src/views/ngrecentview.cpp:808
 #, qt-format
