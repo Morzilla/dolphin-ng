@@ -1605,7 +1605,14 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
             connect(button, &QPushButton::clicked, this, [folder, name, firstLines] {
                 QFile file(folder + QLatin1Char('/') + name);
                 if (!file.exists() && QDir().mkpath(folder) && file.open(QIODevice::WriteOnly)) {
-                    file.write(firstLines.toUtf8());
+                    // (only comments, whatever a translation makes of them: any other line would be an entry the service follows)
+                    QStringList lines = firstLines.split(QLatin1Char('\n'));
+                    for (QString &line : lines) {
+                        if (!line.isEmpty() && !line.startsWith(QLatin1Char('#'))) {
+                            line.prepend(QLatin1String("# "));
+                        }
+                    }
+                    file.write(lines.join(QLatin1Char('\n')).toUtf8());
                     file.close();
                 }
                 QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()));
