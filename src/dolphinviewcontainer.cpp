@@ -1557,7 +1557,7 @@ public:
         if (id == ByHand || id == OnItsOwn) {
             // (not a filter of what is listed: the other of the two lists)
             QUrl url(id == OnItsOwn ? QStringLiteral("ngrecent:/automatic") : QStringLiteral("ngrecent:/"));
-            url.setQuery(QStringLiteral("title=") + QString::fromLatin1(QUrl::toPercentEncoding(id == OnItsOwn ? ngTr("Automatic", "Automatici") : ngTr("Recent Files", "File recenti"))));
+            url.setQuery(QStringLiteral("title=") + QString::fromLatin1(QUrl::toPercentEncoding(id == OnItsOwn ? ngTrc("files written by programs on their own", "Automatic", "Automatici") : ngTr("Recent Files", "File recenti"))));
             if (onOpenUrl && m_view && url.path() != (m_view->url().path().isEmpty() ? QStringLiteral("/") : m_view->url().path())) {
                 onOpenUrl(url);
             }
@@ -2095,7 +2095,7 @@ private:
             const struct {
                 int bit;
                 QString text;
-            } happened[] = {{1, ngTr("Created", "Creati")}, {2, ngTr("Modified", "Modificati")}, {4, ngTr("Opened", "Aperti")}};
+            } happened[] = {{1, ngTrc("files that were", "Created", "Creati")}, {2, ngTrc("files that were", "Modified", "Modificati")}, {4, ngTrc("files that were", "Opened", "Aperti")}};
             for (const auto &one : happened) {
                 const int bit = one.bit;
                 connect(word(one.text, events & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {

@@ -39,6 +39,7 @@
 #include <QFile>
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <libintl.h> // dolphin-ng: the catalogues of its own texts, see ngTr
 #include <signal.h>
 #include <tuple>
 #include <cmath>
@@ -208,10 +209,49 @@ int ngSettingsGeneration()
     return ngGeneration;
 }
 
+// The texts are written in the code in English and in Italian; the other languages are catalogues of gettext,
+// po/<language>/dolphin-ng.po (see ng/translations/README.md), looked up by the English text. They are asked for with
+// gettext itself, not with KDE's i18n: that one wants its "%1" filled in by the same call, and these texts are used as
+// they are, or filled in by QString::arg().
+static bool ngItalian()
+{
+    static const bool italian = KLocalizedString::languages().value(0).startsWith(QLatin1String("it"));
+    return italian;
+}
+
+static const char *ngDomain()
+{
+    static const char *const domain = [] {
+        // (NG_LOCALEDIR: a catalogue tried before it is installed)
+        const QByteArray asked = qgetenv("NG_LOCALEDIR");
+        bindtextdomain("dolphin-ng", asked.isEmpty() ? DOLPHIN_NG_LOCALEDIR : asked.constData());
+        bind_textdomain_codeset("dolphin-ng", "UTF-8");
+        return "dolphin-ng";
+    }();
+    return domain;
+}
+
 QString ngTr(const char *english, const char *italian)
 {
-    static const bool useItalian = KLocalizedString::languages().value(0).startsWith(QLatin1String("it"));
-    return QString::fromUtf8(useItalian ? italian : english);
+    return QString::fromUtf8(ngItalian() ? italian : dgettext(ngDomain(), english));
+}
+
+QString ngTrc(const char *context, const char *english, const char *italian)
+{
+    if (ngItalian()) {
+        return QString::fromUtf8(italian);
+    }
+    const QByteArray key = QByteArray(context) + '\004' + english; // (how gettext keeps a text with a context)
+    const char *const found = dgettext(ngDomain(), key.constData());
+    return QString::fromUtf8(found == key.constData() ? english : found);
+}
+
+QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian)
+{
+    if (ngItalian()) {
+        return QString::fromUtf8(count == 1 ? oneItalian : manyItalian);
+    }
+    return QString::fromUtf8(dngettext(ngDomain(), one, many, static_cast<unsigned long>(qAbs(count))));
 }
 
 // The look Dolphin NG starts with, where it differs from "not set": the sidebar over the blurred desktop, cards
@@ -2108,10 +2148,10 @@ QString ngAgoText(const QDateTime &when)
         return ngTr("yesterday", "ieri");
     }
     if (days < 365) {
-        return ngTr("%1 days ago", "%1 giorni fa").arg(days);
+        return ngTrn(days, "%1 day ago", "%1 days ago", "%1 giorno fa", "%1 giorni fa").arg(days);
     }
     const qint64 years = days / 365;
-    return years == 1 ? ngTr("1 year ago", "1 anno fa") : ngTr("%1 years ago", "%1 anni fa").arg(years);
+    return ngTrn(years, "%1 year ago", "%1 years ago", "%1 anno fa", "%1 anni fa").arg(years);
 }
 
 void KItemListWidget::ngSettingsChanged()

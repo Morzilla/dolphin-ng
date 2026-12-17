@@ -1391,7 +1391,7 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     segmentFor(m_themeButtons, ngTr("Window buttons in the style of the theme", "Pulsanti della finestra nello stile del tema"),
                ngTr("Automatic: with every decoration but Breeze NG. Never: Dolphin NG's own buttons.",
                     "Automatico: con ogni decorazione tranne Breeze NG. Mai: i pulsanti di Dolphin NG."),
-               {ngTr("Automatic", "Automatico"), ngTr("Always", "Sempre"), ngTr("Never", "Mai")});
+               {ngTrc("when it is shown", "Automatic", "Automatico"), ngTr("Always", "Sempre"), ngTr("Never", "Mai")});
     section(ngTr("Information panel", "Pannello informazioni"));
     m_infoHover = toggle(ngTr("Follows the item under the mouse", "Segue l'elemento sotto il mouse"),
                          ngTr("Also in the panel's context menu. Off: the panel is about the selected item.",
@@ -1409,7 +1409,7 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     m_twoLines = toggle(ngTr("Two-line rows, without columns", "Righe su due linee, senza colonne"));
     m_rows = hiddenCombo({QStringLiteral("card"), QStringLiteral("open"), QStringLiteral("line"), QStringLiteral("stripe"), QStringLiteral("none")});
     tilesFor(m_rows, QStringLiteral("rows"), ngTr("Row background", "Sfondo delle righe"), QString(),
-             {{ngTr("Cards", "Schede"), {}}, {ngTr("Open", "Aperte"), {}}, {ngTr("Line", "Filo"), {}}, {ngTr("Stripes", "Strisce"), {}}, {ngTr("None", "Nessuno"), {}}});
+             {{ngTrc("background of the rows", "Cards", "Schede"), {}}, {ngTrc("background of the rows: open, without a frame", "Open", "Aperte"), {}}, {ngTr("Line", "Filo"), {}}, {ngTr("Stripes", "Strisce"), {}}, {ngTr("None", "Nessuno"), {}}});
     m_detailsCompact = toggle(ngTr("Compact rows in the Details view", "Righe compatte nella vista Dettagli"),
                               ngTr("Also in the Columns menu of the bar.", "Anche nel menu Colonne della barra."));
     m_detailsTiles = toggle(ngTr("Details view with tiles and coloured rows", "Dettagli con piastrelle e righe colorate"),
@@ -1453,7 +1453,7 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
     page->addStretch();
 
     // ================= Cards =================
-    addPage("tessere", QStringLiteral("view-list-icons"), ngTr("Cards", "Tessere"),
+    addPage("tessere", QStringLiteral("view-list-icons"), ngTrc("page of the settings", "Cards", "Tessere"),
             ngTr("The cards view. \"Tessera\", \"Scheda\" and \"Dossier\" are the three kinds; the rest holds for all of them.",
                  "La vista a tessere. \"Tessera\", \"Scheda\" e \"Dossier\" sono i tre tipi; il resto vale per tutti."));
     section(ngTr("Default kind", "Tipo predefinito"),
@@ -1911,7 +1911,7 @@ void NgSettingsPage::updateHiddenOperations()
         return;
     }
     const int count = QSettings(QStringLiteral("ng-recent"), QStringLiteral("list")).value(QStringLiteral("HiddenOperations")).toStringList().size();
-    m_hiddenOperations->setText(count == 0 ? ngTr("None", "Nessuna") : QString::number(count));
+    m_hiddenOperations->setText(count == 0 ? ngTrc("no hidden actions", "None", "Nessuna") : QString::number(count));
     m_showHiddenOperations->setEnabled(count > 0);
 }
 
