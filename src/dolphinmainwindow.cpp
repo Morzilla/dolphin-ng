@@ -368,6 +368,19 @@ private:
     bool m_configured = false;
 };
 
+// dolphin-ng: niri and Hyprland are tiling compositors. Neither has a minimize (nothing to come back from) and a
+// maximize button asks for a floating window's state they do not keep, so the title row shows only Close there.
+// The session variables are the ones their own clients check: niri exports NIRI_SOCKET, Hyprland
+// HYPRLAND_INSTANCE_SIGNATURE, and both name themselves in XDG_CURRENT_DESKTOP.
+static bool ngTilingCompositor()
+{
+    if (qEnvironmentVariableIsSet("NIRI_SOCKET") || qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")) {
+        return true;
+    }
+    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+    return desktop.contains(QLatin1String("niri"), Qt::CaseInsensitive) || desktop.contains(QLatin1String("Hyprland"), Qt::CaseInsensitive);
+}
+
 class NgWindowButton : public QAbstractButton
 {
 public:
@@ -1441,6 +1454,10 @@ DolphinMainWindow::DolphinMainWindow()
                 groupLayout->setContentsMargins(left ? (macButtons ? 8 : 0) : 4, 0, left ? 4 : 0, 0);
                 groupLayout->setSpacing(2);
                 for (const QChar letter : layout) {
+                    // dolphin-ng: niri and Hyprland have neither Minimize nor Maximize (see ngTilingCompositor)
+                    if (ngTilingCompositor() && (letter == QLatin1Char('I') || letter == QLatin1Char('A'))) {
+                        continue;
+                    }
                     NgWindowButton *button = nullptr;
                     if (letter == QLatin1Char('I')) {
                         button = new NgWindowButton(NgWindowButton::Minimize, group);
@@ -1492,9 +1509,16 @@ DolphinMainWindow::DolphinMainWindow()
                 panel->setParent(rightButtons);
                 static_cast<QHBoxLayout *>(rightButtons->layout())->addWidget(panel);
             } else if (auto *buttonsLayout = static_cast<QHBoxLayout *>(buttons->layout()); buttonsLeft) {
+                // dolphin-ng: with only Close left under niri/Hyprland, keep the panel's button well away from it
+                if (ngTilingCompositor()) {
+                    buttonsLayout->addSpacing(20);
+                }
                 buttonsLayout->addWidget(panel);
             } else {
                 buttonsLayout->insertWidget(0, panel);
+                if (ngTilingCompositor()) {
+                    buttonsLayout->insertSpacing(1, 20);
+                }
             }
             auto *drag = new QWidget(m_ngTabsToolBar);
             drag->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
