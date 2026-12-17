@@ -552,7 +552,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         }
         painter.setFont(bold);
         painter.setPen(ink);
-        text(QRect(x0, yy, width, navHeight), Qt::AlignCenter, capitalised(locale.toString(m_month, QStringLiteral("MMMM yyyy"))));
+        text(QRect(x0, yy, width, navHeight), Qt::AlignCenter, capitalised(locale.standaloneMonthName(m_month.month()) + QLatin1Char(' ') + locale.toString(m_month, QStringLiteral("yyyy"))));
         yy += navHeight + 8;
         painter.setFont(small);
         painter.setPen(quiet);

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/dolphin-ng/issues\n"
-"POT-Creation-Date: 2026-12-17 12:36+0100\n"
+"POT-Creation-Date: 2026-12-17 14:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -41,7 +41,7 @@ msgstr ""
 
 #: src/dolphindockwidget.cpp:1245 src/dolphindockwidget.cpp:1249
 #: src/dolphinviewcontainer.cpp:3196 src/panels/information/nginfoview.cpp:1990
-#: src/views/ngrecentview.cpp:1144
+#: src/views/ngrecentview.cpp:1155
 msgid "Open"
 msgstr ""
 
@@ -677,7 +677,7 @@ msgstr ""
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3327
 #: src/kitemviews/private/ngfacts.cpp:615
-#: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:699
+#: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:713
 msgid "file"
 msgid_plural "files"
 msgstr[0] ""
@@ -1033,12 +1033,12 @@ msgid "Show in Dolphin NG"
 msgstr ""
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:535
+#: src/views/ngrecentview.cpp:549
 msgid "Today"
 msgstr ""
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:535
+#: src/views/ngrecentview.cpp:549
 msgid "Yesterday"
 msgstr ""
 
@@ -2686,106 +2686,110 @@ msgstr ""
 msgid "Cards view: every item is a card with all its details"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:676
+#: src/views/ngrecentview.cpp:690
 msgid "DIR"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:738
-msgid "New files in "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "New files in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:738
-msgid "Files added to "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "Files added to %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:738
-msgid "Files modified in "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "Files modified in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:744
+#: src/views/ngrecentview.cpp:754
 msgid "automatic"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:745
-msgid "with "
+#: src/views/ngrecentview.cpp:756
+#, qt-format
+msgid "with %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:777
+#: src/views/ngrecentview.cpp:788
 msgid "Reading…"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:779
+#: src/views/ngrecentview.cpp:790
 #, qt-format
 msgid "and %1 more of this kind"
 msgid_plural "and %1 more of this kind"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:780
+#: src/views/ngrecentview.cpp:791
 #, qt-format
 msgid "and %1 more file"
 msgid_plural "and %1 more files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:783
+#: src/views/ngrecentview.cpp:794
 #, qt-format
 msgid "looked for among the first %1 file"
 msgid_plural "looked for among the first %1 files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:797
+#: src/views/ngrecentview.cpp:808
 #, qt-format
 msgid "Show the first %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:797
+#: src/views/ngrecentview.cpp:808
 msgid "Show all"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:799 src/views/ngrecentview.cpp:1148
+#: src/views/ngrecentview.cpp:810 src/views/ngrecentview.cpp:1159
 msgid "Open the folder"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:800
+#: src/views/ngrecentview.cpp:811
 msgid "Hide this operation"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:801 src/views/ngrecentview.cpp:1161
+#: src/views/ngrecentview.cpp:812 src/views/ngrecentview.cpp:1172
 msgid "Always leave this folder out"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:832
+#: src/views/ngrecentview.cpp:843
 msgid "Reading what happened lately…"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:833
+#: src/views/ngrecentview.cpp:844
 msgid "Nothing happened lately"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:834
+#: src/views/ngrecentview.cpp:845
 msgid "Nothing of this kind lately"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:859
+#: src/views/ngrecentview.cpp:870
 #, qt-format
 msgid "Only what is in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:860
+#: src/views/ngrecentview.cpp:871
 msgid "Show everything"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1148
+#: src/views/ngrecentview.cpp:1159
 msgid "Open the folder it is in"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1152
+#: src/views/ngrecentview.cpp:1163
 msgid "Copy the path"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1169
+#: src/views/ngrecentview.cpp:1180
 #, qt-format
 msgid "Always leave this type of file out (*.%1)"
 msgstr ""

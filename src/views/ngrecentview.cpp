@@ -38,6 +38,18 @@
 
 namespace
 {
+// who did it: ng-recent says it apart from the text, which is in the language of the desktop. (The releases before that
+// did not, and wrote the text in English or Italian: it is read out of it)
+QString byWhom(const KIO::UDSEntry &entry)
+{
+    if (entry.contains(KIO::UDSEntry::UDS_EXTRA + 16)) {
+        return entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 16);
+    }
+    static const QRegularExpression who(QStringLiteral(" (?:con|with) (.+)$|, (?:automatico|automatic)(?: \\((.+)\\))?$"));
+    const auto match = who.match(entry.stringValue(KIO::UDSEntry::UDS_COMMENT));
+    return match.captured(1).isEmpty() ? match.captured(2) : match.captured(1);
+}
+
 const int s_gap = 6;
 const int s_shownChildren = 4; // the files of an operation in sight before "Show all"
 
@@ -339,6 +351,7 @@ void NgRecentView::reload()
             e.count = entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 10).toInt();
             e.made = entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 14).toInt();
             e.automatic = hue == 7;
+            e.by = byWhom(entry);
             e.id = e.group ? e.url.path().section(QLatin1Char('/'), -1) : QString();
             fresh->append(e);
         });
@@ -419,6 +432,7 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
             e.size = entry.numberValue(KIO::UDSEntry::UDS_SIZE, -1);
             e.when = entry.numberValue(KIO::UDSEntry::UDS_ACCESS_TIME, 0);
             e.hue = hue;
+            e.by = byWhom(entry);
             fresh->append(e);
         });
     });
@@ -707,24 +721,23 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
         nameRight = int(pill.left()) - 16;
     } else if (room) {
         // what happened; the application that did it stands out
-        static const QRegularExpression byWhom(QStringLiteral("^(.*? (?:con|with) |.*?\\()(.+?)(\\)?)$"));
         const QString what = smallMetrics.elidedText(entry.what, Qt::ElideRight, infoRight - whatLeft);
-        const auto match = byWhom.match(what);
+        const int byAt = entry.by.isEmpty() ? -1 : int(what.lastIndexOf(entry.by));
         const int baseline = midY + (smallMetrics.ascent() - smallMetrics.descent()) / 2;
         painter.setFont(small);
-        if (match.hasMatch() && what == entry.what) {
+        if (byAt >= 0 && what == entry.what) {
             painter.setPen(dim);
-            painter.drawText(whatLeft, baseline, match.captured(1));
-            int at = whatLeft + smallMetrics.horizontalAdvance(match.captured(1));
+            painter.drawText(whatLeft, baseline, what.left(byAt));
+            int at = whatLeft + smallMetrics.horizontalAdvance(what.left(byAt));
             QFont strong = small;
             strong.setWeight(QFont::DemiBold);
             painter.setFont(strong);
             painter.setPen(hue);
-            painter.drawText(at, baseline, match.captured(2));
-            at += QFontMetrics(strong).horizontalAdvance(match.captured(2));
+            painter.drawText(at, baseline, entry.by);
+            at += QFontMetrics(strong).horizontalAdvance(entry.by);
             painter.setFont(small);
             painter.setPen(dim);
-            painter.drawText(at, baseline, match.captured(3));
+            painter.drawText(at, baseline, what.mid(byAt + entry.by.size()));
         } else {
             painter.setPen(entry.hue >= 0 && entry.hue != 5 ? hue : dim);
             painter.drawText(whatLeft, baseline, what);
@@ -735,14 +748,12 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
     QString title = entry.name;
     QString under = homed(entry.group ? entry.path : QFileInfo(entry.path).path());
     if (entry.group) {
-        title = (entry.made == 1 ? ngTr("New files in ", "Nuovi file in ") : entry.made == 2 ? ngTr("Files added to ", "File aggiunti in ") : ngTr("Files modified in ", "File modificati in "))
-            + entry.name;
-        static const QRegularExpression who(QStringLiteral(" (?:con|with) (.+)$|, (?:automatico|automatic)(?: \\((.+)\\))?$"));
-        const auto match = who.match(entry.what);
-        if (match.hasMatch()) {
-            under += QStringLiteral(" · ")
-                + (match.captured(1).isEmpty() ? ngTr("automatic", "automatico") + (match.captured(2).isEmpty() ? QString() : QStringLiteral(" (") + match.captured(2) + QLatin1Char(')'))
-                                               : ngTr("with ", "con ") + match.captured(1));
+        title = (entry.made == 1 ? ngTr("New files in %1", "Nuovi file in %1") : entry.made == 2 ? ngTr("Files added to %1", "File aggiunti in %1") : ngTr("Files modified in %1", "File modificati in %1"))
+                    .arg(entry.name);
+        if (entry.automatic) {
+            under += QStringLiteral(" · ") + ngTr("automatic", "automatico") + (entry.by.isEmpty() ? QString() : QStringLiteral(" (") + entry.by + QLatin1Char(')'));
+        } else if (!entry.by.isEmpty()) {
+            under += QStringLiteral(" · ") + ngTr("with %1", "con %1").arg(entry.by);
         }
     } else if (!room) {
         under = entry.what + QStringLiteral(" · ") + under;

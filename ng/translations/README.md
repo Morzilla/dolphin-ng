@@ -27,9 +27,7 @@ If your language has no file yet, take [dolphin-ng.pot](dolphin-ng.pot) as the t
 
     mkdir -p ~/ng-locale/ru/LC_MESSAGES
     msgfmt po/ru/dolphin-ng.po -o ~/ng-locale/ru/LC_MESSAGES/dolphin-ng.mo
-    NG_LOCALEDIR=~/ng-locale dolphin-ng
-
-The language of the desktop must be the one you are trying.
+    LANGUAGE=ru LC_ALL=ru_RU.UTF-8 NG_LOCALEDIR=~/ng-locale dolphin-ng
 
 ## After changing texts in the code
 
