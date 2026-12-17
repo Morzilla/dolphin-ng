@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      340bb22c895fad65cf36c32e074473037930fb59
+%global commit      0b261103e0aff35d98f4b278c7850ad1193381d8
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612171124
+%global snapdate    202612171325
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171325git0b26110-1
+- The NG texts can be translated: po/<language>/dolphin-ng.po; a first Russian translation
+- The settings' switches follow Breeze NG's small controls
+
 * Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171124git340bb22-1
 - A + button after the last tab (code-warlord-dev)
 - Title bar: only Close on niri and Hyprland (code-warlord-dev)
