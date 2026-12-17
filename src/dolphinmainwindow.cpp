@@ -464,6 +464,65 @@ private:
     bool m_theme; // the decoration's own buttons (NgThemeButtons), when they can be had
 };
 
+// dolphin-ng: a + button right after the last tab, the way browsers have one: it opens a new tab on the folder in
+// front (the same action as Ctrl+T). Drawn like the tabs' close x rather than left to the widget style, which would
+// paint a second, foreign button beside the track Dolphin NG draws itself.
+class NgNewTabButton : public QAbstractButton
+{
+public:
+    explicit NgNewTabButton(QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setFocusPolicy(Qt::NoFocus);
+        setCursor(Qt::ArrowCursor);
+        setFixedSize(26, 22);
+        setToolTip(ngTr("New Tab", "Nuova scheda"));
+        setAccessibleName(ngTr("New Tab", "Nuova scheda"));
+    }
+    void setInk(const QColor &ink)
+    {
+        if (m_ink != ink) {
+            m_ink = ink;
+            update();
+        }
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QColor ink = m_ink.isValid() ? m_ink : palette().color(QPalette::WindowText);
+        if (underMouse()) {
+            QColor round = ink;
+            round.setAlphaF(isDown() ? 0.22 : 0.13);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(round);
+            painter.drawEllipse(QRectF((width() - 20) / 2.0, (height() - 20) / 2.0, 20, 20));
+        } else {
+            ink.setAlphaF(ink.alphaF() * 0.75);
+        }
+        painter.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap));
+        const QPointF c = QRectF(rect()).center();
+        const qreal r = 4.5;
+        painter.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()));
+        painter.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r));
+    }
+    void enterEvent(QEnterEvent *event) override
+    {
+        update();
+        QAbstractButton::enterEvent(event);
+    }
+    void leaveEvent(QEvent *event) override
+    {
+        update();
+        QAbstractButton::leaveEvent(event);
+    }
+
+private:
+    QColor m_ink;
+};
+
 // dolphin-ng: a corner of the window without a frame, cut round over whatever is there. The widget style cuts the
 // corners where it lays the window's sheet, but a child that fills itself (the file view in the Soft look, which is
 // not glass) painted its square corner over the cut: this sits on top of everything in that corner and clears what
@@ -1339,6 +1398,18 @@ DolphinMainWindow::DolphinMainWindow()
         m_ngTabsToolBar->setContextMenuPolicy(Qt::PreventContextMenu);
         m_ngTabsToolBar->setContentsMargins(6, 2, 6, 0);
         QTabBar *topBar = m_tabWidget->ngCreateTopBar(m_ngTabsToolBar);
+        // dolphin-ng: the + beside the tabs, in either place the row stands
+        auto makeNewTabButton = [this](QWidget *parent) {
+            auto *button = new NgNewTabButton(parent);
+            // (through the action: same behaviour and shortcut as Ctrl+T)
+            connect(button, &QAbstractButton::clicked, this, [this] {
+                if (QAction *action = actionCollection()->action(QStringLiteral("new_tab"))) {
+                    action->trigger();
+                }
+            });
+            m_ngNewTabButton = button;
+            return button;
+        };
         if (m_ngTitleTabs) {
             // the row is the window's title bar: no frame from the window manager, the window's buttons on the side
             // KWin has them (the close button's side), the rest of the row to drag the window by
@@ -1442,6 +1513,7 @@ DolphinMainWindow::DolphinMainWindow()
             box->setSpacing(0);
             box->addWidget(leftButtons, 0, Qt::AlignVCenter);
             box->addWidget(topBar, 0, Qt::AlignVCenter); // (the sidebar's button goes before it, see ngPlaceSidebarToggle)
+            box->addWidget(makeNewTabButton(macRow), 0, Qt::AlignVCenter);
             box->addWidget(drag, 1);
             // the work of quick actions and its history: in the title row, the same whatever tab is shown
             auto *jobs = new NgJobsButton(macRow);
@@ -1470,6 +1542,7 @@ DolphinMainWindow::DolphinMainWindow()
             QTimer::singleShot(0, this, &DolphinMainWindow::ngStyleTitleRow);
         } else {
             m_ngTabsToolBar->addWidget(topBar);
+            m_ngTabsToolBar->addWidget(makeNewTabButton(m_ngTabsToolBar));
             auto *room = new QWidget(m_ngTabsToolBar);
             room->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
             m_ngTabsToolBar->addWidget(room);
@@ -2481,6 +2554,9 @@ void DolphinMainWindow::ngStyleTitleRow()
     // the current tab's icon and close button in the same colour as its text (see DolphinTabWidget::ngSyncTopBar)
     top->setProperty("_ng_on_text", onText);
     top->setProperty("_ng_text", app.color(QPalette::WindowText));
+    if (auto *newTab = static_cast<NgNewTabButton *>(m_ngNewTabButton.data())) {
+        newTab->setInk(app.color(QPalette::WindowText));
+    }
     m_tabWidget->ngRefreshTopBar();
     top->update();
     m_ngTabsToolBar->update();
