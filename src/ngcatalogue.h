@@ -86,7 +86,7 @@ public:
     {
         const char *at = m_rule.constData();
         const qint64 result = m_rule.isEmpty() ? (count == 1 ? 0 : 1) : choice(at, count);
-        return result < 0 || result > 5 ? 0 : int(result);
+        return result < 0 || result > 99 ? 99 : int(result); // (a form that is not there: the English text, see form())
     }
 
 private:
@@ -106,6 +106,7 @@ private:
 
     bool load(const QString &path)
     {
+        m_rule.clear();
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
             return false;
@@ -142,6 +143,9 @@ private:
                     m_rule = translation.mid(rule + 7);
                     const int end = m_rule.indexOf(';');
                     m_rule.truncate(end < 0 ? qMax(0, int(m_rule.indexOf('\n'))) : end);
+                    if (m_rule.size() > 1000) { // (the longest in use has some 200: not one to exhaust the stack with)
+                        m_rule.clear();
+                    }
                 }
                 continue;
             }
@@ -191,22 +195,31 @@ private:
     }
     static qint64 both(const char *&at, qint64 n)
     {
-        qint64 value = compared(at, n);
+        qint64 value = equal(at, n);
         while (take(at, "&&")) {
-            const qint64 other = compared(at, n);
+            const qint64 other = equal(at, n);
             value = value && other;
         }
         return value;
+    }
+    static qint64 equal(const char *&at, qint64 n)
+    {
+        qint64 value = compared(at, n);
+        for (;;) {
+            if (take(at, "==")) {
+                value = value == compared(at, n);
+            } else if (take(at, "!=")) {
+                value = value != compared(at, n);
+            } else {
+                return value;
+            }
+        }
     }
     static qint64 compared(const char *&at, qint64 n)
     {
         qint64 value = sum(at, n);
         for (;;) {
-            if (take(at, "==")) {
-                value = value == sum(at, n);
-            } else if (take(at, "!=")) {
-                value = value != sum(at, n);
-            } else if (take(at, "<=")) {
+            if (take(at, "<=")) {
                 value = value <= sum(at, n);
             } else if (take(at, ">=")) {
                 value = value >= sum(at, n);
