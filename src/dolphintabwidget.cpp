@@ -598,7 +598,8 @@ void DolphinTabWidget::detachTab(int index)
     }
     args << QStringLiteral("--new-window");
 
-    KIO::CommandLauncherJob *job = new KIO::CommandLauncherJob("dolphin", args, this);
+    // dolphin-ng: the program that is running, not one called "dolphin" (as Dolphin::openNewWindow)
+    KIO::CommandLauncherJob *job = new KIO::CommandLauncherJob(QCoreApplication::applicationFilePath(), args, this);
     job->setDesktopName(QStringLiteral("org.kde.dolphin"));
     job->start();
 
