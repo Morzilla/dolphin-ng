@@ -77,6 +77,10 @@ QSize DolphinTabBar::minimumSizeHint() const
 
     if (GeneralSettings::tabStyle() == GeneralSettings::EnumTabStyle::FullWidth) {
         s.setWidth(0); // allow shrinking
+    } else {
+        // dolphin-ng: never wider than the tabs: Qt keeps room for its scroll buttons even with a single short tab,
+        // which left the + button away from it
+        s.setWidth(qMin(s.width(), sizeHint().width()));
     }
 
     return s;
