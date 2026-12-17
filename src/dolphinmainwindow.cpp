@@ -1396,6 +1396,11 @@ DolphinMainWindow::DolphinMainWindow()
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
     setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
     QTimer::singleShot(0, this, &DolphinMainWindow::ngMoveToolbarButtons); // dolphin-ng
+    // dolphin-ng: the split button belongs to KToolBar, which makes it, and makes it anew whenever the bar is set up
+    // again (Configure Toolbars, a window coming back with the views split from the last session, the buttons NG
+    // moves about): rather than run after the button, every event of the application passes here and the right
+    // button on that one button is taken — see eventFilter()
+    qApp->installEventFilter(this);
     // (an empty value is the default, the title bar: the settings page wrote "TABS=" for it, which showed the tabs
     // above the location bar under the window manager's title bar)
     const QString tabsPlace = ngSetting("TABS").isEmpty() ? QStringLiteral("titlebar") : ngSetting("TABS").toLower();
@@ -4226,7 +4231,11 @@ void DolphinMainWindow::setupActions()
 
     Admin::WorkerIntegration::createActAsAdminAction(actionCollection(), this);
 
-    m_splitViewAction = actionCollection()->add<KActionMenu>(QStringLiteral("split_view"));
+    // dolphin-ng: the tool bar button is a plain toggle, as it was before "Pop out" went into a menu on it. A menu
+    // button picks a strip of itself for the arrow and hands the clicks there, but nothing on this button says a
+    // menu is behind it — the icon only says whether the views are split — so that strip answered with nothing and
+    // the button looked dead on its right half. "Pop out" is in the View menu, where Shift+F3 already is.
+    m_splitViewAction = actionCollection()->addAction(QStringLiteral("split_view"));
     m_splitViewMenuAction = actionCollection()->addAction(QStringLiteral("split_view_menu"));
 
     m_splitViewAction->setWhatsThis(xi18nc("@info:whatsthis split",
@@ -5104,13 +5113,6 @@ void DolphinMainWindow::updateSplitActions()
 {
     QAction *popoutSplitAction = actionCollection()->action(QStringLiteral("popout_split_view"));
 
-    auto setActionPopupMode = [this](KActionMenu *action, QToolButton::ToolButtonPopupMode popupMode) {
-        action->setPopupMode(popupMode);
-        if (auto *buttonForAction = qobject_cast<QToolButton *>(toolBar()->widgetForAction(action))) {
-            buttonForAction->setPopupMode(popupMode);
-        }
-    };
-
     const DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
     if (tabPage->splitViewEnabled()) {
         using Choice = GeneralSettings::EnumCloseSplitViewChoice;
@@ -5166,11 +5168,6 @@ void DolphinMainWindow::updateSplitActions()
             Q_UNREACHABLE();
         }
         popoutSplitAction->setEnabled(true);
-        if (!m_splitViewAction->menu()) {
-            setActionPopupMode(m_splitViewAction, QToolButton::MenuButtonPopup);
-            m_splitViewAction->setMenu(new QMenu(this));
-            m_splitViewAction->addAction(popoutSplitAction);
-        }
     } else {
         m_splitViewAction->setText(i18nc("@action:intoolbar Split view", "Split"));
         m_splitViewMenuAction->setText(m_splitViewAction->text());
@@ -5178,17 +5175,36 @@ void DolphinMainWindow::updateSplitActions()
         m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
         popoutSplitAction->setText(i18nc("@action:intoolbar Move view in focus to a new window", "Pop out"));
         popoutSplitAction->setEnabled(false);
-        if (m_splitViewAction->menu()) {
-            m_splitViewAction->removeAction(popoutSplitAction);
-            m_splitViewAction->menu()->deleteLater();
-            m_splitViewAction->setMenu(nullptr);
-            setActionPopupMode(m_splitViewAction, QToolButton::DelayedPopup);
-        }
     }
 
     // Update state from toolbar action
     m_splitViewMenuAction->setToolTip(m_splitViewAction->toolTip());
     m_splitViewMenuAction->setIcon(m_splitViewAction->icon());
+}
+
+// dolphin-ng: the split button is a plain toggle, and the one thing a menu can do for it — the view in focus moved to
+// a window of its own, "Pop out" — sits behind the right button instead. Nothing of the button's look says a menu is
+// there (its icon only says whether the views are split), so it may not give a strip of itself away to an arrow no
+// one announces; the arrow was there to press and opened nothing, and the strip took the click that splits the views.
+bool DolphinMainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::ContextMenu) {
+        auto *button = qobject_cast<QToolButton *>(watched);
+        if (button && button->window() == this && button->defaultAction() == m_splitViewAction) {
+            const DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
+            if (tabPage && tabPage->splitViewEnabled()) {
+                QMenu menu(this);
+                // (the same two entries the View menu holds: the toggle, named for the view it would close, and the
+                // popout of the view in focus)
+                menu.addAction(actionCollection()->action(QStringLiteral("split_view_menu")));
+                menu.addAction(actionCollection()->action(QStringLiteral("popout_split_view")));
+                menu.exec(QCursor::pos());
+            }
+            // (the views are one: nothing to pop out, and the bar's own menu is not what this button is about)
+            return true;
+        }
+    }
+    return KXmlGuiWindow::eventFilter(watched, event);
 }
 
 void DolphinMainWindow::updateAllowedToolbarAreas()
