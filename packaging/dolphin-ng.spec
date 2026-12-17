@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      76dd80b09054505a165d98bacf65c5c676f0acad
+%global commit      235dd57d5f3e0f4a2e4717a49f42c12e0d34d87c
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612171521
+%global snapdate    202612171914
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171914git235dd57-1
+- New window, pop out and detach tab start the program that is running (code-warlord-dev)
+- Split view: the whole button is one toggle, its menu on the right click (code-warlord-dev)
+
 * Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171521git76dd80b-1
 - Recent files: the program's name from ng-recent's own field, whatever the language
 - The calendar's month in its own form
