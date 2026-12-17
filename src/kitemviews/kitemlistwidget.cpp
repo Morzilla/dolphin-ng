@@ -9,6 +9,7 @@
 #include "kitemlistwidget.h"
 
 #include "private/ngfacts.h"
+#include "ngcatalogue.h" // dolphin-ng: the languages of its own texts, see ngTr
 #include "kfileitemlistview.h"
 #include "kstandarditemlistview.h" // dolphin-ng: the layout, for the selection toggle
 #include <QUrl>
@@ -39,7 +40,6 @@
 #include <QFile>
 #include <QCoreApplication>
 #include <QStandardPaths>
-#include <libintl.h> // dolphin-ng: the catalogues of its own texts, see ngTr
 #include <signal.h>
 #include <tuple>
 #include <cmath>
@@ -209,49 +209,29 @@ int ngSettingsGeneration()
     return ngGeneration;
 }
 
-// The texts are written in the code in English and in Italian; the other languages are catalogues of gettext,
-// po/<language>/dolphin-ng.po (see ng/translations/README.md), looked up by the English text. They are asked for with
-// gettext itself, not with KDE's i18n: that one wants its "%1" filled in by the same call, and these texts are used as
-// they are, or filled in by QString::arg().
-static bool ngItalian()
+// The texts are written in the code in English and in Italian; the other languages are catalogues,
+// po/<language>/dolphin-ng.po (see ng/translations/README.md), looked up by the English text (NgCatalogue). Not KDE's
+// i18n: that one wants its "%1" filled in by the same call, and these texts are used as they are, or filled in by
+// QString::arg().
+static const NgCatalogue &ngCatalogue()
 {
-    static const bool italian = KLocalizedString::languages().value(0).startsWith(QLatin1String("it"));
-    return italian;
-}
-
-static const char *ngDomain()
-{
-    static const char *const domain = [] {
-        // (NG_LOCALEDIR: a catalogue tried before it is installed)
-        const QByteArray asked = qgetenv("NG_LOCALEDIR");
-        bindtextdomain("dolphin-ng", asked.isEmpty() ? DOLPHIN_NG_LOCALEDIR : asked.constData());
-        bind_textdomain_codeset("dolphin-ng", "UTF-8");
-        return "dolphin-ng";
-    }();
-    return domain;
+    static const NgCatalogue catalogue("dolphin-ng", DOLPHIN_NG_LOCALEDIR);
+    return catalogue;
 }
 
 QString ngTr(const char *english, const char *italian)
 {
-    return QString::fromUtf8(ngItalian() ? italian : dgettext(ngDomain(), english));
+    return ngCatalogue().text(english, italian);
 }
 
 QString ngTrc(const char *context, const char *english, const char *italian)
 {
-    if (ngItalian()) {
-        return QString::fromUtf8(italian);
-    }
-    const QByteArray key = QByteArray(context) + '\004' + english; // (how gettext keeps a text with a context)
-    const char *const found = dgettext(ngDomain(), key.constData());
-    return QString::fromUtf8(found == key.constData() ? english : found);
+    return ngCatalogue().text(context, english, italian);
 }
 
 QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian)
 {
-    if (ngItalian()) {
-        return QString::fromUtf8(count == 1 ? oneItalian : manyItalian);
-    }
-    return QString::fromUtf8(dngettext(ngDomain(), one, many, static_cast<unsigned long>(qAbs(count))));
+    return ngCatalogue().text(count, one, many, oneItalian, manyItalian);
 }
 
 // The look Dolphin NG starts with, where it differs from "not set": the sidebar over the blurred desktop, cards
@@ -1095,7 +1075,7 @@ void NgActivity::remember(const QString &k, qint64 pid)
         return;
     }
     const QStringList fields{id, QString::number(entry.startedAt), QString::number(QDateTime::currentMSecsSinceEpoch()), m_stopped.remove(k) ? QStringLiteral("1") : QStringLiteral("0"),
-                             label.trimmed(), k, results.join(QLatin1Char('|'))};
+                             label.simplified(), k, results.join(QLatin1Char('|'))};
     file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
 }
 
@@ -1114,7 +1094,7 @@ void NgActivity::addToHistory(const QString &id, const Done &done)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
         return;
     }
-    const QStringList fields{id, QString::number(done.startedAt), QString::number(done.endedAt), done.stopped ? QStringLiteral("1") : QStringLiteral("0"), done.label, key(done.url),
+    const QStringList fields{id, QString::number(done.startedAt), QString::number(done.endedAt), done.stopped ? QStringLiteral("1") : QStringLiteral("0"), done.label.simplified() /* (no tab or new line from a translation: they part the fields) */, key(done.url),
                              done.results.join(QLatin1Char('|')), done.where.toString()};
     file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
     file.close();

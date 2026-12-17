@@ -1172,7 +1172,7 @@ protected:
             segments.append({QLocale().toString(words), ngTr("words", "parole"), 4, true});
         }
         if (const qint64 minutes = m_detail.value(QStringLiteral("minutes")).toLongLong(); minutes > 0) {
-            segments.append({QStringLiteral("%1 min").arg(minutes), ngTr("to read", "di lettura"), 3});
+            segments.append({ngTr("%1 min", "%1 min").arg(minutes), ngTr("to read", "di lettura"), 3});
         }
         if (segments.isEmpty() && !m_sizeText.isEmpty()) {
             segments.append({m_sizeText, ngTr("size", "dimensione"), 1, true});

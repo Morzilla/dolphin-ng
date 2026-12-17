@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/dolphin-ng/issues\n"
-"POT-Creation-Date: 2026-12-17 12:07+0100\n"
+"POT-Creation-Date: 2026-12-17 12:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -151,7 +151,7 @@ msgid "Folders"
 msgstr ""
 
 #: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/kitemlistwidget.cpp:1539
+#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/kitemlistwidget.cpp:1519
 msgid "Images"
 msgstr ""
 
@@ -166,7 +166,7 @@ msgid "Spreadsheets"
 msgstr ""
 
 #: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2116 src/kitemviews/kitemlistwidget.cpp:1547
+#: src/dolphinviewcontainer.cpp:2116 src/kitemviews/kitemlistwidget.cpp:1527
 msgid "Archives"
 msgstr ""
 
@@ -426,15 +426,15 @@ msgstr ""
 msgid "Resize…"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3728 src/kitemviews/kitemlistwidget.cpp:1813
+#: src/dolphinviewcontainer.cpp:3728 src/kitemviews/kitemlistwidget.cpp:1793
 msgid "Width 1920"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3729 src/kitemviews/kitemlistwidget.cpp:1814
+#: src/dolphinviewcontainer.cpp:3729 src/kitemviews/kitemlistwidget.cpp:1794
 msgid "Width 1280"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3730 src/kitemviews/kitemlistwidget.cpp:1815
+#: src/dolphinviewcontainer.cpp:3730 src/kitemviews/kitemlistwidget.cpp:1795
 msgid "Width 800"
 msgstr ""
 
@@ -442,11 +442,11 @@ msgstr ""
 msgid "Convert to…"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3739 src/kitemviews/kitemlistwidget.cpp:1592
-#: src/kitemviews/kitemlistwidget.cpp:1820
-#: src/kitemviews/kitemlistwidget.cpp:1844
-#: src/kitemviews/kitemlistwidget.cpp:1861
-#: src/kitemviews/kitemlistwidget.cpp:1884
+#: src/dolphinviewcontainer.cpp:3739 src/kitemviews/kitemlistwidget.cpp:1572
+#: src/kitemviews/kitemlistwidget.cpp:1800
+#: src/kitemviews/kitemlistwidget.cpp:1824
+#: src/kitemviews/kitemlistwidget.cpp:1841
+#: src/kitemviews/kitemlistwidget.cpp:1864
 msgid "To MP4"
 msgstr ""
 
@@ -454,10 +454,10 @@ msgstr ""
 msgid "Extract here into a subfolder"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3754 src/kitemviews/kitemlistwidget.cpp:1586
-#: src/kitemviews/kitemlistwidget.cpp:1831
-#: src/kitemviews/kitemlistwidget.cpp:1864
-#: src/kitemviews/kitemlistwidget.cpp:1875
+#: src/dolphinviewcontainer.cpp:3754 src/kitemviews/kitemlistwidget.cpp:1566
+#: src/kitemviews/kitemlistwidget.cpp:1811
+#: src/kitemviews/kitemlistwidget.cpp:1844
+#: src/kitemviews/kitemlistwidget.cpp:1855
 msgid "Extract the text"
 msgstr ""
 
@@ -465,17 +465,17 @@ msgstr ""
 msgid "Pages to PNG"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3762 src/kitemviews/kitemlistwidget.cpp:1589
-#: src/kitemviews/kitemlistwidget.cpp:1838
-#: src/kitemviews/kitemlistwidget.cpp:1865
-#: src/kitemviews/kitemlistwidget.cpp:1876
+#: src/dolphinviewcontainer.cpp:3762 src/kitemviews/kitemlistwidget.cpp:1569
+#: src/kitemviews/kitemlistwidget.cpp:1818
+#: src/kitemviews/kitemlistwidget.cpp:1845
+#: src/kitemviews/kitemlistwidget.cpp:1856
 msgid "To MP3"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3766 src/kitemviews/kitemlistwidget.cpp:1590
-#: src/kitemviews/kitemlistwidget.cpp:1841
-#: src/kitemviews/kitemlistwidget.cpp:1866
-#: src/kitemviews/kitemlistwidget.cpp:1877
+#: src/dolphinviewcontainer.cpp:3766 src/kitemviews/kitemlistwidget.cpp:1570
+#: src/kitemviews/kitemlistwidget.cpp:1821
+#: src/kitemviews/kitemlistwidget.cpp:1846
+#: src/kitemviews/kitemlistwidget.cpp:1857
 msgid "To FLAC"
 msgstr ""
 
@@ -483,17 +483,17 @@ msgstr ""
 msgid "To MP4 (H.264)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3773 src/kitemviews/kitemlistwidget.cpp:1593
-#: src/kitemviews/kitemlistwidget.cpp:1845
-#: src/kitemviews/kitemlistwidget.cpp:1867
-#: src/kitemviews/kitemlistwidget.cpp:1878
+#: src/dolphinviewcontainer.cpp:3773 src/kitemviews/kitemlistwidget.cpp:1573
+#: src/kitemviews/kitemlistwidget.cpp:1825
+#: src/kitemviews/kitemlistwidget.cpp:1847
+#: src/kitemviews/kitemlistwidget.cpp:1858
 msgid "Extract the audio (MP3)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3776 src/kitemviews/kitemlistwidget.cpp:1596
-#: src/kitemviews/kitemlistwidget.cpp:1857
-#: src/kitemviews/kitemlistwidget.cpp:1868
-#: src/kitemviews/kitemlistwidget.cpp:1879
+#: src/dolphinviewcontainer.cpp:3776 src/kitemviews/kitemlistwidget.cpp:1576
+#: src/kitemviews/kitemlistwidget.cpp:1837
+#: src/kitemviews/kitemlistwidget.cpp:1848
+#: src/kitemviews/kitemlistwidget.cpp:1859
 msgid "Frame to PNG"
 msgstr ""
 
@@ -539,130 +539,130 @@ msgstr ""
 msgid "Under 1 KB"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:744
+#: src/kitemviews/kitemlistwidget.cpp:724
 msgid "Download"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:745
+#: src/kitemviews/kitemlistwidget.cpp:725
 #: src/kitemviews/kstandarditemlistwidget.cpp:4688
 #: src/kitemviews/kstandarditemlistwidget.cpp:5268
 msgid "from "
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:838 src/views/dolphinview.cpp:150
+#: src/kitemviews/kitemlistwidget.cpp:818 src/views/dolphinview.cpp:150
 msgid "On its way…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1197 src/ngjobs.cpp:285
+#: src/kitemviews/kitemlistwidget.cpp:1177 src/ngjobs.cpp:285
 msgid "Queued"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1222
+#: src/kitemviews/kitemlistwidget.cpp:1202
 msgid " (could not start)"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1320
+#: src/kitemviews/kitemlistwidget.cpp:1300
 msgid "Stopping…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1471
+#: src/kitemviews/kitemlistwidget.cpp:1451
 msgid "Pin to the top / Unpin"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1549
+#: src/kitemviews/kitemlistwidget.cpp:1529
 msgid "Every file"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1582
-#: src/kitemviews/kitemlistwidget.cpp:1808
-#: src/kitemviews/kitemlistwidget.cpp:1860
-#: src/kitemviews/kitemlistwidget.cpp:1872
+#: src/kitemviews/kitemlistwidget.cpp:1562
+#: src/kitemviews/kitemlistwidget.cpp:1788
+#: src/kitemviews/kitemlistwidget.cpp:1840
+#: src/kitemviews/kitemlistwidget.cpp:1852
 msgid "Resize"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1583
+#: src/kitemviews/kitemlistwidget.cpp:1563
 msgid "To MP4 (GIF)"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1585
-#: src/kitemviews/kitemlistwidget.cpp:1830
-#: src/kitemviews/kitemlistwidget.cpp:1863
-#: src/kitemviews/kitemlistwidget.cpp:1874
+#: src/kitemviews/kitemlistwidget.cpp:1565
+#: src/kitemviews/kitemlistwidget.cpp:1810
+#: src/kitemviews/kitemlistwidget.cpp:1843
+#: src/kitemviews/kitemlistwidget.cpp:1854
 msgid "To PNG"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1588
-#: src/kitemviews/kitemlistwidget.cpp:1595
+#: src/kitemviews/kitemlistwidget.cpp:1568
+#: src/kitemviews/kitemlistwidget.cpp:1575
+#: src/kitemviews/kitemlistwidget.cpp:1815
 #: src/kitemviews/kitemlistwidget.cpp:1835
-#: src/kitemviews/kitemlistwidget.cpp:1855
-#: src/kitemviews/kitemlistwidget.cpp:1870
-#: src/kitemviews/kitemlistwidget.cpp:1881
+#: src/kitemviews/kitemlistwidget.cpp:1850
+#: src/kitemviews/kitemlistwidget.cpp:1861
 msgid "Transcribe"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1594
+#: src/kitemviews/kitemlistwidget.cpp:1574
+#: src/kitemviews/kitemlistwidget.cpp:1829
 #: src/kitemviews/kitemlistwidget.cpp:1849
-#: src/kitemviews/kitemlistwidget.cpp:1869
-#: src/kitemviews/kitemlistwidget.cpp:1880
+#: src/kitemviews/kitemlistwidget.cpp:1860
 msgid "Separate audio and video"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1598
-#: src/kitemviews/kitemlistwidget.cpp:1825
-#: src/kitemviews/kitemlistwidget.cpp:1827
-#: src/kitemviews/kitemlistwidget.cpp:1862
-#: src/kitemviews/kitemlistwidget.cpp:1873
+#: src/kitemviews/kitemlistwidget.cpp:1578
+#: src/kitemviews/kitemlistwidget.cpp:1805
+#: src/kitemviews/kitemlistwidget.cpp:1807
+#: src/kitemviews/kitemlistwidget.cpp:1842
+#: src/kitemviews/kitemlistwidget.cpp:1853
 msgid "Extract here"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1600
+#: src/kitemviews/kitemlistwidget.cpp:1580
 msgid "The other application for the type"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1601
-#: src/kitemviews/kitemlistwidget.cpp:1955
+#: src/kitemviews/kitemlistwidget.cpp:1581
+#: src/kitemviews/kitemlistwidget.cpp:1935
 msgid "Open with…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1602
-#: src/kitemviews/kitemlistwidget.cpp:1781
-#: src/kitemviews/kitemlistwidget.cpp:1961
+#: src/kitemviews/kitemlistwidget.cpp:1582
+#: src/kitemviews/kitemlistwidget.cpp:1761
+#: src/kitemviews/kitemlistwidget.cpp:1941
 msgid "Cut"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1603
-#: src/kitemviews/kitemlistwidget.cpp:1786
-#: src/kitemviews/kitemlistwidget.cpp:1967 src/views/dolphinview.cpp:214
+#: src/kitemviews/kitemlistwidget.cpp:1583
+#: src/kitemviews/kitemlistwidget.cpp:1766
+#: src/kitemviews/kitemlistwidget.cpp:1947 src/views/dolphinview.cpp:214
 msgid "Copy"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1604
+#: src/kitemviews/kitemlistwidget.cpp:1584
 #: src/panels/information/nginfoview.cpp:2136 src/views/dolphinview.cpp:491
 msgid "Pin to the top"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1947
+#: src/kitemviews/kitemlistwidget.cpp:1927
 #: src/settings/ng/ngactionspage.cpp:821
 #, qt-format
 msgid "Open with %1"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2145
+#: src/kitemviews/kitemlistwidget.cpp:2125
 msgid "today"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2148
+#: src/kitemviews/kitemlistwidget.cpp:2128
 msgid "yesterday"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2151
+#: src/kitemviews/kitemlistwidget.cpp:2131
 #, qt-format
 msgid "%1 day ago"
 msgid_plural "%1 days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2154
+#: src/kitemviews/kitemlistwidget.cpp:2134
 #, qt-format
 msgid "%1 year ago"
 msgid_plural "%1 years ago"
@@ -858,6 +858,12 @@ msgid_plural "words"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/kitemviews/private/ngfacts.cpp:540 src/ngjobs.cpp:51
+#: src/panels/information/nginfoview.cpp:1175
+#, qt-format
+msgid "%1 min"
+msgstr ""
+
 #: src/kitemviews/private/ngfacts.cpp:540
 #: src/panels/information/nginfoview.cpp:1175
 msgid "to read"
@@ -921,11 +927,6 @@ msgstr ""
 #: src/ngjobs.cpp:51
 #, qt-format
 msgid "%1 s"
-msgstr ""
-
-#: src/ngjobs.cpp:51
-#, qt-format
-msgid "%1 min"
 msgstr ""
 
 #: src/ngjobs.cpp:51

@@ -1,0 +1,279 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Morzilla
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// The catalogues of the NG texts (gettext's .mo files, po/<language>/<name>.po in the source). English and Italian are
+// written in the code; this finds the other languages. The same file in Breeze NG (ng/) and Dolphin NG (src/).
+//
+// The file is read here and not through gettext: gettext goes by the LANGUAGE variable of the process, which KDE's i18n
+// changes for a moment at each of its own lookups, under a lock of its own (a thread asking meanwhile got another
+// language); it passes over English when a language after it has a catalogue; and it finds nothing where the system has
+// not the language's locale. Read once, then only looked at: safe from any thread.
+
+#pragma once
+
+#include <KLocalizedString>
+
+#include <QByteArray>
+#include <QFile>
+#include <QHash>
+#include <QList>
+#include <QString>
+#include <QtEndian>
+
+#include <cstring>
+
+class NgCatalogue
+{
+public:
+    // folder: where the languages' folders are (share/locale). NG_LOCALEDIR stands in for it: a catalogue tried before
+    // it is installed
+    NgCatalogue(const char *name, const char *folder)
+    {
+        const QString asked = qEnvironmentVariable("NG_LOCALEDIR");
+        const QString base = asked.isEmpty() ? QString::fromUtf8(folder) : asked;
+        const QStringList languages = KLocalizedString::languages();
+        for (const QString &language : languages) {
+            if (language.startsWith(QLatin1String("en")) || language == QLatin1String("C")) {
+                return; // (the texts of the code)
+            }
+            if (language == QLatin1String("it") || language.startsWith(QLatin1String("it_"))) {
+                m_italian = true;
+                return;
+            }
+            // "pt_BR", then "pt"; "sr@latin", then "sr"
+            for (QString tried = language; !tried.isEmpty();) {
+                if (load(QStringLiteral("%1/%2/LC_MESSAGES/%3.mo").arg(base, tried, QString::fromUtf8(name)))) {
+                    return;
+                }
+                const int cut = qMax(tried.lastIndexOf(QLatin1Char('_')), tried.lastIndexOf(QLatin1Char('@')));
+                tried.truncate(qMax(0, cut));
+            }
+        }
+    }
+
+    QString text(const char *english, const char *italian) const
+    {
+        if (m_italian) {
+            return QString::fromUtf8(italian);
+        }
+        const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray::fromRawData(english, int(std::strlen(english)))), 0);
+        return found.isEmpty() ? QString::fromUtf8(english) : QString::fromUtf8(found);
+    }
+
+    QString text(const char *context, const char *english, const char *italian) const
+    {
+        if (m_italian) {
+            return QString::fromUtf8(italian);
+        }
+        const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray(context) + '\004' + english), 0);
+        return found.isEmpty() ? QString::fromUtf8(english) : QString::fromUtf8(found);
+    }
+
+    QString text(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian) const
+    {
+        if (m_italian) {
+            return QString::fromUtf8(count == 1 ? oneItalian : manyItalian);
+        }
+        const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray::fromRawData(one, int(std::strlen(one)))), plural(qAbs(count)));
+        return found.isEmpty() ? QString::fromUtf8(count == 1 ? one : many) : QString::fromUtf8(found);
+    }
+
+    // which form a number takes: the rule of the catalogue's header ("plural=n%10==1 && n%100!=11 ? 0 : ...", C's operators)
+    int plural(qint64 count) const
+    {
+        const char *at = m_rule.constData();
+        const qint64 result = m_rule.isEmpty() ? (count == 1 ? 0 : 1) : choice(at, count);
+        return result < 0 || result > 5 ? 0 : int(result);
+    }
+
+private:
+    static QByteArray form(const QByteArray &texts, int index)
+    {
+        int from = 0;
+        for (int i = 0; i < index; ++i) {
+            const int end = texts.indexOf('\0', from);
+            if (end < 0) {
+                return QByteArray();
+            }
+            from = end + 1;
+        }
+        const int end = texts.indexOf('\0', from);
+        return texts.mid(from, end < 0 ? -1 : end - from);
+    }
+
+    bool load(const QString &path)
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            return false;
+        }
+        const QByteArray data = file.readAll();
+        if (data.size() < 28) {
+            return false;
+        }
+        const quint32 magic = qFromLittleEndian<quint32>(data.constData());
+        if (magic != 0x950412deu && magic != 0xde120495u) {
+            return false;
+        }
+        const bool little = magic == 0x950412deu;
+        auto number = [&data, little](quint64 at) -> quint32 {
+            if (at + 4 > quint64(data.size())) {
+                return 0;
+            }
+            return little ? qFromLittleEndian<quint32>(data.constData() + at) : qFromBigEndian<quint32>(data.constData() + at);
+        };
+        auto piece = [&data, &number](quint64 entry) -> QByteArray {
+            const quint64 length = number(entry), at = number(entry + 4);
+            return at + length <= quint64(data.size()) ? data.mid(int(at), int(length)) : QByteArray();
+        };
+        const quint32 count = number(8);
+        const quint64 originals = number(12), translations = number(16);
+        if (originals + quint64(count) * 8 > quint64(data.size()) || translations + quint64(count) * 8 > quint64(data.size())) {
+            return false;
+        }
+        for (quint32 i = 0; i < count; ++i) {
+            const QByteArray original = piece(originals + quint64(i) * 8), translation = piece(translations + quint64(i) * 8);
+            if (original.isEmpty()) {
+                const int rule = translation.indexOf("plural=", translation.indexOf("Plural-Forms:"));
+                if (translation.contains("Plural-Forms:") && rule >= 0) {
+                    m_rule = translation.mid(rule + 7);
+                    const int end = m_rule.indexOf(';');
+                    m_rule.truncate(end < 0 ? qMax(0, int(m_rule.indexOf('\n'))) : end);
+                }
+                continue;
+            }
+            // (a text with a plural is kept under its singular)
+            const int end = original.indexOf('\0');
+            m_texts.insert(end < 0 ? original : original.left(end), translation);
+        }
+        return !m_texts.isEmpty();
+    }
+
+    // the rule's expression, read as it is worked out: from what binds least to what binds most
+    static void blanks(const char *&at)
+    {
+        while (*at == ' ' || *at == '\t') {
+            ++at;
+        }
+    }
+    static bool take(const char *&at, const char *sign)
+    {
+        blanks(at);
+        const std::size_t length = std::strlen(sign);
+        if (std::strncmp(at, sign, length) != 0) {
+            return false;
+        }
+        at += length;
+        return true;
+    }
+    static qint64 choice(const char *&at, qint64 n)
+    {
+        const qint64 condition = either(at, n);
+        if (!take(at, "?")) {
+            return condition;
+        }
+        const qint64 yes = choice(at, n);
+        take(at, ":");
+        const qint64 no = choice(at, n);
+        return condition ? yes : no;
+    }
+    static qint64 either(const char *&at, qint64 n)
+    {
+        qint64 value = both(at, n);
+        while (take(at, "||")) {
+            const qint64 other = both(at, n);
+            value = value || other;
+        }
+        return value;
+    }
+    static qint64 both(const char *&at, qint64 n)
+    {
+        qint64 value = compared(at, n);
+        while (take(at, "&&")) {
+            const qint64 other = compared(at, n);
+            value = value && other;
+        }
+        return value;
+    }
+    static qint64 compared(const char *&at, qint64 n)
+    {
+        qint64 value = sum(at, n);
+        for (;;) {
+            if (take(at, "==")) {
+                value = value == sum(at, n);
+            } else if (take(at, "!=")) {
+                value = value != sum(at, n);
+            } else if (take(at, "<=")) {
+                value = value <= sum(at, n);
+            } else if (take(at, ">=")) {
+                value = value >= sum(at, n);
+            } else if (take(at, "<")) {
+                value = value < sum(at, n);
+            } else if (take(at, ">")) {
+                value = value > sum(at, n);
+            } else {
+                return value;
+            }
+        }
+    }
+    static qint64 sum(const char *&at, qint64 n)
+    {
+        qint64 value = product(at, n);
+        for (;;) {
+            if (take(at, "+")) {
+                value += product(at, n);
+            } else if (take(at, "-")) {
+                value -= product(at, n);
+            } else {
+                return value;
+            }
+        }
+    }
+    static qint64 product(const char *&at, qint64 n)
+    {
+        qint64 value = single(at, n);
+        for (;;) {
+            if (take(at, "%")) {
+                const qint64 by = single(at, n);
+                value = by ? value % by : 0;
+            } else if (take(at, "*")) {
+                value *= single(at, n);
+            } else if (take(at, "/")) {
+                const qint64 by = single(at, n);
+                value = by ? value / by : 0;
+            } else {
+                return value;
+            }
+        }
+    }
+    static qint64 single(const char *&at, qint64 n)
+    {
+        blanks(at);
+        if (*at == '!' && at[1] != '=') {
+            ++at;
+            return !single(at, n);
+        }
+        if (*at == '(') {
+            ++at;
+            const qint64 value = choice(at, n);
+            take(at, ")");
+            return value;
+        }
+        if (*at == 'n') {
+            ++at;
+            return n;
+        }
+        qint64 value = 0;
+        while (*at >= '0' && *at <= '9') {
+            value = value * 10 + (*at++ - '0');
+        }
+        return value;
+    }
+
+    bool m_italian = false;
+    QHash<QByteArray, QByteArray> m_texts;
+    QByteArray m_rule;
+};

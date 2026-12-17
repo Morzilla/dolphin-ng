@@ -537,7 +537,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
         if (words > 0 && kind.category == NgKind::Document) { // the words of a spreadsheet say little
             add(number(words), plural(words, "word", "words", "parola", "parole"));
             if (kind.category == NgKind::Document) {
-                add(QStringLiteral("%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read", "di lettura"));
+                add(ngTr("%1 min", "%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read", "di lettura"));
             }
             out.detail.insert(QStringLiteral("words"), words);
             out.detail.insert(QStringLiteral("minutes"), qMax<qint64>(1, qRound64(words / 230.0)));

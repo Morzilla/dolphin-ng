@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/dolphin-ng/issues\n"
-"POT-Creation-Date: 2026-12-17 12:07+0100\n"
+"POT-Creation-Date: 2026-12-17 12:36+0100\n"
 "PO-Revision-Date: 2026-12-17 12:02+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -19,743 +19,743 @@ msgstr ""
 
 #: src/dolphincontextmenu.cpp:321 src/dolphinviewcontainer.cpp:5798
 msgid "Unpin from the Top"
-msgstr ""
+msgstr "Открепить"
 
 #: src/dolphincontextmenu.cpp:321
 msgid "Pin to the Top"
-msgstr ""
+msgstr "Закрепить наверху"
 
 #: src/dolphindockwidget.cpp:974
 #: src/panels/information/ngrecentoverview.cpp:728
 msgid "Home"
-msgstr ""
+msgstr "Домашняя папка"
 
 #: src/dolphindockwidget.cpp:980
 msgid "not mounted"
-msgstr ""
+msgstr "не подключён"
 
 #: src/dolphindockwidget.cpp:1113
 msgid "Device"
-msgstr ""
+msgstr "Устройство"
 
 #: src/dolphindockwidget.cpp:1245 src/dolphindockwidget.cpp:1249
 #: src/dolphinviewcontainer.cpp:3196 src/panels/information/nginfoview.cpp:1990
 #: src/views/ngrecentview.cpp:1144
 msgid "Open"
-msgstr ""
+msgstr "Открыть"
 
 #: src/dolphindockwidget.cpp:1255
 msgid "Safely Remove"
-msgstr ""
+msgstr "Безопасно извлечь"
 
 #: src/dolphindockwidget.cpp:1255
 msgid "Unmount"
-msgstr ""
+msgstr "Отключить"
 
 #: src/dolphindockwidget.cpp:1260
 msgid "Mount and Open"
-msgstr ""
+msgstr "Подключить и открыть"
 
 #: src/dolphinmainwindow.cpp:492 src/dolphinmainwindow.cpp:493
 msgid "New Tab"
-msgstr ""
+msgstr "Новая вкладка"
 
 #: src/dolphinmainwindow.cpp:1407 src/settings/ng/ngsettingspage.cpp:1378
 msgid "Tabs"
-msgstr ""
+msgstr "Вкладки"
 
 #: src/dolphinmainwindow.cpp:1464
 msgid "Minimize"
-msgstr ""
+msgstr "Свернуть"
 
 #: src/dolphinmainwindow.cpp:1468
 msgid "Maximize"
-msgstr ""
+msgstr "Развернуть"
 
 #: src/dolphinmainwindow.cpp:1474
 msgid "Close"
-msgstr ""
+msgstr "Закрыть"
 
 #: src/dolphinmainwindow.cpp:1492
 msgid "Show or hide the Information panel (F11)"
-msgstr ""
+msgstr "Показать или скрыть панель сведений (F11)"
 
 #: src/dolphinmainwindow.cpp:1620
 msgid "Search the jobs"
-msgstr ""
+msgstr "Поиск по заданиям"
 
 #: src/dolphinmainwindow.cpp:1620 src/dolphinmainwindow.cpp:5587
 #: src/dolphinmainwindow.cpp:5730 src/dolphinviewcontainer.cpp:1178
 msgid "Search in folder"
-msgstr ""
+msgstr "Поиск в папке"
 
 #: src/dolphinmainwindow.cpp:3790 src/dolphinviewcontainer.cpp:4641
 #: src/panels/information/ngrecentoverview.cpp:859
 msgid "Recent"
-msgstr ""
+msgstr "Недавние"
 
 #: src/dolphinmainwindow.cpp:4195
 msgid "Pin to the Top / Unpin"
-msgstr ""
+msgstr "Закрепить наверху / открепить"
 
 #: src/dolphinmainwindow.cpp:4209
 msgid "Jobs and History"
-msgstr ""
+msgstr "Задания и журнал"
 
 #: src/dolphinmainwindow.cpp:5443 src/settings/ng/ngsettingspage.cpp:1259
 msgid "Sidebar"
-msgstr ""
+msgstr "Боковая панель"
 
 #: src/dolphinmainwindow.cpp:5444
 msgid "Show or hide the sidebar (F9)"
-msgstr ""
+msgstr "Показать или скрыть боковую панель (F9)"
 
 #: src/dolphinmainwindow.cpp:5588
 #, qt-format
 msgid "Search in folder: %1"
-msgstr ""
+msgstr "Поиск в папке: %1"
 
 #: src/dolphintabwidget.cpp:808
 msgid "History"
-msgstr ""
+msgstr "Журнал"
 
 #: src/dolphinurlnavigator.cpp:90
 msgid "Root folder (/)"
-msgstr ""
+msgstr "Корневая папка (/)"
 
 #: src/dolphinurlnavigator.cpp:91
 msgid "Root folder"
-msgstr ""
+msgstr "Корневая папка"
 
 #: src/dolphinviewcontainer.cpp:1123
 msgid "This folder has a view of its own (look of the cards, sorting, groups). Click to go back to the default view; hold for more."
-msgstr ""
+msgstr "У этой папки собственный вид (оформление карточек, сортировка, группы). Щёлкните, чтобы вернуться к виду по умолчанию; удерживайте, чтобы увидеть другие варианты."
 
 #: src/dolphinviewcontainer.cpp:1131
 msgid "Use this view for all folders"
-msgstr ""
+msgstr "Использовать этот вид для всех папок"
 
 #: src/dolphinviewcontainer.cpp:1139
 msgid "Back to the default view"
-msgstr ""
+msgstr "Вернуться к виду по умолчанию"
 
 #: src/dolphinviewcontainer.cpp:1181
 msgid "Show only the items whose name contains the text. Esc clears the field."
-msgstr ""
+msgstr "Показывать только объекты, имя которых содержит введённый текст. Esc очищает поле."
 
 #: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2115 src/kitemviews/private/ngfacts.cpp:657
 #: src/settings/ng/ngsettingspage.cpp:1434
 msgid "Folders"
-msgstr ""
+msgstr "Папки"
 
 #: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/kitemlistwidget.cpp:1539
+#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/kitemlistwidget.cpp:1519
 msgid "Images"
-msgstr ""
+msgstr "Изображения"
 
 #: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2115
 msgid "Documents"
-msgstr ""
+msgstr "Документы"
 
 #: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2116
 msgid "Spreadsheets"
-msgstr ""
+msgstr "Таблицы"
 
 #: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2116 src/kitemviews/kitemlistwidget.cpp:1547
+#: src/dolphinviewcontainer.cpp:2116 src/kitemviews/kitemlistwidget.cpp:1527
 msgid "Archives"
-msgstr ""
+msgstr "Архивы"
 
 #: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2116
 msgid "Audio and video"
-msgstr ""
+msgstr "Аудио и видео"
 
 #: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2117
 msgid "Code and data"
-msgstr ""
+msgstr "Код и данные"
 
 #: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2117
 msgid "Packages"
-msgstr ""
+msgstr "Пакеты"
 
 #: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
 #: src/dolphinviewcontainer.cpp:2117 src/kitemviews/private/ngfacts.cpp:664
 msgid "Other"
-msgstr ""
+msgstr "Другое"
 
 #: src/dolphinviewcontainer.cpp:1527 src/dolphinviewcontainer.cpp:1543
 #: src/dolphinviewcontainer.cpp:2587
 msgid "All"
-msgstr ""
+msgstr "Все"
 
 #: src/dolphinviewcontainer.cpp:1529 src/dolphinviewcontainer.cpp:1546
 msgid "Files"
-msgstr ""
+msgstr "Файлы"
 
 #: src/dolphinviewcontainer.cpp:1560
 msgctxt "files written by programs on their own"
 msgid "Automatic"
-msgstr ""
+msgstr "Автоматические"
 
 #: src/dolphinviewcontainer.cpp:1560 src/settings/ng/ngsettingspage.cpp:1548
 msgid "Recent Files"
-msgstr ""
+msgstr "Последние файлы"
 
 #: src/dolphinviewcontainer.cpp:1609 src/dolphinviewcontainer.cpp:2140
 msgid "Other kinds"
-msgstr ""
+msgstr "Другие виды"
 
 #: src/dolphinviewcontainer.cpp:1609 src/dolphinviewcontainer.cpp:2140
 #, qt-format
 msgid "Other kinds: %1"
-msgstr ""
+msgstr "Другие виды: %1"
 
 #: src/dolphinviewcontainer.cpp:2091
 msgid "Everything"
-msgstr ""
+msgstr "Всё"
 
 #: src/dolphinviewcontainer.cpp:2098
 msgctxt "files that were"
 msgid "Created"
-msgstr ""
+msgstr "Созданные"
 
 #: src/dolphinviewcontainer.cpp:2098
 msgctxt "files that were"
 msgid "Modified"
-msgstr ""
+msgstr "Изменённые"
 
 #: src/dolphinviewcontainer.cpp:2098
 msgctxt "files that were"
 msgid "Opened"
-msgstr ""
+msgstr "Открытые"
 
 #: src/dolphinviewcontainer.cpp:2108
 msgid "By me"
-msgstr ""
+msgstr "Мной"
 
 #: src/dolphinviewcontainer.cpp:2111
 msgid "By others"
-msgstr ""
+msgstr "Другими"
 
 #: src/dolphinviewcontainer.cpp:2293
 #, qt-format
 msgid "Sort: %1"
-msgstr ""
+msgstr "Сортировка: %1"
 
 #: src/dolphinviewcontainer.cpp:2314
 msgid "Ascending"
-msgstr ""
+msgstr "По возрастанию"
 
 #: src/dolphinviewcontainer.cpp:2314
 msgid "Descending"
-msgstr ""
+msgstr "По убыванию"
 
 #: src/dolphinviewcontainer.cpp:2368 src/dolphinviewcontainer.cpp:2370
 #: src/settings/ng/ngsettingspage.cpp:1326
 #: src/settings/ng/ngsettingspage.cpp:1412
 msgid "None"
-msgstr ""
+msgstr "Нет"
 
 #: src/dolphinviewcontainer.cpp:2371
 msgid "Like the sorting (dynamic)"
-msgstr ""
+msgstr "Как сортировка (динамически)"
 
 #: src/dolphinviewcontainer.cpp:2372
 msgid "Date modified"
-msgstr ""
+msgstr "Дата изменения"
 
 #: src/dolphinviewcontainer.cpp:2373
 msgid "Date created"
-msgstr ""
+msgstr "Дата создания"
 
 #: src/dolphinviewcontainer.cpp:2374
 #: src/kitemviews/kstandarditemlistwidget.cpp:4982
 msgid "Type"
-msgstr ""
+msgstr "Тип"
 
 #: src/dolphinviewcontainer.cpp:2375 src/settings/ng/ngsettingspage.cpp:1538
 msgid "Size"
-msgstr ""
+msgstr "Размер"
 
 #: src/dolphinviewcontainer.cpp:2385
 msgid "dynamic"
-msgstr ""
+msgstr "динамически"
 
 #: src/dolphinviewcontainer.cpp:2388
 msgid "The groups follow the sorting: periods by date, letters by name, kinds by type, sizes by size"
-msgstr ""
+msgstr "Группы следуют сортировке: периоды для даты, буквы для имени, виды для типа, диапазоны для размера"
 
 #: src/dolphinviewcontainer.cpp:2416
 msgid "Folders with the files"
-msgstr ""
+msgstr "Папки вместе с файлами"
 
 #: src/dolphinviewcontainer.cpp:2420
 msgid "In groups, each folder goes where its own size, date or name puts it, not first"
-msgstr ""
+msgstr "В группах каждая папка стоит там, где ей положено по размеру, дате или имени, а не в начале"
 
 #: src/dolphinviewcontainer.cpp:2428
 #, qt-format
 msgid "Groups: %1"
-msgstr ""
+msgstr "Группы: %1"
 
 #: src/dolphinviewcontainer.cpp:2454
 msgid "List"
-msgstr ""
+msgstr "Список"
 
 #: src/dolphinviewcontainer.cpp:2456
 msgid "Details"
-msgstr ""
+msgstr "Таблица"
 
 #: src/dolphinviewcontainer.cpp:2458
 msgid "Icons"
-msgstr ""
+msgstr "Значки"
 
 #: src/dolphinviewcontainer.cpp:2459
 msgid "Classic icons"
-msgstr ""
+msgstr "Обычные значки"
 
 #: src/dolphinviewcontainer.cpp:2507
 #, qt-format
 msgid "View: %1"
-msgstr ""
+msgstr "Вид: %1"
 
 #: src/dolphinviewcontainer.cpp:2509
 msgid "A click goes to the next view; the arrow picks one (cards, list, Details, icons)."
-msgstr ""
+msgstr "Щелчок переключает на следующий вид; стрелка позволяет выбрать (карточки, список, таблица, значки)."
 
 #: src/dolphinviewcontainer.cpp:2530
 msgid "Fixed-size cards"
-msgstr ""
+msgstr "Карточки постоянного размера"
 
 #: src/dolphinviewcontainer.cpp:2530 src/settings/ng/ngsettingspage.cpp:1468
 msgid "Fill the row"
-msgstr ""
+msgstr "Заполнять строку"
 
 #: src/dolphinviewcontainer.cpp:2543
 msgid "Use this look in every folder"
-msgstr ""
+msgstr "Использовать это оформление во всех папках"
 
 #: src/dolphinviewcontainer.cpp:2551
 #, qt-format
 msgid "Back to the default look (%1)"
-msgstr ""
+msgstr "Вернуться к оформлению по умолчанию (%1)"
 
 #: src/dolphinviewcontainer.cpp:2609
 #, qt-format
 msgid "Filters: %1"
-msgstr ""
+msgstr "Фильтры: %1"
 
 #: src/dolphinviewcontainer.cpp:2618
 msgid "Remove the filter: show every item"
-msgstr ""
+msgstr "Убрать фильтр: показать все объекты"
 
 #: src/dolphinviewcontainer.cpp:2619
 msgid "Remove the filter"
-msgstr ""
+msgstr "Убрать фильтр"
 
 #: src/dolphinviewcontainer.cpp:2645
 msgid "Rows: open"
-msgstr ""
+msgstr "Строки: открытые"
 
 #: src/dolphinviewcontainer.cpp:2645
 msgid "Rows: cards"
-msgstr ""
+msgstr "Строки: карточки"
 
 #: src/dolphinviewcontainer.cpp:2667
 msgid "Columns"
-msgstr ""
+msgstr "Столбцы"
 
 #: src/dolphinviewcontainer.cpp:2670
 msgid "Show columns"
-msgstr ""
+msgstr "Показывать столбцы"
 
 #: src/dolphinviewcontainer.cpp:2680
 msgid "Compact rows"
-msgstr ""
+msgstr "Компактные строки"
 
 #: src/dolphinviewcontainer.cpp:2692
 msgid "Tiles and coloured rows"
-msgstr ""
+msgstr "Плитки и цветные строки"
 
 #: src/dolphinviewcontainer.cpp:2759
 msgid "Attributes in columns after the name: dates, size, owner, permissions, tags…"
-msgstr ""
+msgstr "Атрибуты в столбцах после имени: даты, размер, владелец, права, метки…"
 
 #: src/dolphinviewcontainer.cpp:3086 src/panels/information/nginfoview.cpp:237
 msgid "Zoom out"
-msgstr ""
+msgstr "Уменьшить"
 
 #: src/dolphinviewcontainer.cpp:3089
 msgid "Zoom in (also with the mouse wheel)"
-msgstr ""
+msgstr "Увеличить (также колесом мыши)"
 
 #: src/dolphinviewcontainer.cpp:3092
 msgid "Fit"
-msgstr ""
+msgstr "По размеру окна"
 
 #: src/dolphinviewcontainer.cpp:3199
 msgid "Open with"
-msgstr ""
+msgstr "Открыть с помощью"
 
 #: src/dolphinviewcontainer.cpp:3205
 msgid "Rename"
-msgstr ""
+msgstr "Переименовать"
 
 #: src/dolphinviewcontainer.cpp:3208
 msgid "Path"
-msgstr ""
+msgstr "Путь"
 
 #: src/dolphinviewcontainer.cpp:3635
 #, qt-format
 msgid "Modified %1 · %2"
-msgstr ""
+msgstr "Изменён %1 · %2"
 
 #: src/dolphinviewcontainer.cpp:3643 src/views/dolphinview.cpp:3073
 #, qt-format
 msgid "This needs the program “%1”, which is not installed."
-msgstr ""
+msgstr "Для этого нужна программа «%1», она не установлена."
 
 #: src/dolphinviewcontainer.cpp:3723
 msgid "Resize…"
-msgstr ""
+msgstr "Изменить размер…"
 
-#: src/dolphinviewcontainer.cpp:3728 src/kitemviews/kitemlistwidget.cpp:1813
+#: src/dolphinviewcontainer.cpp:3728 src/kitemviews/kitemlistwidget.cpp:1793
 msgid "Width 1920"
-msgstr ""
+msgstr "Ширина 1920"
 
-#: src/dolphinviewcontainer.cpp:3729 src/kitemviews/kitemlistwidget.cpp:1814
+#: src/dolphinviewcontainer.cpp:3729 src/kitemviews/kitemlistwidget.cpp:1794
 msgid "Width 1280"
-msgstr ""
+msgstr "Ширина 1280"
 
-#: src/dolphinviewcontainer.cpp:3730 src/kitemviews/kitemlistwidget.cpp:1815
+#: src/dolphinviewcontainer.cpp:3730 src/kitemviews/kitemlistwidget.cpp:1795
 msgid "Width 800"
-msgstr ""
+msgstr "Ширина 800"
 
 #: src/dolphinviewcontainer.cpp:3737
 msgid "Convert to…"
-msgstr ""
+msgstr "Преобразовать в…"
 
-#: src/dolphinviewcontainer.cpp:3739 src/kitemviews/kitemlistwidget.cpp:1592
-#: src/kitemviews/kitemlistwidget.cpp:1820
-#: src/kitemviews/kitemlistwidget.cpp:1844
-#: src/kitemviews/kitemlistwidget.cpp:1861
-#: src/kitemviews/kitemlistwidget.cpp:1884
+#: src/dolphinviewcontainer.cpp:3739 src/kitemviews/kitemlistwidget.cpp:1572
+#: src/kitemviews/kitemlistwidget.cpp:1800
+#: src/kitemviews/kitemlistwidget.cpp:1824
+#: src/kitemviews/kitemlistwidget.cpp:1841
+#: src/kitemviews/kitemlistwidget.cpp:1864
 msgid "To MP4"
-msgstr ""
+msgstr "В MP4"
 
 #: src/dolphinviewcontainer.cpp:3744
 msgid "Extract here into a subfolder"
-msgstr ""
+msgstr "Распаковать сюда в подпапку"
 
-#: src/dolphinviewcontainer.cpp:3754 src/kitemviews/kitemlistwidget.cpp:1586
-#: src/kitemviews/kitemlistwidget.cpp:1831
-#: src/kitemviews/kitemlistwidget.cpp:1864
-#: src/kitemviews/kitemlistwidget.cpp:1875
+#: src/dolphinviewcontainer.cpp:3754 src/kitemviews/kitemlistwidget.cpp:1566
+#: src/kitemviews/kitemlistwidget.cpp:1811
+#: src/kitemviews/kitemlistwidget.cpp:1844
+#: src/kitemviews/kitemlistwidget.cpp:1855
 msgid "Extract the text"
-msgstr ""
+msgstr "Извлечь текст"
 
 #: src/dolphinviewcontainer.cpp:3757
 msgid "Pages to PNG"
-msgstr ""
+msgstr "Страницы в PNG"
 
-#: src/dolphinviewcontainer.cpp:3762 src/kitemviews/kitemlistwidget.cpp:1589
-#: src/kitemviews/kitemlistwidget.cpp:1838
-#: src/kitemviews/kitemlistwidget.cpp:1865
-#: src/kitemviews/kitemlistwidget.cpp:1876
+#: src/dolphinviewcontainer.cpp:3762 src/kitemviews/kitemlistwidget.cpp:1569
+#: src/kitemviews/kitemlistwidget.cpp:1818
+#: src/kitemviews/kitemlistwidget.cpp:1845
+#: src/kitemviews/kitemlistwidget.cpp:1856
 msgid "To MP3"
-msgstr ""
+msgstr "В MP3"
 
-#: src/dolphinviewcontainer.cpp:3766 src/kitemviews/kitemlistwidget.cpp:1590
-#: src/kitemviews/kitemlistwidget.cpp:1841
-#: src/kitemviews/kitemlistwidget.cpp:1866
-#: src/kitemviews/kitemlistwidget.cpp:1877
+#: src/dolphinviewcontainer.cpp:3766 src/kitemviews/kitemlistwidget.cpp:1570
+#: src/kitemviews/kitemlistwidget.cpp:1821
+#: src/kitemviews/kitemlistwidget.cpp:1846
+#: src/kitemviews/kitemlistwidget.cpp:1857
 msgid "To FLAC"
-msgstr ""
+msgstr "В FLAC"
 
 #: src/dolphinviewcontainer.cpp:3770
 msgid "To MP4 (H.264)"
-msgstr ""
+msgstr "В MP4 (H.264)"
 
-#: src/dolphinviewcontainer.cpp:3773 src/kitemviews/kitemlistwidget.cpp:1593
-#: src/kitemviews/kitemlistwidget.cpp:1845
-#: src/kitemviews/kitemlistwidget.cpp:1867
-#: src/kitemviews/kitemlistwidget.cpp:1878
+#: src/dolphinviewcontainer.cpp:3773 src/kitemviews/kitemlistwidget.cpp:1573
+#: src/kitemviews/kitemlistwidget.cpp:1825
+#: src/kitemviews/kitemlistwidget.cpp:1847
+#: src/kitemviews/kitemlistwidget.cpp:1858
 msgid "Extract the audio (MP3)"
-msgstr ""
+msgstr "Извлечь звук (MP3)"
 
-#: src/dolphinviewcontainer.cpp:3776 src/kitemviews/kitemlistwidget.cpp:1596
-#: src/kitemviews/kitemlistwidget.cpp:1857
-#: src/kitemviews/kitemlistwidget.cpp:1868
-#: src/kitemviews/kitemlistwidget.cpp:1879
+#: src/dolphinviewcontainer.cpp:3776 src/kitemviews/kitemlistwidget.cpp:1576
+#: src/kitemviews/kitemlistwidget.cpp:1837
+#: src/kitemviews/kitemlistwidget.cpp:1848
+#: src/kitemviews/kitemlistwidget.cpp:1859
 msgid "Frame to PNG"
-msgstr ""
+msgstr "Кадр в PNG"
 
 #: src/dolphinviewcontainer.cpp:3883
 #, qt-format
 msgid "… %1 more"
-msgstr ""
+msgstr "… ещё %1"
 
 #: src/dolphinviewcontainer.cpp:3885
 msgid "(empty folder)"
-msgstr ""
+msgstr "(пустая папка)"
 
 #: src/dolphinviewcontainer.cpp:5570 src/dolphinviewcontainer.cpp:5673
 #: src/kitemviews/kfileitemmodel.cpp:749
 msgid "Pinned"
-msgstr ""
+msgstr "Закреплённые"
 
 #: src/dolphinviewcontainer.cpp:5574 src/dolphinviewcontainer.cpp:5695
 msgid "Filters"
-msgstr ""
+msgstr "Фильтры"
 
 #: src/dolphinviewcontainer.cpp:5752 src/panels/places/placespanel.cpp:950
 msgid "Click to show this section"
-msgstr ""
+msgstr "Щёлкните, чтобы показать этот раздел"
 
 #: src/dolphinviewcontainer.cpp:5752 src/panels/places/placespanel.cpp:951
 msgid "Click to fold this section"
-msgstr ""
+msgstr "Щёлкните, чтобы свернуть этот раздел"
 
 #: src/dolphinviewcontainer.cpp:5794
 msgid "Show in its folder"
-msgstr ""
+msgstr "Показать в папке"
 
 #: src/kitemviews/kfileitemmodel.cpp:684 src/kitemviews/kfileitemmodel.cpp:1298
 msgid "Content"
-msgstr ""
+msgstr "Содержимое"
 
 #: src/kitemviews/kfileitemmodel.cpp:1311
 msgid "Pages, duration, size in pixels or what a folder holds, read from the file itself: no search index needed"
-msgstr ""
+msgstr "Страницы, длительность, размер в пикселях или содержимое папки, прочитанные из самого файла: поисковый индекс не нужен"
 
 #: src/kitemviews/kfileitemmodel.cpp:3016
 msgid "Under 1 KB"
-msgstr ""
+msgstr "Меньше 1 КБ"
 
-#: src/kitemviews/kitemlistwidget.cpp:744
+#: src/kitemviews/kitemlistwidget.cpp:724
 msgid "Download"
-msgstr ""
+msgstr "Загрузка"
 
-#: src/kitemviews/kitemlistwidget.cpp:745
+#: src/kitemviews/kitemlistwidget.cpp:725
 #: src/kitemviews/kstandarditemlistwidget.cpp:4688
 #: src/kitemviews/kstandarditemlistwidget.cpp:5268
 msgid "from "
-msgstr ""
+msgstr "из "
 
-#: src/kitemviews/kitemlistwidget.cpp:838 src/views/dolphinview.cpp:150
+#: src/kitemviews/kitemlistwidget.cpp:818 src/views/dolphinview.cpp:150
 msgid "On its way…"
-msgstr ""
+msgstr "Выполняется…"
 
-#: src/kitemviews/kitemlistwidget.cpp:1197 src/ngjobs.cpp:285
+#: src/kitemviews/kitemlistwidget.cpp:1177 src/ngjobs.cpp:285
 msgid "Queued"
-msgstr ""
+msgstr "В очереди"
 
-#: src/kitemviews/kitemlistwidget.cpp:1222
+#: src/kitemviews/kitemlistwidget.cpp:1202
 msgid " (could not start)"
-msgstr ""
+msgstr " (не удалось запустить)"
 
-#: src/kitemviews/kitemlistwidget.cpp:1320
+#: src/kitemviews/kitemlistwidget.cpp:1300
 msgid "Stopping…"
-msgstr ""
+msgstr "Остановка…"
 
-#: src/kitemviews/kitemlistwidget.cpp:1471
+#: src/kitemviews/kitemlistwidget.cpp:1451
 msgid "Pin to the top / Unpin"
-msgstr ""
+msgstr "Закрепить наверху / открепить"
 
-#: src/kitemviews/kitemlistwidget.cpp:1549
+#: src/kitemviews/kitemlistwidget.cpp:1529
 msgid "Every file"
-msgstr ""
+msgstr "Любой файл"
+
+#: src/kitemviews/kitemlistwidget.cpp:1562
+#: src/kitemviews/kitemlistwidget.cpp:1788
+#: src/kitemviews/kitemlistwidget.cpp:1840
+#: src/kitemviews/kitemlistwidget.cpp:1852
+msgid "Resize"
+msgstr "Изменить размер"
+
+#: src/kitemviews/kitemlistwidget.cpp:1563
+msgid "To MP4 (GIF)"
+msgstr "В MP4 (GIF)"
+
+#: src/kitemviews/kitemlistwidget.cpp:1565
+#: src/kitemviews/kitemlistwidget.cpp:1810
+#: src/kitemviews/kitemlistwidget.cpp:1843
+#: src/kitemviews/kitemlistwidget.cpp:1854
+msgid "To PNG"
+msgstr "В PNG"
+
+#: src/kitemviews/kitemlistwidget.cpp:1568
+#: src/kitemviews/kitemlistwidget.cpp:1575
+#: src/kitemviews/kitemlistwidget.cpp:1815
+#: src/kitemviews/kitemlistwidget.cpp:1835
+#: src/kitemviews/kitemlistwidget.cpp:1850
+#: src/kitemviews/kitemlistwidget.cpp:1861
+msgid "Transcribe"
+msgstr "Расшифровать речь"
+
+#: src/kitemviews/kitemlistwidget.cpp:1574
+#: src/kitemviews/kitemlistwidget.cpp:1829
+#: src/kitemviews/kitemlistwidget.cpp:1849
+#: src/kitemviews/kitemlistwidget.cpp:1860
+msgid "Separate audio and video"
+msgstr "Разделить звук и видео"
+
+#: src/kitemviews/kitemlistwidget.cpp:1578
+#: src/kitemviews/kitemlistwidget.cpp:1805
+#: src/kitemviews/kitemlistwidget.cpp:1807
+#: src/kitemviews/kitemlistwidget.cpp:1842
+#: src/kitemviews/kitemlistwidget.cpp:1853
+msgid "Extract here"
+msgstr "Распаковать сюда"
+
+#: src/kitemviews/kitemlistwidget.cpp:1580
+msgid "The other application for the type"
+msgstr "Другое приложение для этого типа"
+
+#: src/kitemviews/kitemlistwidget.cpp:1581
+#: src/kitemviews/kitemlistwidget.cpp:1935
+msgid "Open with…"
+msgstr "Открыть с помощью…"
 
 #: src/kitemviews/kitemlistwidget.cpp:1582
-#: src/kitemviews/kitemlistwidget.cpp:1808
-#: src/kitemviews/kitemlistwidget.cpp:1860
-#: src/kitemviews/kitemlistwidget.cpp:1872
-msgid "Resize"
-msgstr ""
+#: src/kitemviews/kitemlistwidget.cpp:1761
+#: src/kitemviews/kitemlistwidget.cpp:1941
+msgid "Cut"
+msgstr "Вырезать"
 
 #: src/kitemviews/kitemlistwidget.cpp:1583
-msgid "To MP4 (GIF)"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1585
-#: src/kitemviews/kitemlistwidget.cpp:1830
-#: src/kitemviews/kitemlistwidget.cpp:1863
-#: src/kitemviews/kitemlistwidget.cpp:1874
-msgid "To PNG"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1588
-#: src/kitemviews/kitemlistwidget.cpp:1595
-#: src/kitemviews/kitemlistwidget.cpp:1835
-#: src/kitemviews/kitemlistwidget.cpp:1855
-#: src/kitemviews/kitemlistwidget.cpp:1870
-#: src/kitemviews/kitemlistwidget.cpp:1881
-msgid "Transcribe"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1594
-#: src/kitemviews/kitemlistwidget.cpp:1849
-#: src/kitemviews/kitemlistwidget.cpp:1869
-#: src/kitemviews/kitemlistwidget.cpp:1880
-msgid "Separate audio and video"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1598
-#: src/kitemviews/kitemlistwidget.cpp:1825
-#: src/kitemviews/kitemlistwidget.cpp:1827
-#: src/kitemviews/kitemlistwidget.cpp:1862
-#: src/kitemviews/kitemlistwidget.cpp:1873
-msgid "Extract here"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1600
-msgid "The other application for the type"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1601
-#: src/kitemviews/kitemlistwidget.cpp:1955
-msgid "Open with…"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1602
-#: src/kitemviews/kitemlistwidget.cpp:1781
-#: src/kitemviews/kitemlistwidget.cpp:1961
-msgid "Cut"
-msgstr ""
-
-#: src/kitemviews/kitemlistwidget.cpp:1603
-#: src/kitemviews/kitemlistwidget.cpp:1786
-#: src/kitemviews/kitemlistwidget.cpp:1967 src/views/dolphinview.cpp:214
+#: src/kitemviews/kitemlistwidget.cpp:1766
+#: src/kitemviews/kitemlistwidget.cpp:1947 src/views/dolphinview.cpp:214
 msgid "Copy"
-msgstr ""
+msgstr "Копировать"
 
-#: src/kitemviews/kitemlistwidget.cpp:1604
+#: src/kitemviews/kitemlistwidget.cpp:1584
 #: src/panels/information/nginfoview.cpp:2136 src/views/dolphinview.cpp:491
 msgid "Pin to the top"
-msgstr ""
+msgstr "Закрепить наверху"
 
-#: src/kitemviews/kitemlistwidget.cpp:1947
+#: src/kitemviews/kitemlistwidget.cpp:1927
 #: src/settings/ng/ngactionspage.cpp:821
 #, qt-format
 msgid "Open with %1"
-msgstr ""
+msgstr "Открыть в %1"
 
-#: src/kitemviews/kitemlistwidget.cpp:2145
+#: src/kitemviews/kitemlistwidget.cpp:2125
 msgid "today"
-msgstr ""
+msgstr "сегодня"
 
-#: src/kitemviews/kitemlistwidget.cpp:2148
+#: src/kitemviews/kitemlistwidget.cpp:2128
 msgid "yesterday"
-msgstr ""
+msgstr "вчера"
 
-#: src/kitemviews/kitemlistwidget.cpp:2151
+#: src/kitemviews/kitemlistwidget.cpp:2131
 #, qt-format
 msgid "%1 day ago"
 msgid_plural "%1 days ago"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 день назад"
+msgstr[1] "%1 дня назад"
+msgstr[2] "%1 дней назад"
 
-#: src/kitemviews/kitemlistwidget.cpp:2154
+#: src/kitemviews/kitemlistwidget.cpp:2134
 #, qt-format
 msgid "%1 year ago"
 msgid_plural "%1 years ago"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 год назад"
+msgstr[1] "%1 года назад"
+msgstr[2] "%1 лет назад"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3312
 #: src/kitemviews/kstandarditemlistwidget.cpp:4589
 #: src/kitemviews/kstandarditemlistwidget.cpp:4635
 msgid "Folder"
-msgstr ""
+msgstr "Папка"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3327
 #: src/kitemviews/private/ngfacts.cpp:615
 #: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:699
 msgid "file"
 msgid_plural "files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "файл"
+msgstr[1] "файла"
+msgstr[2] "файлов"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3344
 #, qt-format
 msgid "modified %1"
-msgstr ""
+msgstr "изменён %1"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3347
 #, qt-format
 msgid "created %1"
-msgstr ""
+msgstr "создан %1"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:4024
 #: src/panels/information/nginfoview.cpp:1585
 msgid "item"
 msgid_plural "items"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "объект"
+msgstr[1] "объекта"
+msgstr[2] "объектов"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:4971
 msgid "Event"
-msgstr ""
+msgstr "Событие"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:4984
 msgid "Permissions"
-msgstr ""
+msgstr "Права"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:5263
 msgid "Last changed: "
-msgstr ""
+msgstr "Последнее изменение: "
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:5272
 msgid "Downloaded from "
-msgstr ""
+msgstr "Загружено с "
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:5275
 msgid "By "
-msgstr ""
+msgstr "Автор: "
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:5275
 msgid "Made with "
-msgstr ""
+msgstr "Создано в "
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:6436
 #, qt-format
 msgid "+ %1 more"
-msgstr ""
+msgstr "+ ещё %1"
 
 #: src/kitemviews/private/ngfacts.cpp:236
 #: src/kitemviews/private/ngfacts.cpp:623
 #: src/panels/information/nginfoview.cpp:2878
 msgid "folder"
 msgid_plural "folders"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "папка"
+msgstr[1] "папки"
+msgstr[2] "папок"
 
 #: src/kitemviews/private/ngfacts.cpp:238
 #: src/panels/information/nginfoview.cpp:2879
 msgid "image"
 msgid_plural "images"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "изображение"
+msgstr[1] "изображения"
+msgstr[2] "изображений"
 
 #: src/kitemviews/private/ngfacts.cpp:240
 #: src/panels/information/nginfoview.cpp:2880
 msgid "document"
 msgid_plural "documents"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "документ"
+msgstr[1] "документа"
+msgstr[2] "документов"
 
 #: src/kitemviews/private/ngfacts.cpp:242
 #: src/kitemviews/private/ngfacts.cpp:524
@@ -763,327 +763,328 @@ msgstr[2] ""
 #: src/panels/information/nginfoview.cpp:2881
 msgid "sheet"
 msgid_plural "sheets"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "лист"
+msgstr[1] "листа"
+msgstr[2] "листов"
 
 #: src/kitemviews/private/ngfacts.cpp:244
 #: src/panels/information/nginfoview.cpp:2882
 msgid "archive"
 msgid_plural "archives"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "архив"
+msgstr[1] "архива"
+msgstr[2] "архивов"
 
 #: src/kitemviews/private/ngfacts.cpp:248
 #: src/panels/information/nginfoview.cpp:2884
 msgid "code file"
 msgid_plural "code files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "файл кода"
+msgstr[1] "файла кода"
+msgstr[2] "файлов кода"
 
 #: src/kitemviews/private/ngfacts.cpp:250
 #: src/panels/information/nginfoview.cpp:2885
 msgid "package"
 msgid_plural "packages"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "пакет"
+msgstr[1] "пакета"
+msgstr[2] "пакетов"
 
 #: src/kitemviews/private/ngfacts.cpp:252
 #: src/panels/information/nginfoview.cpp:2886
 msgid "other"
 msgid_plural "others"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "другой"
+msgstr[1] "других"
+msgstr[2] "других"
 
 #: src/kitemviews/private/ngfacts.cpp:400
 #, qt-format
 msgid "%1 megapixel"
-msgstr ""
+msgstr "%1 Мп"
 
 #: src/kitemviews/private/ngfacts.cpp:400
 msgid "pixels"
-msgstr ""
+msgstr "пиксели"
 
 #: src/kitemviews/private/ngfacts.cpp:407
 msgid "taken"
-msgstr ""
+msgstr "снято"
 
 #: src/kitemviews/private/ngfacts.cpp:419
 msgid "aperture"
-msgstr ""
+msgstr "диафрагма"
 
 #: src/kitemviews/private/ngfacts.cpp:421
 #: src/kitemviews/private/ngfacts.cpp:479
 msgid "aspect ratio"
-msgstr ""
+msgstr "соотношение сторон"
 
 #: src/kitemviews/private/ngfacts.cpp:453
 msgid "duration"
-msgstr ""
+msgstr "длительность"
 
 #: src/kitemviews/private/ngfacts.cpp:477
 msgid "bit rate"
-msgstr ""
+msgstr "битрейт"
 
 #: src/kitemviews/private/ngfacts.cpp:488
 #: src/panels/information/nginfoview.cpp:1254
 msgid "mono"
-msgstr ""
+msgstr "моно"
 
 #: src/kitemviews/private/ngfacts.cpp:488
 #: src/panels/information/nginfoview.cpp:1254
 msgid "stereo"
-msgstr ""
+msgstr "стерео"
 
 #: src/kitemviews/private/ngfacts.cpp:488
 #, qt-format
 msgid "%1 channel"
 msgid_plural "%1 channels"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 канал"
+msgstr[1] "%1 канала"
+msgstr[2] "%1 каналов"
 
 #: src/kitemviews/private/ngfacts.cpp:495
 msgid "track"
-msgstr ""
+msgstr "дорожка"
 
 #: src/kitemviews/private/ngfacts.cpp:499
 msgid "year"
-msgstr ""
+msgstr "год"
 
 #: src/kitemviews/private/ngfacts.cpp:529
 #: src/kitemviews/private/ngfacts.cpp:700
 #: src/panels/information/nginfoview.cpp:1169
 msgid "page"
 msgid_plural "pages"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "страница"
+msgstr[1] "страницы"
+msgstr[2] "страниц"
 
 #: src/kitemviews/private/ngfacts.cpp:538
 #: src/kitemviews/private/ngfacts.cpp:701
 msgid "word"
 msgid_plural "words"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "слово"
+msgstr[1] "слова"
+msgstr[2] "слов"
+
+#: src/kitemviews/private/ngfacts.cpp:540 src/ngjobs.cpp:51
+#: src/panels/information/nginfoview.cpp:1175
+#, qt-format
+msgid "%1 min"
+msgstr "%1 мин"
 
 #: src/kitemviews/private/ngfacts.cpp:540
 #: src/panels/information/nginfoview.cpp:1175
 msgid "to read"
-msgstr ""
+msgstr "на чтение"
 
 #: src/kitemviews/private/ngfacts.cpp:547
 #: src/kitemviews/private/ngfacts.cpp:568
 #: src/kitemviews/private/ngfacts.cpp:703
 msgid "line"
 msgid_plural "lines"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "строка"
+msgstr[1] "строки"
+msgstr[2] "строк"
 
 #: src/kitemviews/private/ngfacts.cpp:571
 #: src/panels/information/nginfoview.cpp:1172
 msgid "words"
-msgstr ""
+msgstr "слов"
 
 #: src/kitemviews/private/ngfacts.cpp:579
 msgid "encoding"
-msgstr ""
+msgstr "кодировка"
 
 #: src/kitemviews/private/ngfacts.cpp:596
 msgid "tabs"
-msgstr ""
+msgstr "табуляция"
 
 #: src/kitemviews/private/ngfacts.cpp:596
 msgid "4 spaces"
-msgstr ""
+msgstr "4 пробела"
 
 #: src/kitemviews/private/ngfacts.cpp:596
 msgid "2 spaces"
-msgstr ""
+msgstr "2 пробела"
 
 #: src/kitemviews/private/ngfacts.cpp:617
 msgid "unpacked"
-msgstr ""
+msgstr "без сжатия"
 
 #: src/kitemviews/private/ngfacts.cpp:619
 msgid "saved"
-msgstr ""
+msgstr "экономия"
 
 #: src/kitemviews/private/ngfacts.cpp:629
 #: src/panels/information/nginfoview.cpp:1178
 msgid "size"
-msgstr ""
+msgstr "размер"
 
 #: src/kitemviews/private/ngfacts.cpp:630
 msgid "format"
-msgstr ""
+msgstr "формат"
 
 #: src/kitemviews/private/ngfacts.cpp:680
 msgid "Duration"
-msgstr ""
+msgstr "Длительность"
 
 #: src/kitemviews/private/ngfacts.cpp:687
 #: src/kitemviews/private/ngfacts.cpp:693
 msgid "Pixels"
-msgstr ""
+msgstr "Пиксели"
 
 #: src/ngjobs.cpp:51
 #, qt-format
 msgid "%1 s"
-msgstr ""
-
-#: src/ngjobs.cpp:51
-#, qt-format
-msgid "%1 min"
-msgstr ""
+msgstr "%1 с"
 
 #: src/ngjobs.cpp:51
 #, qt-format
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 ч %2 мин"
 
 #: src/ngjobs.cpp:76
 msgid "Work in progress and history (middle click: the jobs tab)"
-msgstr ""
+msgstr "Текущие работы и журнал (средняя кнопка мыши: вкладка заданий)"
 
 #: src/ngjobs.cpp:95
 #, qt-format
 msgid "%1 job"
 msgid_plural "%1 jobs"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 задание"
+msgstr[1] "%1 задания"
+msgstr[2] "%1 заданий"
 
 #: src/ngjobs.cpp:262 src/ngjobs.cpp:676
 msgid "Jobs"
-msgstr ""
+msgstr "Задания"
 
 #: src/ngjobs.cpp:267
 msgid "History and details"
-msgstr ""
+msgstr "Журнал и подробности"
 
 #: src/ngjobs.cpp:281 src/ngjobs.cpp:807
 msgid "At work"
-msgstr ""
+msgstr "Выполняются"
 
 #: src/ngjobs.cpp:306 src/ngjobs.cpp:827
 msgid "Take off the queue"
-msgstr ""
+msgstr "Убрать из очереди"
 
 #: src/ngjobs.cpp:306 src/ngjobs.cpp:827
 msgid "Stop"
-msgstr ""
+msgstr "Остановить"
 
 #: src/ngjobs.cpp:314
 msgid "Nothing at work"
-msgstr ""
+msgstr "Ничего не выполняется"
 
 #: src/ngjobs.cpp:320
 msgid "Ended today"
-msgstr ""
+msgstr "Завершены сегодня"
 
 #: src/ngjobs.cpp:326 src/ngjobs.cpp:625
 msgid "Stopped"
-msgstr ""
+msgstr "Остановлено"
 
 #: src/ngjobs.cpp:534
 msgid "queued: it starts when the work before it has ended"
-msgstr ""
+msgstr "в очереди: начнётся, когда завершится предыдущая работа"
 
 #: src/ngjobs.cpp:564
 msgid "queued"
-msgstr ""
+msgstr "в очереди"
 
 #: src/ngjobs.cpp:571
 #, qt-format
 msgid "%1:%2 left"
-msgstr ""
+msgstr "осталось %1:%2"
 
 #: src/ngjobs.cpp:633
 msgid "nothing made"
-msgstr ""
+msgstr "ничего не создано"
 
 #: src/ngjobs.cpp:686 src/settings/ng/ngactionspage.cpp:212
 msgid "One at a time"
-msgstr ""
+msgstr "По одному"
 
 #: src/ngjobs.cpp:687
 msgid "On: a new quick action waits in the queue until the one at work has ended. Off: every action starts at once, side by side."
-msgstr ""
+msgstr "Включено: новое быстрое действие ждёт в очереди, пока не завершится текущее. Выключено: все действия запускаются сразу, параллельно."
 
 #: src/ngjobs.cpp:699
 msgid "By day"
-msgstr ""
+msgstr "По дням"
 
 #: src/ngjobs.cpp:700
 msgid "By action"
-msgstr ""
+msgstr "По действиям"
 
 #: src/ngjobs.cpp:703
 msgid "Clear history"
-msgstr ""
+msgstr "Очистить журнал"
 
 #: src/ngjobs.cpp:788
 msgid "nothing at work"
-msgstr ""
+msgstr "ничего не выполняется"
 
 #: src/ngjobs.cpp:789
 #, qt-format
 msgid "%1 at work"
-msgstr ""
+msgstr "выполняется: %1"
 
 #: src/ngjobs.cpp:789
 #, qt-format
 msgid "%1 at work · %2 queued"
-msgstr ""
+msgstr "выполняется: %1 · в очереди: %2"
 
 #: src/ngjobs.cpp:822 src/ngjobs.cpp:872
 msgid "Show in Dolphin NG"
-msgstr ""
+msgstr "Показать в Dolphin NG"
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
 #: src/views/ngrecentview.cpp:535
 msgid "Today"
-msgstr ""
+msgstr "Сегодня"
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
 #: src/views/ngrecentview.cpp:535
 msgid "Yesterday"
-msgstr ""
+msgstr "Вчера"
 
 #: src/ngjobs.cpp:892
 msgid "No quick action has ended yet: they will be listed here."
-msgstr ""
+msgstr "Ещё ни одно быстрое действие не завершилось: они будут перечислены здесь."
 
 #: src/ngjobs.cpp:893
 msgid "Nothing in the history matches."
-msgstr ""
+msgstr "В журнале ничего не найдено."
 
 #: src/panels/information/nginfoview.cpp:216
 msgid "Open large"
-msgstr ""
+msgstr "Открыть крупно"
 
 #: src/panels/information/nginfoview.cpp:238
 msgid "Zoom in (or the wheel)"
-msgstr ""
+msgstr "Увеличить (или колесо мыши)"
 
 #: src/panels/information/nginfoview.cpp:775
 msgid "empty"
-msgstr ""
+msgstr "пусто"
 
 #: src/panels/information/nginfoview.cpp:775
 #, qt-format
 msgid "%1 item"
 msgid_plural "%1 items"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 объект"
+msgstr[1] "%1 объекта"
+msgstr[2] "%1 объектов"
 
 #: src/panels/information/nginfoview.cpp:776
 #: src/panels/information/nginfoview.cpp:1335
@@ -1092,17 +1093,17 @@ msgstr[2] ""
 #, qt-format
 msgid "%1 file"
 msgid_plural "%1 files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 файл"
+msgstr[1] "%1 файла"
+msgstr[2] "%1 файлов"
 
 #: src/panels/information/nginfoview.cpp:1284
 #, qt-format
 msgid "%1 line"
 msgid_plural "%1 lines"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 строка"
+msgstr[1] "%1 строки"
+msgstr[2] "%1 строк"
 
 #: src/panels/information/nginfoview.cpp:1337
 #: src/panels/information/nginfoview.cpp:2553
@@ -1110,117 +1111,117 @@ msgstr[2] ""
 #, qt-format
 msgid "%1 folder"
 msgid_plural "%1 folders"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 папка"
+msgstr[1] "%1 папки"
+msgstr[2] "%1 папок"
 
 #: src/panels/information/nginfoview.cpp:1346
 #, qt-format
 msgid " · %1% less"
-msgstr ""
+msgstr " · на %1% меньше"
 
 #: src/panels/information/nginfoview.cpp:1597
 #, qt-format
 msgid "%1 other kinds"
-msgstr ""
+msgstr "Других видов: %1"
 
 #: src/panels/information/nginfoview.cpp:1754
 #: src/panels/information/nginfoview.cpp:2154
 msgid "Quick actions"
-msgstr ""
+msgstr "Быстрые действия"
 
 #: src/panels/information/nginfoview.cpp:1822
 #: src/panels/information/nginfoview.cpp:1832
 msgid "Copy the name"
-msgstr ""
+msgstr "Копировать имя"
 
 #: src/panels/information/nginfoview.cpp:1829
 msgid "Copied"
-msgstr ""
+msgstr "Скопировано"
 
 #: src/panels/information/nginfoview.cpp:1923
 #: src/panels/information/nginfoview.cpp:2681
 msgid "Downloaded from"
-msgstr ""
+msgstr "Загружено с"
 
 #: src/panels/information/nginfoview.cpp:1938
 #, qt-format
 msgid "%1 of 5"
-msgstr ""
+msgstr "%1 из 5"
 
 #: src/panels/information/nginfoview.cpp:1973
 msgid "Select it in the folder"
-msgstr ""
+msgstr "Выделить в папке"
 
 #: src/panels/information/nginfoview.cpp:1996
 msgid "Open this folder"
-msgstr ""
+msgstr "Открыть эту папку"
 
 #: src/panels/information/nginfoview.cpp:2011
 msgid "Rating"
-msgstr ""
+msgstr "Оценка"
 
 #: src/panels/information/nginfoview.cpp:2013
 msgid "Tags"
-msgstr ""
+msgstr "Метки"
 
 #: src/panels/information/nginfoview.cpp:2016
 msgid "Tagged inside"
-msgstr ""
+msgstr "Метки внутри"
 
 #: src/panels/information/nginfoview.cpp:2134
 msgid "Pinned to the top: click to unpin them"
-msgstr ""
+msgstr "Закреплены наверху: щёлкните, чтобы открепить"
 
 #: src/panels/information/nginfoview.cpp:2135
 msgid "Pinned to the top: click to unpin it"
-msgstr ""
+msgstr "Закреплено наверху: щёлкните, чтобы открепить"
 
 #: src/panels/information/nginfoview.cpp:2185
 msgid "More actions"
-msgstr ""
+msgstr "Другие действия"
 
 #: src/panels/information/nginfoview.cpp:2541
 msgid "Folder · counting…"
-msgstr ""
+msgstr "Папка · подсчёт…"
 
 #: src/panels/information/nginfoview.cpp:2587
 msgctxt "date of a file"
 msgid "Created"
-msgstr ""
+msgstr "Создан"
 
 #: src/panels/information/nginfoview.cpp:2590
 msgctxt "date of a file"
 msgid "Modified"
-msgstr ""
+msgstr "Изменён"
 
 #: src/panels/information/nginfoview.cpp:2593
 msgctxt "date of a file"
 msgid "Opened"
-msgstr ""
+msgstr "Открыт"
 
 #: src/panels/information/nginfoview.cpp:2660
 #, qt-format
 msgid "%1 item inside has this tag"
 msgid_plural "%1 items inside have this tag"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Эта метка есть у %1 объекта внутри"
+msgstr[1] "Эта метка есть у %1 объектов внутри"
+msgstr[2] "Эта метка есть у %1 объектов внутри"
 
 #: src/panels/information/nginfoview.cpp:2674
 #: src/panels/information/nginfoview.cpp:2680
 msgid "Made from"
-msgstr ""
+msgstr "Создан из"
 
 #: src/panels/information/nginfoview.cpp:2674
 #: src/panels/information/nginfoview.cpp:2680
 msgid " · from"
-msgstr ""
+msgstr " · из"
 
 #: src/panels/information/nginfoview.cpp:2675
 #: src/panels/information/nginfoview.cpp:2682
 msgid " (no longer there)"
-msgstr ""
+msgstr " (больше не существует)"
 
 #: src/panels/information/nginfoview.cpp:2677
 #, qt-format
@@ -1228,371 +1229,375 @@ msgid ""
 "%1\n"
 "Click to select it"
 msgstr ""
+"%1\n"
+"Щёлкните, чтобы выделить"
 
 #: src/panels/information/nginfoview.cpp:2687
 msgid "Camera"
-msgstr ""
+msgstr "Камера"
 
 #: src/panels/information/nginfoview.cpp:2688
 msgid "Artist"
-msgstr ""
+msgstr "Исполнитель"
 
 #: src/panels/information/nginfoview.cpp:2689
 msgid "Author"
-msgstr ""
+msgstr "Автор"
 
 #: src/panels/information/nginfoview.cpp:2690
 msgid "Made with"
-msgstr ""
+msgstr "Создано в"
 
 #: src/panels/information/nginfoview.cpp:2700
 msgid "Changed last"
-msgstr ""
+msgstr "Последнее изменение"
 
 #: src/panels/information/nginfoview.cpp:2723
 msgctxt "what it is"
 msgid "folder"
-msgstr ""
+msgstr "папка"
 
 #: src/panels/information/nginfoview.cpp:2724
 #, qt-format
 msgid "folder · changed %1"
-msgstr ""
+msgstr "папка · изменена %1"
 
 #: src/panels/information/nginfoview.cpp:2724
 #, qt-format
 msgid "changed %1"
-msgstr ""
+msgstr "изменён %1"
 
 #: src/panels/information/nginfoview.cpp:2764
 #, qt-format
 msgid "Remove the tag “%1”"
-msgstr ""
+msgstr "Удалить метку «%1»"
 
 #: src/panels/information/nginfoview.cpp:2783
 msgid "+ tag"
-msgstr ""
+msgstr "+ метка"
 
 #: src/panels/information/nginfoview.cpp:2798
 msgid "New tag"
-msgstr ""
+msgstr "Новая метка"
 
 #: src/panels/information/nginfoview.cpp:2798
 msgid "Tag:"
-msgstr ""
+msgstr "Метка:"
 
 #: src/panels/information/nginfoview.cpp:2814
 msgid "Tags cannot be kept on this file: its file system does not hold them."
-msgstr ""
+msgstr "Для этого файла нельзя сохранить метки: его файловая система их не поддерживает."
 
 #: src/panels/information/nginfoview.cpp:2829
 msgid "Working on it…"
-msgstr ""
+msgstr "Обрабатывается…"
 
 #: src/panels/information/nginfoview.cpp:2865
 #, qt-format
 msgid "%1 item selected"
 msgid_plural "%1 items selected"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Выделен %1 объект"
+msgstr[1] "Выделено %1 объекта"
+msgstr[2] "Выделено %1 объектов"
 
 #: src/panels/information/nginfoview.cpp:2870
 #, qt-format
 msgid " and %1 folder"
 msgid_plural " and %1 folders"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] " и %1 папка"
+msgstr[1] " и %1 папки"
+msgstr[2] " и %1 папок"
 
 #: src/panels/information/nginfoview.cpp:2883
 msgid "audio or video"
 msgid_plural "audio and video"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "аудио или видео"
+msgstr[1] "аудио и видео"
+msgstr[2] "аудио и видео"
 
 #: src/panels/information/nginfoview.cpp:2897
 msgid "items"
-msgstr ""
+msgstr "объектов"
 
 #: src/panels/information/ngrecentoverview.cpp:631
 msgid "Nothing in the list for this day."
-msgstr ""
+msgstr "За этот день в списке ничего нет."
 
 #: src/panels/information/ngrecentoverview.cpp:635
 #, qt-format
 msgid "%1 file changed"
 msgid_plural "%1 files changed"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Изменён %1 файл"
+msgstr[1] "Изменено %1 файла"
+msgstr[2] "Изменено %1 файлов"
 
 #: src/panels/information/ngrecentoverview.cpp:637
 #, qt-format
 msgid "%1 new, %2 modified"
-msgstr ""
+msgstr "новых: %1, изменённых: %2"
 
 #: src/panels/information/ngrecentoverview.cpp:647
 #, qt-format
 msgid "Mostly in %1 and %2"
-msgstr ""
+msgstr "В основном в %1 и %2"
 
 #: src/panels/information/ngrecentoverview.cpp:648
 #, qt-format
 msgid "In %1"
-msgstr ""
+msgstr "В %1"
 
 #: src/panels/information/ngrecentoverview.cpp:675
 msgid "You were working on"
-msgstr ""
+msgstr "Вы работали над"
 
 #: src/panels/information/ngrecentoverview.cpp:719
 #, qt-format
 msgid "%1 file today"
 msgid_plural "%1 files today"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 файл сегодня"
+msgstr[1] "%1 файла сегодня"
+msgstr[2] "%1 файлов сегодня"
 
 #: src/panels/information/ngrecentoverview.cpp:809
 msgid "The files you came back to most, in 7 days"
-msgstr ""
+msgstr "Файлы, к которым вы чаще всего возвращались за 7 дней"
 
 #: src/panels/information/ngrecentoverview.cpp:822
 #, qt-format
 msgid "%1 time"
 msgid_plural "%1 times"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 раз"
+msgstr[1] "%1 раза"
+msgstr[2] "%1 раз"
 
 #: src/panels/information/ngrecentoverview.cpp:846
 msgid "These figures come from the list. With the real-time service (ng-fsevents) the calendar counts every file of two weeks and says which ones you came back to most."
-msgstr ""
+msgstr "Эти данные взяты из списка. Со службой реального времени (ng-fsevents) календарь учитывает все файлы за две недели и показывает, к каким вы возвращались чаще всего."
 
 #: src/panels/information/ngrecentoverview.cpp:864
 #, qt-format
 msgid "%1 change today"
 msgid_plural "%1 changes today"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1 изменение сегодня"
+msgstr[1] "%1 изменения сегодня"
+msgstr[2] "%1 изменений сегодня"
 
 #: src/settings/dolphinsettingsdialog.cpp:109
 msgid "NG quick actions"
-msgstr ""
+msgstr "Быстрые действия NG"
 
 #: src/settings/ng/ngactionspage.cpp:205
 msgid "Running"
-msgstr ""
+msgstr "Выполнение"
 
 #: src/settings/ng/ngactionspage.cpp:212
 msgid "The others wait in the queue."
-msgstr ""
+msgstr "Остальные ждут в очереди."
 
 #: src/settings/ng/ngactionspage.cpp:213
 msgid "Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue."
-msgstr ""
+msgstr "Выключено: все действия запускаются сразу, параллельно. Включено: новое действие ждёт завершения текущего; очередь показывает кнопка заданий в заголовке окна."
 
 #: src/settings/ng/ngactionspage.cpp:217
 msgid "Day"
-msgstr ""
+msgstr "День"
 
 #: src/settings/ng/ngactionspage.cpp:217
 msgid "Action"
-msgstr ""
+msgstr "Действие"
 
 #: src/settings/ng/ngactionspage.cpp:223
 msgid "Job history grouped by"
-msgstr ""
+msgstr "Группировать журнал заданий по критерию"
 
 #: src/settings/ng/ngactionspage.cpp:224
 msgid "How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view."
-msgstr ""
+msgstr "Как просмотр заданий (кнопка заданий в заголовке окна) группирует завершённые. Тот же выбор есть в самом просмотре."
 
 #: src/settings/ng/ngactionspage.cpp:235
 msgid "On a card:"
-msgstr ""
+msgstr "На карточке:"
 
 #: src/settings/ng/ngactionspage.cpp:241
 msgid "The pill shows the first action with its name, then the applications and “Open with”, then the other actions of the kind, then cut, copy and pin. Drag to change the order; the check switches one off."
-msgstr ""
+msgstr "На кнопке показано первое действие с названием, затем приложения и «Открыть с помощью», затем остальные действия для этого вида, затем «Вырезать», «Копировать» и «Закрепить». Перетаскивайте, чтобы изменить порядок; флажок отключает действие."
 
 #: src/settings/ng/ngactionspage.cpp:256
 msgid "Kinds"
-msgstr ""
+msgstr "Виды"
 
 #: src/settings/ng/ngactionspage.cpp:262
 msgid "Custom kind…"
-msgstr ""
+msgstr "Свой вид…"
 
 #: src/settings/ng/ngactionspage.cpp:263
 msgid "By extension or type: *.md, text/markdown"
-msgstr ""
+msgstr "По расширению или типу: *.md, text/markdown"
 
 #: src/settings/ng/ngactionspage.cpp:279
 msgid "Add"
-msgstr ""
+msgstr "Добавить"
 
 #: src/settings/ng/ngactionspage.cpp:281
 msgid "A command…"
-msgstr ""
+msgstr "Команда…"
 
 #: src/settings/ng/ngactionspage.cpp:282
 msgid "From a service menu…"
-msgstr ""
+msgstr "Из меню служб…"
 
 #: src/settings/ng/ngactionspage.cpp:283
 msgid "An application…"
-msgstr ""
+msgstr "Приложение…"
 
 #: src/settings/ng/ngactionspage.cpp:300
 msgid "Name:"
-msgstr ""
+msgstr "Название:"
 
 #: src/settings/ng/ngactionspage.cpp:304
 msgid "Icon:"
-msgstr ""
+msgstr "Значок:"
 
 #: src/settings/ng/ngactionspage.cpp:310
 msgid "Command:"
-msgstr ""
+msgstr "Команда:"
 
 #: src/settings/ng/ngactionspage.cpp:315
 msgid "the file"
-msgstr ""
+msgstr "файл"
 
 #: src/settings/ng/ngactionspage.cpp:316
 msgid "its name without the extension"
-msgstr ""
+msgstr "его имя без расширения"
 
 #: src/settings/ng/ngactionspage.cpp:317
 msgid "the extension"
-msgstr ""
+msgstr "расширение"
 
 #: src/settings/ng/ngactionspage.cpp:318
 msgid "its folder"
-msgstr ""
+msgstr "его папка"
 
 #: src/settings/ng/ngactionspage.cpp:319
 msgid "what was picked in the menu below"
-msgstr ""
+msgstr "выбранное в меню ниже"
 
 #: src/settings/ng/ngactionspage.cpp:335
 msgid "Optional: a small menu on the pill; what is picked goes in {choice}"
-msgstr ""
+msgstr "Необязательно: небольшое меню на кнопке; выбранное подставляется вместо {choice}"
 
 #: src/settings/ng/ngactionspage.cpp:337
 msgid "Menu:"
-msgstr ""
+msgstr "Меню:"
 
 #: src/settings/ng/ngactionspage.cpp:339
 msgid "Main (first, with its name)"
-msgstr ""
+msgstr "Основное (первое, с названием)"
 
 #: src/settings/ng/ngactionspage.cpp:341
 msgid "Ask before running it"
-msgstr ""
+msgstr "Спрашивать перед запуском"
 
 #: src/settings/ng/ngactionspage.cpp:343
 msgid "Runs with sh, without a terminal, in the folder of the file. What it makes next to the file, named after it, appears beside it with the work's progress, as for the built-in actions."
-msgstr ""
+msgstr "Выполняется через sh, без терминала, в папке файла. Всё, что создаётся рядом с файлом и названо по его имени, появляется возле него с ходом выполнения, как у встроенных действий."
 
 #: src/settings/ng/ngactionspage.cpp:351
 msgid "A built-in action: it can be moved and switched off. To change it, make a copy of your own."
-msgstr ""
+msgstr "Встроенное действие: его можно переместить и отключить. Чтобы изменить его, создайте свою копию."
 
 #: src/settings/ng/ngactionspage.cpp:357
 msgid "Make a copy to change"
-msgstr ""
+msgstr "Создать копию для изменения"
 
 #: src/settings/ng/ngactionspage.cpp:358 src/views/dolphinview.cpp:225
 msgid "Delete"
-msgstr ""
+msgstr "Удалить"
 
 #: src/settings/ng/ngactionspage.cpp:409
 msgid "New action"
-msgstr ""
+msgstr "Новое действие"
 
 #: src/settings/ng/ngactionspage.cpp:592
 #, qt-format
 msgid "Actions: %1"
-msgstr ""
+msgstr "Действия: %1"
 
 #: src/settings/ng/ngactionspage.cpp:612
 msgid "main"
-msgstr ""
+msgstr "основное"
 
 #: src/settings/ng/ngactionspage.cpp:615
 msgid "yours"
-msgstr ""
+msgstr "ваше"
 
 #: src/settings/ng/ngactionspage.cpp:643
 msgid "Your action"
-msgstr ""
+msgstr "Ваше действие"
 
 #: src/settings/ng/ngactionspage.cpp:643
 msgid "Built-in action"
-msgstr ""
+msgstr "Встроенное действие"
 
 #: src/settings/ng/ngactionspage.cpp:800
 msgid "No service menu is installed"
-msgstr ""
+msgstr "Меню служб не установлены"
 
 #: src/settings/ng/ngactionspage.cpp:834
 msgid "Custom kind"
-msgstr ""
+msgstr "Свой вид"
 
 #: src/settings/ng/ngactionspage.cpp:835
 msgid ""
 "Files by extension or by type, several separated by “;”:\n"
 "*.md; *.markdown   or   text/markdown"
 msgstr ""
+"Файлы по расширению или типу, несколько значений разделяются знаком «;»:\n"
+"*.md; *.markdown   или   text/markdown"
 
 #: src/settings/ng/ngsettingspage.cpp:1028
 msgid "A sketch of the window with the choices of the page. Nothing changes until you apply."
-msgstr ""
+msgstr "Эскиз окна с параметрами этой страницы. Ничего не изменится, пока вы не нажмёте «Применить»."
 
 #: src/settings/ng/ngsettingspage.cpp:1056
 msgid "Breeze NG settings…"
-msgstr ""
+msgstr "Параметры Breeze NG…"
 
 #: src/settings/ng/ngsettingspage.cpp:1057
 msgid "Widget style, window decoration and the Aurora lights"
-msgstr ""
+msgstr "Стиль виджетов, оформление окон и свет Aurora"
 
 #: src/settings/ng/ngsettingspage.cpp:1191
 msgid "Getting started"
-msgstr ""
+msgstr "Начало работы"
 
 #: src/settings/ng/ngsettingspage.cpp:1192
 msgid "Three starting points. A look changes only what is listed under its tile: everything else on these pages stays as it is."
-msgstr ""
+msgstr "Три отправные точки. Оформление меняет только то, что перечислено под его плиткой: всё остальное на этих страницах остаётся прежним."
 
 #: src/settings/ng/ngsettingspage.cpp:1194
 msgid "Start from a look"
-msgstr ""
+msgstr "Начать с готового оформления"
 
 #: src/settings/ng/ngsettingspage.cpp:1194
 msgid "You can adjust anything before applying."
-msgstr ""
+msgstr "Перед применением можно изменить что угодно."
 
 #: src/settings/ng/ngsettingspage.cpp:1201
 msgid "Classic"
-msgstr ""
+msgstr "Классическое"
 
 #: src/settings/ng/ngsettingspage.cpp:1201
 msgid "Close to Dolphin: columns, stripes, icons"
-msgstr ""
+msgstr "Близко к Dolphin: столбцы, полосы, значки"
 
 #: src/settings/ng/ngsettingspage.cpp:1202
 msgid "Card rows, sidebar without glass"
-msgstr ""
+msgstr "Строки-карточки, боковая панель без стекла"
 
 #: src/settings/ng/ngsettingspage.cpp:1203
 msgid "Glass sidebar, type as card background"
-msgstr ""
+msgstr "Стеклянная боковая панель, тип как фон карточки"
 
 #: src/settings/ng/ngsettingspage.cpp:1215
 msgid ""
@@ -1601,6 +1606,10 @@ msgid ""
 "Icons view: plain\n"
 "Cards: type icon"
 msgstr ""
+"Боковая панель: простая, диски обычным разделом, без фильтров\n"
+"Строки: столбцы, полосы, обычные значки\n"
+"Вид «Значки»: простой\n"
+"Карточки: значок типа"
 
 #: src/settings/ng/ngsettingspage.cpp:1217
 msgid ""
@@ -1609,6 +1618,10 @@ msgid ""
 "Icons view: dark tiles\n"
 "Cards: type icon"
 msgstr ""
+"Боковая панель: простая, диски обычным разделом, фильтры\n"
+"Строки: в две линии, карточки, знаки типа\n"
+"Вид «Значки»: тёмные плитки\n"
+"Карточки: значок типа"
 
 #: src/settings/ng/ngsettingspage.cpp:1219
 msgid ""
@@ -1617,514 +1630,518 @@ msgid ""
 "Icons view: dark tiles\n"
 "Cards: type as background"
 msgstr ""
+"Боковая панель: стеклянная, диски блоками, фильтры\n"
+"Строки: в две линии, карточки, знаки типа\n"
+"Вид «Значки»: тёмные плитки\n"
+"Карточки: тип как фон"
 
 #: src/settings/ng/ngsettingspage.cpp:1233
 msgid "Default view"
-msgstr ""
+msgstr "Вид по умолчанию"
 
 #: src/settings/ng/ngsettingspage.cpp:1234
 msgid "Every folder remembers its own view"
-msgstr ""
+msgstr "Каждая папка запоминает свой вид"
 
 #: src/settings/ng/ngsettingspage.cpp:1235
 msgid "Sorting, groups, look of the cards."
-msgstr ""
+msgstr "Сортировка, группы, оформление карточек."
 
 #: src/settings/ng/ngsettingspage.cpp:1236
 msgid "A folder with a view of its own shows \"This folder's view\" in the bar: a click goes back to the default view."
-msgstr ""
+msgstr "Для папки с собственным видом на панели показано «Вид этой папки»: щелчок возвращает вид по умолчанию."
 
 #: src/settings/ng/ngsettingspage.cpp:1241
 msgid "At start-up"
-msgstr ""
+msgstr "При запуске"
 
 #: src/settings/ng/ngsettingspage.cpp:1242
 msgid "Folders and tabs of last time"
-msgstr ""
+msgstr "Папки и вкладки прошлого сеанса"
 
 #: src/settings/ng/ngsettingspage.cpp:1242
 msgid "The home folder"
-msgstr ""
+msgstr "Домашняя папка"
 
 #: src/settings/ng/ngsettingspage.cpp:1243
 msgid "…and the files that were selected"
-msgstr ""
+msgstr "…и выделенные файлы"
 
 #: src/settings/ng/ngsettingspage.cpp:1244
 msgid "General look"
-msgstr ""
+msgstr "Общее оформление"
 
 #: src/settings/ng/ngsettingspage.cpp:1244
 msgid "Transparency, lights and colours are set in Breeze NG."
-msgstr ""
+msgstr "Прозрачность, свет и цвета настраиваются в Breeze NG."
 
 #: src/settings/ng/ngsettingspage.cpp:1246
 msgid "Open…"
-msgstr ""
+msgstr "Открыть…"
 
 #: src/settings/ng/ngsettingspage.cpp:1248
 msgid "Breeze NG settings"
-msgstr ""
+msgstr "Параметры Breeze NG"
 
 #: src/settings/ng/ngsettingspage.cpp:1249
 msgid "Breeze NG is not installed."
-msgstr ""
+msgstr "Breeze NG не установлен."
 
 #: src/settings/ng/ngsettingspage.cpp:1250
 msgid "Widget style, window decoration and the Aurora lights."
-msgstr ""
+msgstr "Стиль виджетов, оформление окон и свет Aurora."
 
 #: src/settings/ng/ngsettingspage.cpp:1254
 msgid "Changes take effect as soon as they are applied. A DOLPHIN_NG_… variable set at start-up wins: the matching choice is disabled."
-msgstr ""
+msgstr "Изменения вступают в силу сразу после применения. Переменная DOLPHIN_NG_…, заданная при запуске, имеет приоритет: соответствующий параметр недоступен."
 
 #: src/settings/ng/ngsettingspage.cpp:1260
 msgid "Backdrop, edge and sections of the panel on the left."
-msgstr ""
+msgstr "Фон, край и разделы панели слева."
 
 #: src/settings/ng/ngsettingspage.cpp:1264
 msgid "Backdrop of the panel"
-msgstr ""
+msgstr "Фон панели"
 
 #: src/settings/ng/ngsettingspage.cpp:1268
 msgid "Plain"
-msgstr ""
+msgstr "Простой"
 
 #: src/settings/ng/ngsettingspage.cpp:1269
 msgid "Blurred image"
-msgstr ""
+msgstr "Размытое изображение"
 
 #: src/settings/ng/ngsettingspage.cpp:1270
 msgid "Animated gradient"
-msgstr ""
+msgstr "Анимированный градиент"
 
 #: src/settings/ng/ngsettingspage.cpp:1271
 msgid "Real desktop blur"
-msgstr ""
+msgstr "Настоящее размытие рабочего стола"
 
 #: src/settings/ng/ngsettingspage.cpp:1290
 msgid "How much shows"
-msgstr ""
+msgstr "Степень прозрачности"
 
 #: src/settings/ng/ngsettingspage.cpp:1290
 msgid "With any glass backdrop."
-msgstr ""
+msgstr "Для любого стеклянного фона."
 
 #: src/settings/ng/ngsettingspage.cpp:1291
 msgid "How much of what is behind the panel shows through it."
-msgstr ""
+msgstr "Насколько сквозь панель видно то, что за ней."
 
 #: src/settings/ng/ngsettingspage.cpp:1292
 msgid "Blur (whole desktop)"
-msgstr ""
+msgstr "Размытие (весь рабочий стол)"
 
 #: src/settings/ng/ngsettingspage.cpp:1293
 msgid "The compositor's own: every blurred window changes with it."
-msgstr ""
+msgstr "Размытие самого диспетчера окон: вместе с ним меняются все размытые окна."
 
 #: src/settings/ng/ngsettingspage.cpp:1294
 msgid "The blur strength of the compositor (KWin's Blur or Better Blur effect). It is a desktop setting: every blurred window changes with it."
-msgstr ""
+msgstr "Сила размытия диспетчера окон (эффект KWin «Размытие» или Better Blur). Это параметр рабочего стола: меняются все размытые окна."
 
 #: src/settings/ng/ngsettingspage.cpp:1297
 msgid "Image and gradient"
-msgstr ""
+msgstr "Изображение и градиент"
 
 #: src/settings/ng/ngsettingspage.cpp:1297
 msgid "What the chosen backdrop is made of."
-msgstr ""
+msgstr "Из чего состоит выбранный фон."
 
 #: src/settings/ng/ngsettingspage.cpp:1300
 msgid "Desktop wallpaper"
-msgstr ""
+msgstr "Обои рабочего стола"
 
 #: src/settings/ng/ngsettingspage.cpp:1302
 msgid "Image"
-msgstr ""
+msgstr "Изображение"
 
 #: src/settings/ng/ngsettingspage.cpp:1302
 msgid "Empty: the wallpaper of each screen."
-msgstr ""
+msgstr "Пусто: обои каждого экрана."
 
 #: src/settings/ng/ngsettingspage.cpp:1303
 msgid "Image shown, blurred, behind the sidebar."
-msgstr ""
+msgstr "Изображение, которое показано размытым за боковой панелью."
 
 #: src/settings/ng/ngsettingspage.cpp:1304
 msgid "Blur of the image"
-msgstr ""
+msgstr "Размытие изображения"
 
 #: src/settings/ng/ngsettingspage.cpp:1305
 msgid "The image moves slowly"
-msgstr ""
+msgstr "Изображение медленно движется"
 
 #: src/settings/ng/ngsettingspage.cpp:1305
 msgid "Zoom and pan."
-msgstr ""
+msgstr "Масштаб и сдвиг."
 
 #: src/settings/ng/ngsettingspage.cpp:1307
 msgid "Animation"
-msgstr ""
+msgstr "Анимация"
 
 #: src/settings/ng/ngsettingspage.cpp:1307
 msgid "Flowing gradient"
-msgstr ""
+msgstr "Текучий градиент"
 
 #: src/settings/ng/ngsettingspage.cpp:1307
 msgid "Blobs (lava lamp)"
-msgstr ""
+msgstr "Пузыри (лавовая лампа)"
 
 #: src/settings/ng/ngsettingspage.cpp:1309
 msgid "Colours"
-msgstr ""
+msgstr "Цвета"
 
 #: src/settings/ng/ngsettingspage.cpp:1310
 msgid "Teal, amber, indigo"
-msgstr ""
+msgstr "Бирюзовый, янтарный, индиго"
 
 #: src/settings/ng/ngsettingspage.cpp:1310
 msgid "From the wallpaper"
-msgstr ""
+msgstr "Из обоев"
 
 #: src/settings/ng/ngsettingspage.cpp:1310
 msgid "Custom"
-msgstr ""
+msgstr "Свои"
 
 #: src/settings/ng/ngsettingspage.cpp:1319
 msgid "Custom colours"
-msgstr ""
+msgstr "Свои цвета"
 
 #: src/settings/ng/ngsettingspage.cpp:1320
 msgid "Size of the colour areas"
-msgstr ""
+msgstr "Размер цветовых областей"
 
 #: src/settings/ng/ngsettingspage.cpp:1321
 msgid "Speed of the motion"
-msgstr ""
+msgstr "Скорость движения"
 
 #: src/settings/ng/ngsettingspage.cpp:1323
 msgid "Edge of the panel"
-msgstr ""
+msgstr "Край панели"
 
 #: src/settings/ng/ngsettingspage.cpp:1323
 msgid "The edge is not drawn with Breeze NG Aurora."
-msgstr ""
+msgstr "С Breeze NG Aurora край не рисуется."
 
 #: src/settings/ng/ngsettingspage.cpp:1326
 msgid "Diagonal"
-msgstr ""
+msgstr "Диагональный"
 
 #: src/settings/ng/ngsettingspage.cpp:1326
 msgid "Thin line"
-msgstr ""
+msgstr "Тонкая линия"
 
 #: src/settings/ng/ngsettingspage.cpp:1326
 msgid "Bevel"
-msgstr ""
+msgstr "Фаска"
 
 #: src/settings/ng/ngsettingspage.cpp:1327
 msgid "Glow"
-msgstr ""
+msgstr "Свечение"
 
 #: src/settings/ng/ngsettingspage.cpp:1327
 msgid "Light from above"
-msgstr ""
+msgstr "Свет сверху"
 
 #: src/settings/ng/ngsettingspage.cpp:1328
 msgid "Sidebar and Information panel against the window's edges"
-msgstr ""
+msgstr "Боковая панель и панель сведений вплотную к краям окна"
 
 #: src/settings/ng/ngsettingspage.cpp:1329
 msgid "An opaque card in place of the glass"
-msgstr ""
+msgstr "Непрозрачная карточка вместо стекла"
 
 #: src/settings/ng/ngsettingspage.cpp:1330
 msgid "In place of the real desktop blur; the image and the gradient stay."
-msgstr ""
+msgstr "Вместо настоящего размытия рабочего стола; изображение и градиент остаются."
 
 #: src/settings/ng/ngsettingspage.cpp:1331
 msgid "The panel keeps its rounded card, in the colour of the fields, with nothing showing through (as with Breeze NG Soft)."
-msgstr ""
+msgstr "Панель сохраняет скруглённую карточку цвета полей ввода, сквозь неё ничего не видно (как в Breeze NG Soft)."
 
 #: src/settings/ng/ngsettingspage.cpp:1333
 msgid "Sections"
-msgstr ""
+msgstr "Разделы"
 
 #: src/settings/ng/ngsettingspage.cpp:1334
 msgid "Drag them into their order: what is above the places stays at the top of the panel, what is below at its foot. The check shows or hides a section."
-msgstr ""
+msgstr "Перетащите их в нужном порядке: то, что выше точек входа, остаётся вверху панели, то, что ниже, — внизу. Флажок показывает или скрывает раздел."
 
 #: src/settings/ng/ngsettingspage.cpp:1356
 msgid "The sections below the places come right after them"
-msgstr ""
+msgstr "Разделы ниже точек входа следуют сразу за ними"
 
 #: src/settings/ng/ngsettingspage.cpp:1357
 msgid "Off: they are at the foot of the panel."
-msgstr ""
+msgstr "Выключено: они находятся внизу панели."
 
 #: src/settings/ng/ngsettingspage.cpp:1362
 msgid "Disks and partitions"
-msgstr ""
+msgstr "Диски и разделы"
 
 #: src/settings/ng/ngsettingspage.cpp:1364
 msgid "How they are shown"
-msgstr ""
+msgstr "Как они показаны"
 
 #: src/settings/ng/ngsettingspage.cpp:1364
 msgid "Hidden: the removable ones stay."
-msgstr ""
+msgstr "Скрыты: съёмные остаются."
 
 #: src/settings/ng/ngsettingspage.cpp:1365
 msgid "Boxes with their usage"
-msgstr ""
+msgstr "Блоки с заполнением"
 
 #: src/settings/ng/ngsettingspage.cpp:1365
 msgid "Classic section"
-msgstr ""
+msgstr "Обычный раздел"
 
 #: src/settings/ng/ngsettingspage.cpp:1365
 msgid "Hidden"
-msgstr ""
+msgstr "Скрыты"
 
 #: src/settings/ng/ngsettingspage.cpp:1372
 msgid "Which ones to show"
-msgstr ""
+msgstr "Какие показывать"
 
 #: src/settings/ng/ngsettingspage.cpp:1372
 msgid "It holds for the Open/Save window too."
-msgstr ""
+msgstr "Действует и в окне открытия и сохранения."
 
 #: src/settings/ng/ngsettingspage.cpp:1376
 msgid "Window and tabs"
-msgstr ""
+msgstr "Окно и вкладки"
 
 #: src/settings/ng/ngsettingspage.cpp:1377
 msgid "Where the tabs and the window's buttons are."
-msgstr ""
+msgstr "Где находятся вкладки и кнопки окна."
 
 #: src/settings/ng/ngsettingspage.cpp:1381
 msgid "In the title bar"
-msgstr ""
+msgstr "В заголовке окна"
 
 #: src/settings/ng/ngsettingspage.cpp:1381
 msgid "After the sidebar button"
-msgstr ""
+msgstr "После кнопки боковой панели"
 
 #: src/settings/ng/ngsettingspage.cpp:1382
 msgid "Above the location bar"
-msgstr ""
+msgstr "Над адресной строкой"
 
 #: src/settings/ng/ngsettingspage.cpp:1382
 msgid "Under the system's title bar"
-msgstr ""
+msgstr "Под системным заголовком окна"
 
 #: src/settings/ng/ngsettingspage.cpp:1383
 msgid "Above the files"
-msgstr ""
+msgstr "Над файлами"
 
 #: src/settings/ng/ngsettingspage.cpp:1383
 msgid "As in Dolphin"
-msgstr ""
+msgstr "Как в Dolphin"
 
 #: src/settings/ng/ngsettingspage.cpp:1384
 msgid "Bar"
-msgstr ""
+msgstr "Панель"
 
 #: src/settings/ng/ngsettingspage.cpp:1384
 msgid "For the windows opened from now on."
-msgstr ""
+msgstr "Для окон, открытых после изменения."
 
 #: src/settings/ng/ngsettingspage.cpp:1385
 msgid "Window buttons on the left"
-msgstr ""
+msgstr "Кнопки окна слева"
 
 #: src/settings/ng/ngsettingspage.cpp:1386
 msgid "As on macOS; with the tabs in the title bar."
-msgstr ""
+msgstr "Как в macOS; когда вкладки в заголовке окна."
 
 #: src/settings/ng/ngsettingspage.cpp:1387
 msgid "Names beside New Folder and Split"
-msgstr ""
+msgstr "Подписи у кнопок «Новая папка» и «Разделить»"
 
 #: src/settings/ng/ngsettingspage.cpp:1388
 msgid "On the right of the sort bar."
-msgstr ""
+msgstr "Справа на панели сортировки."
 
 #: src/settings/ng/ngsettingspage.cpp:1391
 msgid "Window buttons in the style of the theme"
-msgstr ""
+msgstr "Кнопки окна в стиле темы"
 
 #: src/settings/ng/ngsettingspage.cpp:1392
 msgid "Automatic: with every decoration but Breeze NG. Never: Dolphin NG's own buttons."
-msgstr ""
+msgstr "Автоматически: с любым оформлением окон, кроме Breeze NG. Никогда: собственные кнопки Dolphin NG."
 
 #: src/settings/ng/ngsettingspage.cpp:1394
 msgctxt "when it is shown"
 msgid "Automatic"
-msgstr ""
+msgstr "Автоматически"
 
 #: src/settings/ng/ngsettingspage.cpp:1394
 msgid "Always"
-msgstr ""
+msgstr "Всегда"
 
 #: src/settings/ng/ngsettingspage.cpp:1394
 msgid "Never"
-msgstr ""
+msgstr "Никогда"
 
 #: src/settings/ng/ngsettingspage.cpp:1395
 msgid "Information panel"
-msgstr ""
+msgstr "Панель сведений"
 
 #: src/settings/ng/ngsettingspage.cpp:1396
 msgid "Follows the item under the mouse"
-msgstr ""
+msgstr "Следует за объектом под указателем"
 
 #: src/settings/ng/ngsettingspage.cpp:1397
 msgid "Also in the panel's context menu. Off: the panel is about the selected item."
-msgstr ""
+msgstr "Также в контекстном меню панели. Выключено: панель показывает выделенный объект."
 
 #: src/settings/ng/ngsettingspage.cpp:1399
 msgid "Dolphin's Information panel"
-msgstr ""
+msgstr "Панель сведений Dolphin"
 
 #: src/settings/ng/ngsettingspage.cpp:1400
 msgid "The classic one in place of the NG one; it then follows the mouse by Dolphin's own setting."
-msgstr ""
+msgstr "Обычная вместо панели NG; следование за указателем тогда задаётся параметром самого Dolphin."
 
 #: src/settings/ng/ngsettingspage.cpp:1405
 msgid "Rows"
-msgstr ""
+msgstr "Строки"
 
 #: src/settings/ng/ngsettingspage.cpp:1406
 msgid "The list view: the shape of a row, the mark of the file type and what is written in it."
-msgstr ""
+msgstr "Вид списком: форма строки, знак типа файла и то, что в ней написано."
 
 #: src/settings/ng/ngsettingspage.cpp:1408
 msgid "Shape"
-msgstr ""
+msgstr "Форма"
 
 #: src/settings/ng/ngsettingspage.cpp:1409
 msgid "Two-line rows, without columns"
-msgstr ""
+msgstr "Строки в две линии, без столбцов"
 
 #: src/settings/ng/ngsettingspage.cpp:1411
 msgid "Row background"
-msgstr ""
+msgstr "Фон строк"
 
 #: src/settings/ng/ngsettingspage.cpp:1412
 msgctxt "background of the rows"
 msgid "Cards"
-msgstr ""
+msgstr "Карточки"
 
 #: src/settings/ng/ngsettingspage.cpp:1412
 msgctxt "background of the rows: open, without a frame"
 msgid "Open"
-msgstr ""
+msgstr "Открытый"
 
 #: src/settings/ng/ngsettingspage.cpp:1412
 msgid "Line"
-msgstr ""
+msgstr "Линия"
 
 #: src/settings/ng/ngsettingspage.cpp:1412
 msgid "Stripes"
-msgstr ""
+msgstr "Полосы"
 
 #: src/settings/ng/ngsettingspage.cpp:1413
 msgid "Compact rows in the Details view"
-msgstr ""
+msgstr "Компактные строки в виде «Таблица»"
 
 #: src/settings/ng/ngsettingspage.cpp:1414
 #: src/settings/ng/ngsettingspage.cpp:1416
 msgid "Also in the Columns menu of the bar."
-msgstr ""
+msgstr "Также в меню «Столбцы» на панели."
 
 #: src/settings/ng/ngsettingspage.cpp:1415
 msgid "Details view with tiles and coloured rows"
-msgstr ""
+msgstr "Вид «Таблица» с плитками и цветными строками"
 
 #: src/settings/ng/ngsettingspage.cpp:1417
 msgid "Room between the columns"
-msgstr ""
+msgstr "Промежуток между столбцами"
 
 #: src/settings/ng/ngsettingspage.cpp:1418
 msgid "File type mark"
-msgstr ""
+msgstr "Знак типа файла"
 
 #: src/settings/ng/ngsettingspage.cpp:1421
 msgid "Drawing, as on the cards"
-msgstr ""
+msgstr "Рисунок, как на карточках"
 
 #: src/settings/ng/ngsettingspage.cpp:1421
 msgid "Watermark"
-msgstr ""
+msgstr "Водяной знак"
 
 #: src/settings/ng/ngsettingspage.cpp:1421
 msgid "Tile"
-msgstr ""
+msgstr "Плитка"
 
 #: src/settings/ng/ngsettingspage.cpp:1421
 msgid "Pill"
-msgstr ""
+msgstr "Капсула"
 
 #: src/settings/ng/ngsettingspage.cpp:1422
 msgid "Marks only"
-msgstr ""
+msgstr "Только знаки"
 
 #: src/settings/ng/ngsettingspage.cpp:1422
 msgid "Header"
-msgstr ""
+msgstr "Шапка"
 
 #: src/settings/ng/ngsettingspage.cpp:1424
 msgid "Watermark letters"
-msgstr ""
+msgstr "Буквы водяного знака"
 
 #: src/settings/ng/ngsettingspage.cpp:1425
 msgid "Filled and faint"
-msgstr ""
+msgstr "Залитые и бледные"
 
 #: src/settings/ng/ngsettingspage.cpp:1425
 msgid "Outline only"
-msgstr ""
+msgstr "Только контур"
 
 #: src/settings/ng/ngsettingspage.cpp:1425
 msgid "Small label"
-msgstr ""
+msgstr "Небольшая подпись"
 
 #: src/settings/ng/ngsettingspage.cpp:1426
 msgid "Classic icon instead of the mark"
-msgstr ""
+msgstr "Обычный значок вместо знака"
 
 #: src/settings/ng/ngsettingspage.cpp:1427
 msgid "The colour of the type fades into the row"
-msgstr ""
+msgstr "Цвет типа плавно переходит в строку"
 
 #: src/settings/ng/ngsettingspage.cpp:1428
 msgid "Folders take the accent colour"
-msgstr ""
+msgstr "Папки окрашиваются в цвет акцента"
 
 #: src/settings/ng/ngsettingspage.cpp:1429
 msgid "What each row shows"
-msgstr ""
+msgstr "Что показывает каждая строка"
 
 #: src/settings/ng/ngsettingspage.cpp:1430
 msgid "Days elapsed, under the date"
-msgstr ""
+msgstr "Сколько дней прошло, под датой"
 
 #: src/settings/ng/ngsettingspage.cpp:1431
 msgid "Created and modified, with the days elapsed"
-msgstr ""
+msgstr "Даты создания и изменения и сколько дней прошло"
 
 #: src/settings/ng/ngsettingspage.cpp:1432
 msgid "Quick actions on the row under the mouse"
-msgstr ""
+msgstr "Быстрые действия в строке под указателем"
 
 #: src/settings/ng/ngsettingspage.cpp:1433
 msgid "A round check mark on the selected items"
-msgstr ""
+msgstr "Круглая отметка на выделенных объектах"
 
 #: src/settings/ng/ngsettingspage.cpp:1435
 msgid "Sorted by date: by the newest thing inside them"
-msgstr ""
+msgstr "При сортировке по дате: по самому новому содержимому"
 
 #: src/settings/ng/ngsettingspage.cpp:1436
 msgid ""
@@ -2132,368 +2149,371 @@ msgid ""
 "\n"
 "It reuses the walk that measures folder sizes, so it goes only as deep as that (Dolphin's depth limit), on local folders only. Changes made by Dolphin or other KDE applications are taken into account at once; changes made by other programs when the folder is shown again, a few seconds later."
 msgstr ""
+"При сортировке по дате изменения папка считается изменённой, когда изменилось что-то внутри неё (её собственная дата меняется только при добавлении и удалении файлов).\n"
+"\n"
+"Используется тот же обход, что и для подсчёта размера папок, поэтому глубина ограничена так же (параметр глубины Dolphin), и только для локальных папок. Изменения, сделанные в Dolphin и других приложениях KDE, учитываются сразу; изменения других программ — при повторном показе папки, через несколько секунд."
 
 #: src/settings/ng/ngsettingspage.cpp:1442
 msgid "Size: space used by the contents"
-msgstr ""
+msgstr "Размер: место, занимаемое содержимым"
 
 #: src/settings/ng/ngsettingspage.cpp:1443
 msgid "Slower in large folders: every folder you open is measured down to its subfolders, which keeps the disk busy for a while (longer on network or slow disks). The window stays usable meanwhile; the sizes appear one by one."
-msgstr ""
+msgstr "Медленнее в больших папках: каждая открытая папка измеряется вместе с подпапками, что на некоторое время занимает диск (дольше на сетевых и медленных дисках). Окно при этом остаётся доступным, размеры появляются постепенно."
 
 #: src/settings/ng/ngsettingspage.cpp:1447
 msgid "Measures the contents of folders (Dolphin's setting “Folder size: size of contents”, with its depth limit). Otherwise only the number of items."
-msgstr ""
+msgstr "Измеряет содержимое папок (параметр Dolphin «Размер папки: размер содержимого» с его ограничением глубины). Иначе показывается только число объектов."
 
 #: src/settings/ng/ngsettingspage.cpp:1450
 msgid "In groups, folders go"
-msgstr ""
+msgstr "В группах папки размещаются"
 
 #: src/settings/ng/ngsettingspage.cpp:1450
 msgid "Also in the Groups menu of the bar."
-msgstr ""
+msgstr "Также в меню «Группы» на панели."
 
 #: src/settings/ng/ngsettingspage.cpp:1451
 msgid "With the files"
-msgstr ""
+msgstr "Вместе с файлами"
 
 #: src/settings/ng/ngsettingspage.cpp:1451
 msgid "First"
-msgstr ""
+msgstr "В начале"
 
 #: src/settings/ng/ngsettingspage.cpp:1452
 msgid "With the files: each folder goes where its own size, date or name puts it."
-msgstr ""
+msgstr "Вместе с файлами: каждая папка стоит там, где ей положено по размеру, дате или имени."
 
 #: src/settings/ng/ngsettingspage.cpp:1456
 msgctxt "page of the settings"
 msgid "Cards"
-msgstr ""
+msgstr "Карточки"
 
 #: src/settings/ng/ngsettingspage.cpp:1457
 msgid "The cards view. \"Tessera\", \"Scheda\" and \"Dossier\" are the three kinds; the rest holds for all of them."
-msgstr ""
+msgstr "Вид карточками. «Tessera», «Scheda» и «Dossier» — три их разновидности; остальное относится ко всем."
 
 #: src/settings/ng/ngsettingspage.cpp:1459
 msgid "Default kind"
-msgstr ""
+msgstr "Разновидность по умолчанию"
 
 #: src/settings/ng/ngsettingspage.cpp:1460
 msgid "For every folder without a look of its own: the Cards button in the bar gives the folder it shows a look of its own."
-msgstr ""
+msgstr "Для всех папок без собственного оформления: кнопка «Карточки» на панели задаёт показанной папке своё."
 
 #: src/settings/ng/ngsettingspage.cpp:1464
 msgid "Preview on top, details below"
-msgstr ""
+msgstr "Миниатюра сверху, сведения снизу"
 
 #: src/settings/ng/ngsettingspage.cpp:1465
 msgid "Icon on the left, everything in three lines"
-msgstr ""
+msgstr "Значок слева, всё в трёх строках"
 
 #: src/settings/ng/ngsettingspage.cpp:1466
 msgid "The days elapsed, large"
-msgstr ""
+msgstr "Сколько дней прошло, крупно"
 
 #: src/settings/ng/ngsettingspage.cpp:1468
 msgid "Grid"
-msgstr ""
+msgstr "Сетка"
 
 #: src/settings/ng/ngsettingspage.cpp:1468
 msgid "Fixed size"
-msgstr ""
+msgstr "Постоянный размер"
 
 #: src/settings/ng/ngsettingspage.cpp:1470
 msgid "Icons view with dark tiles and rounded previews"
-msgstr ""
+msgstr "Вид «Значки» с тёмными плитками и скруглёнными миниатюрами"
 
 #: src/settings/ng/ngsettingspage.cpp:1471
 msgid "Type and size of the file"
-msgstr ""
+msgstr "Тип и размер файла"
 
 #: src/settings/ng/ngsettingspage.cpp:1474
 msgid "Solid badge"
-msgstr ""
+msgstr "Сплошная плашка"
 
 #: src/settings/ng/ngsettingspage.cpp:1474
 msgid "Glass badge"
-msgstr ""
+msgstr "Стеклянная плашка"
 
 #: src/settings/ng/ngsettingspage.cpp:1474
 msgid "A row of their own"
-msgstr ""
+msgstr "Отдельная строка"
 
 #: src/settings/ng/ngsettingspage.cpp:1475
 msgid "Folded corner"
-msgstr ""
+msgstr "Загнутый уголок"
 
 #: src/settings/ng/ngsettingspage.cpp:1475
 msgid "In glass; larger for heavier files"
-msgstr ""
+msgstr "Стеклянный; больше для более крупных файлов"
 
 #: src/settings/ng/ngsettingspage.cpp:1476
 msgid "Pill in the middle"
-msgstr ""
+msgstr "Капсула посередине"
 
 #: src/settings/ng/ngsettingspage.cpp:1476
 msgid "Glass, flat, at the foot of the picture"
-msgstr ""
+msgstr "Стеклянная, плоская, у нижнего края изображения"
 
 #: src/settings/ng/ngsettingspage.cpp:1477
 msgid "In the drawing"
-msgstr ""
+msgstr "На рисунке"
 
 #: src/settings/ng/ngsettingspage.cpp:1477
 msgid "Written on the box, the page, the folder"
-msgstr ""
+msgstr "Написано на коробке, странице, папке"
 
 #: src/settings/ng/ngsettingspage.cpp:1478
 msgid "Glass band (Scheda)"
-msgstr ""
+msgstr "Стеклянная полоса (Scheda)"
 
 #: src/settings/ng/ngsettingspage.cpp:1479
 msgid "Frosted glass over the foot of the picture, the type in a pill of its colour; the card also tells what the file holds and shows the program that opens it"
-msgstr ""
+msgstr "Матовое стекло поверх нижней части изображения, тип — в капсуле своего цвета; карточка также сообщает, что содержит файл, и показывает программу, которая его открывает"
 
 #: src/settings/ng/ngsettingspage.cpp:1482
 msgid "Type mark"
-msgstr ""
+msgstr "Знак типа"
 
 #: src/settings/ng/ngsettingspage.cpp:1483
 msgid "Type icon"
-msgstr ""
+msgstr "Значок типа"
 
 #: src/settings/ng/ngsettingspage.cpp:1483
 msgid "Type as background"
-msgstr ""
+msgstr "Тип как фон"
 
 #: src/settings/ng/ngsettingspage.cpp:1485
 msgid "Details in the card"
-msgstr ""
+msgstr "Сведения на карточке"
 
 #: src/settings/ng/ngsettingspage.cpp:1486
 msgid "Created and modified"
-msgstr ""
+msgstr "Созданы и изменены"
 
 #: src/settings/ng/ngsettingspage.cpp:1486
 msgid "Type and permissions too"
-msgstr ""
+msgstr "Также тип и права"
 
 #: src/settings/ng/ngsettingspage.cpp:1487
 msgid "On the card"
-msgstr ""
+msgstr "На карточке"
 
 #: src/settings/ng/ngsettingspage.cpp:1489
 msgid "Work in progress"
-msgstr ""
+msgstr "Текущая работа"
 
 #: src/settings/ng/ngsettingspage.cpp:1490
 msgid "The size of the mark of a quick action at work."
-msgstr ""
+msgstr "Размер знака выполняемого быстрого действия."
 
 #: src/settings/ng/ngsettingspage.cpp:1491
 #: src/settings/ng/ngsettingspage.cpp:1538
 msgid "Small"
-msgstr ""
+msgstr "Маленький"
 
 #: src/settings/ng/ngsettingspage.cpp:1491
 #: src/settings/ng/ngsettingspage.cpp:1538
 msgid "Medium"
-msgstr ""
+msgstr "Средний"
 
 #: src/settings/ng/ngsettingspage.cpp:1491
 #: src/settings/ng/ngsettingspage.cpp:1538
 msgid "Large"
-msgstr ""
+msgstr "Большой"
 
 #: src/settings/ng/ngsettingspage.cpp:1492
 msgid "Small folders list their first items"
-msgstr ""
+msgstr "Небольшие папки перечисляют свои первые объекты"
 
 #: src/settings/ng/ngsettingspage.cpp:1493
 msgid "The eye on a picture opens the full screen view"
-msgstr ""
+msgstr "Глаз на изображении открывает полноэкранный просмотр"
 
 #: src/settings/ng/ngsettingspage.cpp:1494
 msgid "Off: it opens the preview card, as for the other files."
-msgstr ""
+msgstr "Выключено: открывает карточку просмотра, как для остальных файлов."
 
 #: src/settings/ng/ngsettingspage.cpp:1496
 msgid "Font of the cards"
-msgstr ""
+msgstr "Шрифт карточек"
 
 #: src/settings/ng/ngsettingspage.cpp:1496
 msgid "The system's, or one of your choice."
-msgstr ""
+msgstr "Системный или на ваш выбор."
 
 #: src/settings/ng/ngsettingspage.cpp:1498
 msgid "Switch to the view from the View menu (Cards, Ctrl+4) or with the “Cards” button in the filter bar; zooming changes the size of the cards."
-msgstr ""
+msgstr "Включить этот вид можно в меню «Вид» (Карточки, Ctrl+4) или кнопкой «Карточки» на панели фильтров; масштаб меняет размер карточек."
 
 #: src/settings/ng/ngsettingspage.cpp:1503
 msgid "Previews"
-msgstr ""
+msgstr "Миниатюры"
 
 #: src/settings/ng/ngsettingspage.cpp:1504
 msgid "Two different things: the quick view when the mouse passes over a file, and the preview card that opens from the eye."
-msgstr ""
+msgstr "Две разные вещи: быстрый просмотр при наведении указателя на файл и карточка просмотра, которую открывает глаз."
 
 #: src/settings/ng/ngsettingspage.cpp:1512
 msgid "At once"
-msgstr ""
+msgstr "Сразу"
 
 #: src/settings/ng/ngsettingspage.cpp:1516
 #: src/settings/ng/ngsettingspage.cpp:1534
 msgid "Quick view"
-msgstr ""
+msgstr "Быстрый просмотр"
 
 #: src/settings/ng/ngsettingspage.cpp:1517
 msgid "Shown when the pointer rests on the small picture of an image, a GIF, a video or a PDF, on cards and rows."
-msgstr ""
+msgstr "Появляется, когда указатель задерживается на миниатюре изображения, GIF, видео или PDF, на карточках и в строках."
 
 #: src/settings/ng/ngsettingspage.cpp:1519
 msgid "On in Dolphin NG"
-msgstr ""
+msgstr "Включён в Dolphin NG"
 
 #: src/settings/ng/ngsettingspage.cpp:1521
 #: src/settings/ng/ngsettingspage.cpp:1536
 msgid "Shows after"
-msgstr ""
+msgstr "Показывать через"
 
 #: src/settings/ng/ngsettingspage.cpp:1523
 msgid "Where it shows"
-msgstr ""
+msgstr "Где показывать"
 
 #: src/settings/ng/ngsettingspage.cpp:1524
 msgid "Left of the cursor"
-msgstr ""
+msgstr "Слева от указателя"
 
 #: src/settings/ng/ngsettingspage.cpp:1524
 msgid "Right of the cursor"
-msgstr ""
+msgstr "Справа от указателя"
 
 #: src/settings/ng/ngsettingspage.cpp:1524
 msgid "Next to the card"
-msgstr ""
+msgstr "Рядом с карточкой"
 
 #: src/settings/ng/ngsettingspage.cpp:1525
 msgid "Preview card (the eye)"
-msgstr ""
+msgstr "Карточка просмотра (глаз)"
 
 #: src/settings/ng/ngsettingspage.cpp:1526
 msgid "Opens when the mouse rests on the eye"
-msgstr ""
+msgstr "Открывается, когда указатель задерживается на глазе"
 
 #: src/settings/ng/ngsettingspage.cpp:1528
 msgid "After"
-msgstr ""
+msgstr "Через"
 
 #: src/settings/ng/ngsettingspage.cpp:1529
 msgid "Floats above the window"
-msgstr ""
+msgstr "Плавает над окном"
 
 #: src/settings/ng/ngsettingspage.cpp:1529
 msgid "It can leave the pane."
-msgstr ""
+msgstr "Может выходить за пределы области просмотра."
 
 #: src/settings/ng/ngsettingspage.cpp:1531
 msgid "Open/Save window (Dialog NG)"
-msgstr ""
+msgstr "Окно открытия и сохранения (Dialog NG)"
 
 #: src/settings/ng/ngsettingspage.cpp:1532
 msgid "The file window of every application, when Dialog NG is installed. The same options are in the window's View menu."
-msgstr ""
+msgstr "Окно выбора файлов всех приложений, если установлен Dialog NG. Те же параметры есть в меню «Вид» этого окна."
 
 #: src/settings/ng/ngsettingspage.cpp:1539
 msgid "Glass sidebar"
-msgstr ""
+msgstr "Стеклянная боковая панель"
 
 #: src/settings/ng/ngsettingspage.cpp:1540
 msgid "For the windows opened from now on. With Breeze NG Aurora the whole window is glass already."
-msgstr ""
+msgstr "Для окон, открытых после изменения. С Breeze NG Aurora стеклянным является всё окно."
 
 #: src/settings/ng/ngsettingspage.cpp:1549
 msgid "One page for everything about \"Recent Files\": the list, what it holds and what the service records."
-msgstr ""
+msgstr "Всё о «Последних файлах» на одной странице: список, что в нём содержится и что записывает служба."
 
 #: src/settings/ng/ngsettingspage.cpp:1557
 msgid "The ng-recent component is not installed: \"Recent Files\" is the desktop's own list, only what applications opened, and has nothing to set here."
-msgstr ""
+msgstr "Компонент ng-recent не установлен: «Последние файлы» — это список самого рабочего стола, в нём только открытое приложениями, настраивать здесь нечего."
 
 #: src/settings/ng/ngsettingspage.cpp:1561
 msgid "Look"
-msgstr ""
+msgstr "Оформление"
 
 #: src/settings/ng/ngsettingspage.cpp:1563
 msgid "Cards by day"
-msgstr ""
+msgstr "Карточки по дням"
 
 #: src/settings/ng/ngsettingspage.cpp:1563
 msgid "Plain list"
-msgstr ""
+msgstr "Простой список"
 
 #: src/settings/ng/ngsettingspage.cpp:1564
 msgid "Things done in one go are one line until clicked"
-msgstr ""
+msgstr "Сделанное за один раз занимает одну строку, пока по ней не щёлкнут"
 
 #: src/settings/ng/ngsettingspage.cpp:1565
 msgid "Off: they are open on their first files."
-msgstr ""
+msgstr "Выключено: сразу показаны первые файлы."
 
 #: src/settings/ng/ngsettingspage.cpp:1566
 msgid "What to list"
-msgstr ""
+msgstr "Что включать в список"
 
 #: src/settings/ng/ngsettingspage.cpp:1567
 msgid "The files that were only opened too"
-msgstr ""
+msgstr "Также файлы, которые только открывали"
 
 #: src/settings/ng/ngsettingspage.cpp:1568
 msgid "Off: only what was created, downloaded, moved or changed. Also in the options of the tray icon."
-msgstr ""
+msgstr "Выключено: только созданное, загруженное, перемещённое или изменённое. Также в параметрах значка в системном лотке."
 
 #: src/settings/ng/ngsettingspage.cpp:1570
 msgid "Only the files applications opened, as in Dolphin"
-msgstr ""
+msgstr "Только файлы, открытые приложениями, как в Dolphin"
 
 #: src/settings/ng/ngsettingspage.cpp:1571
 msgid "The desktop's own list, in place of what was created, downloaded, moved or made."
-msgstr ""
+msgstr "Список самого рабочего стола вместо созданного, загруженного, перемещённого или полученного."
 
 #: src/settings/ng/ngsettingspage.cpp:1573
 msgid "Show \"Recent Locations\" in the places"
-msgstr ""
+msgstr "Показывать «Последние расположения» в точках входа"
 
 #: src/settings/ng/ngsettingspage.cpp:1580
 msgid "Show them again"
-msgstr ""
+msgstr "Показать их снова"
 
 #: src/settings/ng/ngsettingspage.cpp:1583
 msgid "Hidden operations"
-msgstr ""
+msgstr "Скрытые операции"
 
 #: src/settings/ng/ngsettingspage.cpp:1584
 msgid "Those taken off the list with \"Hide this operation\". They come back at once."
-msgstr ""
+msgstr "Убранные из списка командой «Скрыть эту операцию». Они вернутся сразу."
 
 #: src/settings/ng/ngsettingspage.cpp:1594
 msgid "In real time (ng-fsevents)"
-msgstr ""
+msgstr "В реальном времени (ng-fsevents)"
 
 #: src/settings/ng/ngsettingspage.cpp:1595
 msgid "What the file change service records for you: three text files, opened in the editor and read again as soon as they are saved."
-msgstr ""
+msgstr "Что записывает для вас служба изменений файлов: три текстовых файла, которые открываются в редакторе и перечитываются сразу после сохранения."
 
 #: src/settings/ng/ngsettingspage.cpp:1603
 msgid "Edit…"
-msgstr ""
+msgstr "Изменить…"
 
 #: src/settings/ng/ngsettingspage.cpp:1614
 msgid "Left out"
-msgstr ""
+msgstr "Исключено"
 
 #: src/settings/ng/ngsettingspage.cpp:1615
 msgid "One per line: a name with * (\"*.iso\") or a folder (\"KVM/\"). Hidden things and the disks of virtual machines are left out already, for everyone."
-msgstr ""
+msgstr "По одному в строке: имя со знаком * («*.iso») или папка («KVM/»). Скрытые объекты и диски виртуальных машин уже исключены для всех."
 
 #: src/settings/ng/ngsettingspage.cpp:1618
 msgid ""
@@ -2510,14 +2530,26 @@ msgid ""
 "#   a folder of the home:               KVM/\n"
 "#   a folder's name, wherever it is:    temp-*/\n"
 msgstr ""
+"# Что служба изменений файлов (ng-fsevents) исключает для вас, по одной записи в строке.\n"
+"#\n"
+"# Уже исключено для всех пользователей этого компьютера системным файлом\n"
+"#     /etc/ng-fsevents/exclude\n"
+"# в исходном виде: скрытые папки, скрытые файлы и диски виртуальных машин.\n"
+"# Повторять их здесь не нужно. Чтобы что-то из этого записывалось, измените\n"
+"# тот файл (от имени администратора).\n"
+"#\n"
+"# Здесь добавьте своё:\n"
+"#   имя файла, со знаками * и ?:        *.iso\n"
+"#   папка в домашней папке:             KVM/\n"
+"#   имя папки, где бы она ни была:      temp-*/\n"
 
 #: src/settings/ng/ngsettingspage.cpp:1642
 msgid "Only these"
-msgstr ""
+msgstr "Только это"
 
 #: src/settings/ng/ngsettingspage.cpp:1643
 msgid "Empty: everything is recorded. With entries (\"*.docx\", \"Documents/\"), only those are."
-msgstr ""
+msgstr "Пусто: записывается всё. Если есть записи («*.docx», «Documents/»), записывается только указанное."
 
 #: src/settings/ng/ngsettingspage.cpp:1646
 msgid ""
@@ -2529,14 +2561,21 @@ msgid ""
 "# A folder of the home:             Documents/\n"
 "# With names and folders together, a file must match one of each.\n"
 msgstr ""
+"# Единственное, что записывает служба изменений файлов (ng-fsevents), по одной записи в строке.\n"
+"# Пока в этом файле нет записей, записывается всё. То, что исключает другой файл\n"
+"# (exclude рядом с этим), всё равно не записывается.\n"
+"#\n"
+"# Имя файла, со знаками * и ?:      *.docx\n"
+"# Папка в домашней папке:           Documents/\n"
+"# Если указаны и имена, и папки, файл должен подходить под одно из имён и одну из папок.\n"
 
 #: src/settings/ng/ngsettingspage.cpp:1658
 msgid "Recorded all the same"
-msgstr ""
+msgstr "Записывать всё равно"
 
 #: src/settings/ng/ngsettingspage.cpp:1659
 msgid "Folders recorded even though hidden or left out, where programs keep files of yours (\"~/.var/app/*/Downloads/\"). Telegram's downloads are there already, for everyone."
-msgstr ""
+msgstr "Папки, которые записываются, даже если они скрыты или исключены: там, где программы хранят ваши файлы («~/.var/app/*/Downloads/»). Загрузки Telegram уже включены для всех."
 
 #: src/settings/ng/ngsettingspage.cpp:1664
 msgid ""
@@ -2552,271 +2591,282 @@ msgid ""
 "#   ~/.var/app/com.example.App/data/files/\n"
 "#   ~/.local/share/*/attachments/\n"
 msgstr ""
+"# Папки, которые служба изменений файлов (ng-fsevents) всё равно записывает для вас, даже если они\n"
+"# скрыты или исключены: места, где программы хранят ваши собственные файлы.\n"
+"#\n"
+"# Уже записывается для всех пользователей этого компьютера согласно системному файлу\n"
+"#     /etc/ng-fsevents/always\n"
+"# в исходном виде: загрузки Telegram и папка Downloads любого приложения Flatpak.\n"
+"#\n"
+"# Здесь добавьте свои, по одной папке в строке (в домашней папке или полный путь). Знак * или ?\n"
+"# заменяет любое имя в пределах одной части пути:\n"
+"#   ~/.var/app/com.example.App/data/files/\n"
+"#   ~/.local/share/*/attachments/\n"
 
 #: src/settings/ng/ngsettingspage.cpp:1689
 msgid "Icon in the tray only when something is wrong"
-msgstr ""
+msgstr "Значок в системном лотке только при неполадках"
 
 #: src/settings/ng/ngsettingspage.cpp:1690
 msgid "The icon reads this when it starts: it holds from the next login (its own Options window changes it at once)."
-msgstr ""
+msgstr "Значок читает этот параметр при запуске: он действует со следующего входа в систему (собственное окно параметров значка меняет его сразу)."
 
 #: src/settings/ng/ngsettingspage.cpp:1696
 msgid "Advanced"
-msgstr ""
+msgstr "Дополнительно"
 
 #: src/settings/ng/ngsettingspage.cpp:1697
 msgid "Options that were only environment variables or keys written by hand. They are seldom needed."
-msgstr ""
+msgstr "Параметры, которые раньше были только переменными среды или ключами, записываемыми вручную. Нужны редко."
 
 #: src/settings/ng/ngsettingspage.cpp:1699
 msgid "Performance"
-msgstr ""
+msgstr "Производительность"
 
 #: src/settings/ng/ngsettingspage.cpp:1699
 msgid "Read when Dolphin NG starts: they need a restart."
-msgstr ""
+msgstr "Читаются при запуске Dolphin NG: нужен перезапуск."
 
 #: src/settings/ng/ngsettingspage.cpp:1700
 msgid "Keep the pictures of the items in memory"
-msgstr ""
+msgstr "Хранить изображения объектов в памяти"
 
 #: src/settings/ng/ngsettingspage.cpp:1701
 msgid "An item that does not change is drawn once and copied. Off: drawn again at every repaint."
-msgstr ""
+msgstr "Неизменившийся объект рисуется один раз и копируется. Выключено: рисуется заново при каждой перерисовке."
 
 #: src/settings/ng/ngsettingspage.cpp:1703
 msgid "Light redrawing of the cards while the window is resized"
-msgstr ""
+msgstr "Облегчённая перерисовка карточек при изменении размера окна"
 
 #: src/settings/ng/ngsettingspage.cpp:1704
 msgid "Glass of the sidebar"
-msgstr ""
+msgstr "Стекло боковой панели"
 
 #: src/settings/ng/ngsettingspage.cpp:1705
 msgid "The veil over the glass, with any glass backdrop and not with Breeze NG Aurora."
-msgstr ""
+msgstr "Подложка поверх стекла, для любого стеклянного фона, кроме Breeze NG Aurora."
 
 #: src/settings/ng/ngsettingspage.cpp:1706
 msgid "Frost"
-msgstr ""
+msgstr "Иней"
 
 #: src/settings/ng/ngsettingspage.cpp:1706
 msgid "The white veil, on a light colour scheme."
-msgstr ""
+msgstr "Белая подложка в светлой цветовой схеме."
 
 #: src/settings/ng/ngsettingspage.cpp:1707
 msgid "Smoke"
-msgstr ""
+msgstr "Дымка"
 
 #: src/settings/ng/ngsettingspage.cpp:1707
 msgid "The veil of the window's colour, on a dark scheme."
-msgstr ""
+msgstr "Подложка цвета окна в тёмной схеме."
 
 #: src/settings/ng/ngsettingspage.cpp:1709
 msgid "Real desktop blur, on X11"
-msgstr ""
+msgstr "Настоящее размытие рабочего стола, в X11"
 
 #: src/settings/ng/ngsettingspage.cpp:1710
 msgid "The darkening of the glass follows what is behind the window, between these two values."
-msgstr ""
+msgstr "Затемнение стекла зависит от того, что находится за окном, в пределах этих двух значений."
 
 #: src/settings/ng/ngsettingspage.cpp:1712
 msgid "Over a dark backdrop"
-msgstr ""
+msgstr "На тёмном фоне"
 
 #: src/settings/ng/ngsettingspage.cpp:1713
 msgid "Over a light backdrop"
-msgstr ""
+msgstr "На светлом фоне"
 
 #: src/settings/ng/ngsettingspage.cpp:1914
 msgctxt "no hidden actions"
 msgid "None"
-msgstr ""
+msgstr "Нет"
 
 #: src/settings/ng/ngsettingspage.cpp:1926
 msgid "Places (KDE's places, always shown)"
-msgstr ""
+msgstr "Точки входа (KDE, показаны всегда)"
 
 #: src/settings/ng/ngsettingspage.cpp:1936
 msgid "Pinned folders and files"
-msgstr ""
+msgstr "Закреплённые папки и файлы"
 
 #: src/settings/ng/ngsettingspage.cpp:1940
 msgid "Filters, with their counts"
-msgstr ""
+msgstr "Фильтры с числом объектов"
 
 #: src/settings/ng/ngsettingspage.cpp:1944
 msgid "Disks, with their usage"
-msgstr ""
+msgstr "Диски с заполнением"
 
 #: src/settings/viewpropertiesdialog.cpp:75
 #: src/views/dolphinviewactionhandler.cpp:822
 msgctxt "view mode"
 msgid "Cards"
-msgstr ""
+msgstr "Карточки"
 
 #: src/views/dolphinview.cpp:114
 msgid "Deleting"
-msgstr ""
+msgstr "Удаление"
 
 #: src/views/dolphinview.cpp:132 src/views/dolphinview.cpp:214
 msgid "To the trash"
-msgstr ""
+msgstr "В корзину"
 
 #: src/views/dolphinview.cpp:133
 msgid "Moving"
-msgstr ""
+msgstr "Перемещение"
 
 #: src/views/dolphinview.cpp:133
 msgid "Copying"
-msgstr ""
+msgstr "Копирование"
 
 #: src/views/dolphinview.cpp:214
 msgid "Move"
-msgstr ""
+msgstr "Переместить"
 
 #: src/views/dolphinview.cpp:234
 #, qt-format
 msgid " (%1 item)"
 msgid_plural " (%1 items)"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] " (%1 объект)"
+msgstr[1] " (%1 объекта)"
+msgstr[2] " (%1 объектов)"
 
 #: src/views/dolphinview.cpp:491
 msgid "Unpin from the top"
-msgstr ""
+msgstr "Открепить"
 
 #: src/views/dolphinview.cpp:3078
 #, qt-format
 msgid "“%1” could not be started."
-msgstr ""
+msgstr "Не удалось запустить «%1»."
 
 #: src/views/dolphinview.cpp:3130
 msgid "Other application…"
-msgstr ""
+msgstr "Другое приложение…"
 
 #: src/views/dolphinview.cpp:3138
 #, qt-format
 msgid "Run “%1” on “%2”?"
-msgstr ""
+msgstr "Выполнить «%1» для «%2»?"
 
 #: src/views/dolphinview.cpp:3140
 msgid "Run"
-msgstr ""
+msgstr "Выполнить"
 
 #: src/views/dolphinview.cpp:3447
 msgid "Nothing new in the last two weeks"
-msgstr ""
+msgstr "За последние две недели ничего нового"
 
 #: src/views/dolphinviewactionhandler.cpp:823
 msgid "Cards view: every item is a card with all its details"
-msgstr ""
+msgstr "Карточки: каждый объект показан карточкой со всеми сведениями"
 
 #: src/views/ngrecentview.cpp:676
 msgid "DIR"
-msgstr ""
+msgstr "ПАПКА"
 
 #: src/views/ngrecentview.cpp:738
 msgid "New files in "
-msgstr ""
+msgstr "Новые файлы в "
 
 #: src/views/ngrecentview.cpp:738
 msgid "Files added to "
-msgstr ""
+msgstr "Файлы добавлены в "
 
 #: src/views/ngrecentview.cpp:738
 msgid "Files modified in "
-msgstr ""
+msgstr "Файлы изменены в "
 
 #: src/views/ngrecentview.cpp:744
 msgid "automatic"
-msgstr ""
+msgstr "автоматически"
 
 #: src/views/ngrecentview.cpp:745
 msgid "with "
-msgstr ""
+msgstr "с помощью "
 
 #: src/views/ngrecentview.cpp:777
 msgid "Reading…"
-msgstr ""
+msgstr "Чтение…"
 
 #: src/views/ngrecentview.cpp:779
 #, qt-format
 msgid "and %1 more of this kind"
 msgid_plural "and %1 more of this kind"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "и ещё %1 такого же вида"
+msgstr[1] "и ещё %1 такого же вида"
+msgstr[2] "и ещё %1 такого же вида"
 
 #: src/views/ngrecentview.cpp:780
 #, qt-format
 msgid "and %1 more file"
 msgid_plural "and %1 more files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "и ещё %1 файл"
+msgstr[1] "и ещё %1 файла"
+msgstr[2] "и ещё %1 файлов"
 
 #: src/views/ngrecentview.cpp:783
 #, qt-format
 msgid "looked for among the first %1 file"
 msgid_plural "looked for among the first %1 files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "искали среди первого %1 файла"
+msgstr[1] "искали среди первых %1 файлов"
+msgstr[2] "искали среди первых %1 файлов"
 
 #: src/views/ngrecentview.cpp:797
 #, qt-format
 msgid "Show the first %1"
-msgstr ""
+msgstr "Показать первые %1"
 
 #: src/views/ngrecentview.cpp:797
 msgid "Show all"
-msgstr ""
+msgstr "Показать все"
 
 #: src/views/ngrecentview.cpp:799 src/views/ngrecentview.cpp:1148
 msgid "Open the folder"
-msgstr ""
+msgstr "Открыть папку"
 
 #: src/views/ngrecentview.cpp:800
 msgid "Hide this operation"
-msgstr ""
+msgstr "Скрыть эту операцию"
 
 #: src/views/ngrecentview.cpp:801 src/views/ngrecentview.cpp:1161
 msgid "Always leave this folder out"
-msgstr ""
+msgstr "Всегда исключать эту папку"
 
 #: src/views/ngrecentview.cpp:832
 msgid "Reading what happened lately…"
-msgstr ""
+msgstr "Чтение недавних событий…"
 
 #: src/views/ngrecentview.cpp:833
 msgid "Nothing happened lately"
-msgstr ""
+msgstr "За последнее время ничего не произошло"
 
 #: src/views/ngrecentview.cpp:834
 msgid "Nothing of this kind lately"
-msgstr ""
+msgstr "За последнее время ничего такого вида"
 
 #: src/views/ngrecentview.cpp:859
 #, qt-format
 msgid "Only what is in %1"
-msgstr ""
+msgstr "Только то, что находится в %1"
 
 #: src/views/ngrecentview.cpp:860
 msgid "Show everything"
-msgstr ""
+msgstr "Показать всё"
 
 #: src/views/ngrecentview.cpp:1148
 msgid "Open the folder it is in"
-msgstr ""
+msgstr "Открыть содержащую папку"
 
 #: src/views/ngrecentview.cpp:1152
 msgid "Copy the path"
-msgstr ""
+msgstr "Копировать путь"
 
 #: src/views/ngrecentview.cpp:1169
 #, qt-format
 msgid "Always leave this type of file out (*.%1)"
-msgstr ""
+msgstr "Всегда исключать файлы этого типа (*.%1)"
