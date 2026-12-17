@@ -86,6 +86,7 @@ private:
         QString path; // the real file or, for an operation, the folder its files are in
         QUrl url; // what to list for an operation, what to open for a file
         QString what; // "Modified with GIMP"
+        QString by; // "GIMP"
         QString mime;
         qint64 size = -1;
         qint64 when = 0; // seconds

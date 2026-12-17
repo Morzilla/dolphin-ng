@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/dolphin-ng/issues\n"
-"POT-Creation-Date: 2026-12-17 12:36+0100\n"
+"POT-Creation-Date: 2026-12-17 14:46+0100\n"
 "PO-Revision-Date: 2026-12-17 12:02+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -40,7 +40,7 @@ msgstr "Устройство"
 
 #: src/dolphindockwidget.cpp:1245 src/dolphindockwidget.cpp:1249
 #: src/dolphinviewcontainer.cpp:3196 src/panels/information/nginfoview.cpp:1990
-#: src/views/ngrecentview.cpp:1144
+#: src/views/ngrecentview.cpp:1155
 msgid "Open"
 msgstr "Открыть"
 
@@ -678,7 +678,7 @@ msgstr "Папка"
 
 #: src/kitemviews/kstandarditemlistwidget.cpp:3327
 #: src/kitemviews/private/ngfacts.cpp:615
-#: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:699
+#: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:713
 msgid "file"
 msgid_plural "files"
 msgstr[0] "файл"
@@ -1049,12 +1049,12 @@ msgid "Show in Dolphin NG"
 msgstr "Показать в Dolphin NG"
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:535
+#: src/views/ngrecentview.cpp:549
 msgid "Today"
 msgstr "Сегодня"
 
 #: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:535
+#: src/views/ngrecentview.cpp:549
 msgid "Yesterday"
 msgstr "Вчера"
 
@@ -2764,35 +2764,39 @@ msgstr "За последние две недели ничего нового"
 msgid "Cards view: every item is a card with all its details"
 msgstr "Карточки: каждый объект показан карточкой со всеми сведениями"
 
-#: src/views/ngrecentview.cpp:676
+#: src/views/ngrecentview.cpp:690
 msgid "DIR"
-msgstr "ПАПКА"
+msgstr "DIR"
 
-#: src/views/ngrecentview.cpp:738
-msgid "New files in "
-msgstr "Новые файлы в "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "New files in %1"
+msgstr "Новые файлы в %1"
 
-#: src/views/ngrecentview.cpp:738
-msgid "Files added to "
-msgstr "Файлы добавлены в "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "Files added to %1"
+msgstr "Файлы добавлены в %1"
 
-#: src/views/ngrecentview.cpp:738
-msgid "Files modified in "
-msgstr "Файлы изменены в "
+#: src/views/ngrecentview.cpp:751
+#, qt-format
+msgid "Files modified in %1"
+msgstr "Файлы изменены в %1"
 
-#: src/views/ngrecentview.cpp:744
+#: src/views/ngrecentview.cpp:754
 msgid "automatic"
 msgstr "автоматически"
 
-#: src/views/ngrecentview.cpp:745
-msgid "with "
-msgstr "с помощью "
+#: src/views/ngrecentview.cpp:756
+#, qt-format
+msgid "with %1"
+msgstr "с помощью %1"
 
-#: src/views/ngrecentview.cpp:777
+#: src/views/ngrecentview.cpp:788
 msgid "Reading…"
 msgstr "Чтение…"
 
-#: src/views/ngrecentview.cpp:779
+#: src/views/ngrecentview.cpp:790
 #, qt-format
 msgid "and %1 more of this kind"
 msgid_plural "and %1 more of this kind"
@@ -2800,7 +2804,7 @@ msgstr[0] "и ещё %1 такого же вида"
 msgstr[1] "и ещё %1 такого же вида"
 msgstr[2] "и ещё %1 такого же вида"
 
-#: src/views/ngrecentview.cpp:780
+#: src/views/ngrecentview.cpp:791
 #, qt-format
 msgid "and %1 more file"
 msgid_plural "and %1 more files"
@@ -2808,7 +2812,7 @@ msgstr[0] "и ещё %1 файл"
 msgstr[1] "и ещё %1 файла"
 msgstr[2] "и ещё %1 файлов"
 
-#: src/views/ngrecentview.cpp:783
+#: src/views/ngrecentview.cpp:794
 #, qt-format
 msgid "looked for among the first %1 file"
 msgid_plural "looked for among the first %1 files"
@@ -2816,57 +2820,69 @@ msgstr[0] "искали среди первого %1 файла"
 msgstr[1] "искали среди первых %1 файлов"
 msgstr[2] "искали среди первых %1 файлов"
 
-#: src/views/ngrecentview.cpp:797
+#: src/views/ngrecentview.cpp:808
 #, qt-format
 msgid "Show the first %1"
 msgstr "Показать первые %1"
 
-#: src/views/ngrecentview.cpp:797
+#: src/views/ngrecentview.cpp:808
 msgid "Show all"
 msgstr "Показать все"
 
-#: src/views/ngrecentview.cpp:799 src/views/ngrecentview.cpp:1148
+#: src/views/ngrecentview.cpp:810 src/views/ngrecentview.cpp:1159
 msgid "Open the folder"
 msgstr "Открыть папку"
 
-#: src/views/ngrecentview.cpp:800
+#: src/views/ngrecentview.cpp:811
 msgid "Hide this operation"
 msgstr "Скрыть эту операцию"
 
-#: src/views/ngrecentview.cpp:801 src/views/ngrecentview.cpp:1161
+#: src/views/ngrecentview.cpp:812 src/views/ngrecentview.cpp:1172
 msgid "Always leave this folder out"
 msgstr "Всегда исключать эту папку"
 
-#: src/views/ngrecentview.cpp:832
+#: src/views/ngrecentview.cpp:843
 msgid "Reading what happened lately…"
 msgstr "Чтение недавних событий…"
 
-#: src/views/ngrecentview.cpp:833
+#: src/views/ngrecentview.cpp:844
 msgid "Nothing happened lately"
 msgstr "За последнее время ничего не произошло"
 
-#: src/views/ngrecentview.cpp:834
+#: src/views/ngrecentview.cpp:845
 msgid "Nothing of this kind lately"
 msgstr "За последнее время ничего такого вида"
 
-#: src/views/ngrecentview.cpp:859
+#: src/views/ngrecentview.cpp:870
 #, qt-format
 msgid "Only what is in %1"
 msgstr "Только то, что находится в %1"
 
-#: src/views/ngrecentview.cpp:860
+#: src/views/ngrecentview.cpp:871
 msgid "Show everything"
 msgstr "Показать всё"
 
-#: src/views/ngrecentview.cpp:1148
+#: src/views/ngrecentview.cpp:1159
 msgid "Open the folder it is in"
 msgstr "Открыть содержащую папку"
 
-#: src/views/ngrecentview.cpp:1152
+#: src/views/ngrecentview.cpp:1163
 msgid "Copy the path"
 msgstr "Копировать путь"
 
-#: src/views/ngrecentview.cpp:1169
+#: src/views/ngrecentview.cpp:1180
 #, qt-format
 msgid "Always leave this type of file out (*.%1)"
 msgstr "Всегда исключать файлы этого типа (*.%1)"
+
+#~ msgid "New files in "
+#~ msgstr "Новые файлы в "
+
+#~ msgid "Files added to "
+#~ msgstr "Файлы добавлены в "
+
+#~ msgid "Files modified in "
+#~ msgstr "Файлы изменены в "
+
+#~ msgid "with "
+#~ msgstr "с помощью "

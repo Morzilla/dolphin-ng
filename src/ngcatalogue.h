@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-// The catalogues of the NG texts (gettext's .mo files, po/<language>/<name>.po in the source). English and Italian are
-// written in the code; this finds the other languages. The same file in Breeze NG (ng/) and Dolphin NG (src/).
+// The catalogues of the NG texts. English and Italian are written in the code; this finds the other languages: gettext's
+// .mo files in the languages' folders (Breeze NG, Dolphin NG), or the .po files themselves, put in the program as Qt
+// resources (Dialog NG, ng-recent, KWin NG: nothing to install beside them). The same file in all of them.
 //
 // The file is read here and not through gettext: gettext goes by the LANGUAGE variable of the process, which KDE's i18n
 // changes for a moment at each of its own lookups, under a lock of its own (a thread asking meanwhile got another
@@ -14,13 +15,16 @@
 
 #pragma once
 
+#ifndef NG_CATALOGUE_NO_KI18N // (a program without KDE's i18n: the languages are then read from the environment)
 #include <KLocalizedString>
+#endif
 
 #include <QByteArray>
 #include <QFile>
 #include <QHash>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QtEndian>
 
 #include <cstring>
@@ -28,13 +32,13 @@
 class NgCatalogue
 {
 public:
-    // folder: where the languages' folders are (share/locale). NG_LOCALEDIR stands in for it: a catalogue tried before
-    // it is installed
+    // folder: where the languages' folders are (share/locale), or a folder of resources (":/...") with <language>.po files.
+    // NG_LOCALEDIR stands in for it: a catalogue tried before it is installed
     NgCatalogue(const char *name, const char *folder)
     {
         const QString asked = qEnvironmentVariable("NG_LOCALEDIR");
         const QString base = asked.isEmpty() ? QString::fromUtf8(folder) : asked;
-        const QStringList languages = KLocalizedString::languages();
+        const QStringList languages = sessionLanguages();
         for (const QString &language : languages) {
             if (language.startsWith(QLatin1String("en")) || language == QLatin1String("C")) {
                 return; // (the texts of the code)
@@ -45,7 +49,8 @@ public:
             }
             // "pt_BR", then "pt"; "sr@latin", then "sr"
             for (QString tried = language; !tried.isEmpty();) {
-                if (load(QStringLiteral("%1/%2/LC_MESSAGES/%3.mo").arg(base, tried, QString::fromUtf8(name)))) {
+                if (load(base.startsWith(QLatin1Char(':')) ? QStringLiteral("%1/%2.po").arg(base, tried)
+                                                           : QStringLiteral("%1/%2/LC_MESSAGES/%3.mo").arg(base, tried, QString::fromUtf8(name)))) {
                     return;
                 }
                 const int cut = qMax(tried.lastIndexOf(QLatin1Char('_')), tried.lastIndexOf(QLatin1Char('@')));
@@ -90,6 +95,33 @@ public:
     }
 
 private:
+    static QStringList sessionLanguages()
+    {
+#ifndef NG_CATALOGUE_NO_KI18N
+        return KLocalizedString::languages();
+#else
+        // (as gettext does: the locale, and before it the list of LANGUAGE, unless the locale is the plain one)
+        QString locale;
+        for (const char *name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+            if (locale = qEnvironmentVariable(name); !locale.isEmpty()) {
+                break;
+            }
+        }
+        auto plain = [](const QString &one) {
+            return one.section(QLatin1Char('.'), 0, 0);
+        };
+        if (locale.isEmpty() || plain(locale) == QLatin1String("C") || plain(locale) == QLatin1String("POSIX")) {
+            return {};
+        }
+        QStringList languages;
+        const QStringList asked = qEnvironmentVariable("LANGUAGE").split(QLatin1Char(':'), Qt::SkipEmptyParts) + QStringList{locale};
+        for (const QString &one : asked) {
+            languages << plain(one);
+        }
+        return languages;
+#endif
+    }
+
     static QByteArray form(const QByteArray &texts, int index)
     {
         int from = 0;
@@ -112,6 +144,9 @@ private:
             return false;
         }
         const QByteArray data = file.readAll();
+        if (path.endsWith(QLatin1String(".po"))) {
+            return readPo(data);
+        }
         if (data.size() < 28) {
             return false;
         }
@@ -137,22 +172,89 @@ private:
         }
         for (quint32 i = 0; i < count; ++i) {
             const QByteArray original = piece(originals + quint64(i) * 8), translation = piece(translations + quint64(i) * 8);
-            if (original.isEmpty()) {
-                const int rule = translation.indexOf("plural=", translation.indexOf("Plural-Forms:"));
-                if (translation.contains("Plural-Forms:") && rule >= 0) {
-                    m_rule = translation.mid(rule + 7);
-                    const int end = m_rule.indexOf(';');
-                    m_rule.truncate(end < 0 ? qMax(0, int(m_rule.indexOf('\n'))) : end);
-                    if (m_rule.size() > 1000) { // (the longest in use has some 200: not one to exhaust the stack with)
-                        m_rule.clear();
-                    }
+            keep(original, translation);
+        }
+        return !m_texts.isEmpty();
+    }
+
+    void keep(const QByteArray &original, const QByteArray &translation)
+    {
+        if (original.isEmpty()) { // the header
+            const int rule = translation.indexOf("plural=", translation.indexOf("Plural-Forms:"));
+            if (translation.contains("Plural-Forms:") && rule >= 0) {
+                m_rule = translation.mid(rule + 7);
+                const int end = m_rule.indexOf(';');
+                m_rule.truncate(end < 0 ? qMax(0, int(m_rule.indexOf('\n'))) : end);
+                if (m_rule.size() > 1000) { // (the longest in use has some 200: not one to exhaust the stack with)
+                    m_rule.clear();
                 }
+            }
+            return;
+        }
+        // (a text with a plural is kept under its singular)
+        const int end = original.indexOf('\0');
+        m_texts.insert(end < 0 ? original : original.left(end), translation);
+    }
+
+    // a .po file as it is written: each text as msgfmt would give it, without the ones marked as guesses (fuzzy)
+    bool readPo(const QByteArray &data)
+    {
+        QByteArray context, original, translation;
+        QByteArray *field = nullptr;
+        bool hasContext = false, fuzzy = false, any = false;
+        auto finish = [&] {
+            if (any && !fuzzy && !translation.isEmpty() && !translation.startsWith('\0')) {
+                keep(hasContext ? context + '\004' + original : original, translation);
+            }
+            context.clear();
+            original.clear();
+            translation.clear();
+            field = nullptr;
+            hasContext = fuzzy = any = false;
+        };
+        QByteArray ignored; // (the plural's English: the singular finds the text)
+        const QList<QByteArray> lines = data.split('\n');
+        for (const QByteArray &raw : lines) {
+            const QByteArray line = raw.trimmed();
+            if (line.isEmpty()) {
+                finish();
                 continue;
             }
-            // (a text with a plural is kept under its singular)
-            const int end = original.indexOf('\0');
-            m_texts.insert(end < 0 ? original : original.left(end), translation);
+            if (line.startsWith('#')) {
+                fuzzy = fuzzy || (line.startsWith("#,") && line.contains("fuzzy"));
+                continue;
+            }
+            const int open = line.indexOf('"'), close = line.lastIndexOf('"');
+            if (open < 0 || close <= open) {
+                continue;
+            }
+            if (line.startsWith("msgctxt")) {
+                field = &context;
+                hasContext = true;
+            } else if (line.startsWith("msgid_plural")) {
+                ignored.clear();
+                field = &ignored;
+            } else if (line.startsWith("msgid")) {
+                field = &original;
+                any = true;
+            } else if (line.startsWith("msgstr")) {
+                if (field == &translation) {
+                    translation += '\0'; // (the next form)
+                }
+                field = &translation;
+            }
+            if (field) {
+                for (int i = open + 1; i < close; ++i) {
+                    char c = line.at(i);
+                    if (c == '\\' && i + 1 < close) {
+                        c = line.at(++i);
+                        c = c == 'n' ? '\n' : c == 't' ? '\t' : c;
+                    }
+                    *field += c;
+                }
+            }
         }
+        finish();
         return !m_texts.isEmpty();
     }
 

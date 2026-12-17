@@ -368,8 +368,9 @@ private:
     bool m_configured = false;
 };
 
-// dolphin-ng: niri and Hyprland are tiling compositors. Neither has a minimize (nothing to come back from) and a
-// maximize button asks for a floating window's state they do not keep, so the title row shows only Close there.
+// dolphin-ng: niri and Hyprland are tiling compositors. Neither has a minimize; both can maximize, but there windows are
+// handled with the compositor's own shortcuts and layouts, and programs leave that button out (so does Chrome): the title
+// row shows only Close.
 // The session variables are the ones their own clients check: niri exports NIRI_SOCKET, Hyprland
 // HYPRLAND_INSTANCE_SIGNATURE, and both name themselves in XDG_CURRENT_DESKTOP.
 static bool ngTilingCompositor()
@@ -1454,7 +1455,7 @@ DolphinMainWindow::DolphinMainWindow()
                 groupLayout->setContentsMargins(left ? (macButtons ? 8 : 0) : 4, 0, left ? 4 : 0, 0);
                 groupLayout->setSpacing(2);
                 for (const QChar letter : layout) {
-                    // dolphin-ng: niri and Hyprland have neither Minimize nor Maximize (see ngTilingCompositor)
+                    // dolphin-ng: on niri and Hyprland only Close (see ngTilingCompositor)
                     if (ngTilingCompositor() && (letter == QLatin1Char('I') || letter == QLatin1Char('A'))) {
                         continue;
                     }
