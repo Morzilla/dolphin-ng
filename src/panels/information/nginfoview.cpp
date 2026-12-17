@@ -2271,9 +2271,11 @@ void NgInfoView::refresh()
 void NgInfoView::showItem(const KFileItem &item)
 {
     // the same file again (the pointer back on it, the selection told again): what is shown stays, its preview and
-    // its player are not loaded anew; only what may have changed is looked at
+    // its player are not loaded anew; only what may have changed is looked at — and its type may have, when the one
+    // its contents told took the place of the one its name gave
     if (m_items.isEmpty() && !item.isNull() && !m_item.isNull() && item.url() == m_item.url()
-        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size()) {
+        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size()
+        && item.mimetype() == m_item.mimetype()) {
         m_item = item;
         showActivity();
         return;
