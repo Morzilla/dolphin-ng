@@ -68,8 +68,17 @@ DOLPHIN_EXPORT NgMadeFrom ngFileMadeFrom(const QString &path);
 DOLPHIN_EXPORT void ngSetFileMadeFrom(const QString &path, const QString &source, const QString &action);
 DOLPHIN_EXPORT QString ngSetting(const char *name, const QString &fallback = QString());
 DOLPHIN_EXPORT int ngSettingInt(const char *name, int fallback);
-/** dolphin-ng: the interface text, in Italian when the desktop language is Italian and in English otherwise. */
+/** dolphin-ng: a text of the interface in the language of the desktop: Italian from here, the others from the catalogue
+ *  (po/<language>/dolphin-ng.po, see ng/translations/README.md), English where there is none. The texts must be written
+ *  out in the call, or inside NG_TEXT / NG_TEXTS where a table holds them: ng/translations/update.sh reads the source. */
 DOLPHIN_EXPORT QString ngTr(const char *english, const char *italian);
+/** The same, with a word on what it is about: for an English text that other languages say in two ways. */
+DOLPHIN_EXPORT QString ngTrc(const char *context, const char *english, const char *italian);
+/** A text that goes with a number, in the form that number asks for (a language may have more than two). With "%1" in
+ *  it, the caller fills it in, in the singular too. */
+DOLPHIN_EXPORT QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian);
+#define NG_TEXT(english) english
+#define NG_TEXTS(one, many) one, many
 /** dolphin-ng: the pushpin in the NeoLine style (24 grid, 1.7 round stroke), tilted, fitted in `box`; `filled`
  *  for a pinned item. Used by the quick action and by the mark on pinned items. */
 DOLPHIN_EXPORT void ngDrawPin(QPainter *painter, const QRectF &box, const QColor &ink, bool filled, qreal stroke = 1.7);

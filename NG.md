@@ -369,7 +369,7 @@ shows with the Watermark mark only.
 
 - Used every day on Plasma 6.8 (Wayland), on Fedora; it was developed on X11 before that. Dark and light colour
   schemes both work; the "live" glass needs a compositor that blurs (KWin).
-- The interface is in English, and in Italian on an Italian desktop; other languages are not translated yet.
+- The interface is in English, Italian and Russian (the Russian is new and needs a native reader). To add or correct a language: [ng/translations](ng/translations/README.md).
 - File kinds and their abbreviations come from the file extension, not the MIME type.
 - The filter menu is skipped in folders with more than 4000 items.
 - All changes are marked with `dolphin-ng` comments in the source.

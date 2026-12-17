@@ -696,7 +696,7 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
     if (entry.group) {
         // how many files, on a pill
         painter.setFont(bold);
-        const QString count = QLocale().toString(entry.count) + QLatin1Char(' ') + (entry.count == 1 ? ngTr("file", "file") : ngTr("files", "file"));
+        const QString count = QLocale().toString(entry.count) + QLatin1Char(' ') + (ngTrn(entry.count, "file", "files", "file", "file"));
         const int pillW = boldMetrics.horizontalAdvance(count) + 22, pillH = boldMetrics.height() + 8;
         const QRectF pill(infoRight - pillW, midY - pillH / 2.0, pillW, pillH);
         painter.setPen(QPen(faded(ink, 0.16), 1));
@@ -776,11 +776,11 @@ void NgRecentView::paintFoot(QPainter &painter, const Row &row, const Entry &ent
     if (!entry.loaded) {
         lead = ngTr("Reading…", "Lettura…");
     } else if (more > 0) {
-        lead = m_kinds != 0 ? ngTr("and %1 more of this kind", "e altri %1 di questo tipo").arg(QLocale().toString(more))
-                            : ngTr("and %1 more files", "e altri %1 file").arg(QLocale().toString(more));
+        lead = m_kinds != 0 ? ngTrn(more, "and %1 more of this kind", "and %1 more of this kind", "e altri %1 di questo tipo", "e altri %1 di questo tipo").arg(QLocale().toString(more))
+                            : ngTrn(more, "and %1 more file", "and %1 more files", "e %1 altro file", "e altri %1 file").arg(QLocale().toString(more));
     } else if (m_kinds != 0 && entry.listed < entry.count) {
         // (the first files of a long operation are listed one by one: the kinds were looked for among those)
-        lead = ngTr("looked for among the first %1 files", "cercati tra i primi %1 file").arg(QLocale().toString(entry.listed));
+        lead = ngTrn(entry.listed, "looked for among the first %1 file", "looked for among the first %1 files", "cercati tra i primi %1 file", "cercati tra i primi %1 file").arg(QLocale().toString(entry.listed));
     }
     if (!lead.isEmpty()) {
         painter.setPen(faded(ink, 0.62));

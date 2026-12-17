@@ -632,7 +632,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         } else {
             const uint files = m_daysFrom ? count : qMax(count, uint(told));
             // (each file counts on the day of its latest change, as in the list)
-            lines << (files == 1 ? ngTr("1 file changed", "1 file modificato") : ngTr("%1 files changed", "%1 file modificati").arg(locale.toString(files)));
+            lines << (ngTrn(files, "%1 file changed", "%1 files changed", "%1 file modificato", "%1 file modificati").arg(locale.toString(files)));
             if (told > 0 && (m_daysFrom ? uint(told) == count : uint(told) >= count)) {
                 lines << ngTr("%1 new, %2 modified", "%1 nuovi, %2 modificati").arg(locale.toString(created), locale.toString(told - created));
             }
@@ -716,8 +716,8 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             }
             const QDateTime last = QDateTime::fromMSecsSinceEpoch(project.last);
             const QString when = last.date() == today ? locale.toString(last.time(), QStringLiteral("HH:mm")) : locale.toString(last.date(), QStringLiteral("d MMM"));
-            const QString count = project.today > 0 ? (project.today == 1 ? ngTr("1 file today", "1 file oggi") : ngTr("%1 files today", "%1 file oggi").arg(locale.toString(project.today)))
-                                                    : (project.count == 1 ? ngTr("1 file", "1 file") : ngTr("%1 files", "%1 file").arg(locale.toString(project.count)));
+            const QString count = project.today > 0 ? (ngTrn(project.today, "%1 file today", "%1 files today", "%1 file oggi", "%1 file oggi").arg(locale.toString(project.today)))
+                                                    : (ngTrn(project.count, "%1 file", "%1 files", "%1 file", "%1 file").arg(locale.toString(project.count)));
             const int mark = 34; // the square of the mark that opens the folder
             const int right = over ? mark + 4 : boldFm.horizontalAdvance(when) + 10;
             const int textLeft = int(tile.right()) + 11;
@@ -819,7 +819,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                 painter.setBrush(faded(ink, dark ? 0.07 : 0.05));
                 painter.drawRoundedRect(QRectF(row), 8, 8);
             }
-            const QString times = ngTr("%1 times", "%1 volte").arg(locale.toString(again.times));
+            const QString times = ngTrn(again.times, "%1 time", "%1 times", "%1 volta", "%1 volte").arg(locale.toString(again.times));
             const int right = fm.horizontalAdvance(times) + 12;
             const QFileInfo info(again.path);
             painter.setFont(bold);
@@ -861,7 +861,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         painter.setFont(small);
         painter.setPen(quiet);
         text(QRect(x0, 14, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
-                         count == 1 ? ngTr("1 change today", "1 modifica oggi") : ngTr("%1 changes today", "%1 modifiche oggi").arg(locale.toString(count)));
+                         ngTrn(count, "%1 change today", "%1 changes today", "%1 modifica oggi", "%1 modifiche oggi").arg(locale.toString(count)));
     }
 
     y += 6;

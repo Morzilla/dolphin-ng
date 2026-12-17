@@ -92,7 +92,7 @@ NgJobsButton::NgJobsButton(QWidget *parent)
 
 static QString ngJobsCount(int count)
 {
-    return count == 1 ? ngTr("1 job", "1 lavoro") : ngTr("%1 jobs", "%1 lavori").arg(count);
+    return ngTrn(count, "%1 job", "%1 jobs", "%1 lavoro", "%1 lavori").arg(count);
 }
 
 QSize NgJobsButton::sizeHint() const
@@ -278,7 +278,7 @@ void NgJobsButton::rebuild()
     for (const auto &job : jobs) {
         if (!job.queued && !running) {
             running = true;
-            m_rows->addWidget(caption(ngTr("At work", "Attivi"), m_list));
+            m_rows->addWidget(caption(ngTr("At work", "In corso"), m_list));
         }
         if (job.queued && !waiting) {
             waiting = true;

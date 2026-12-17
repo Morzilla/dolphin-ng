@@ -9,6 +9,7 @@
 #include "kitemlistwidget.h"
 
 #include "private/ngfacts.h"
+#include "ngcatalogue.h" // dolphin-ng: the languages of its own texts, see ngTr
 #include "kfileitemlistview.h"
 #include "kstandarditemlistview.h" // dolphin-ng: the layout, for the selection toggle
 #include <QUrl>
@@ -208,10 +209,29 @@ int ngSettingsGeneration()
     return ngGeneration;
 }
 
+// The texts are written in the code in English and in Italian; the other languages are catalogues,
+// po/<language>/dolphin-ng.po (see ng/translations/README.md), looked up by the English text (NgCatalogue). Not KDE's
+// i18n: that one wants its "%1" filled in by the same call, and these texts are used as they are, or filled in by
+// QString::arg().
+static const NgCatalogue &ngCatalogue()
+{
+    static const NgCatalogue catalogue("dolphin-ng", DOLPHIN_NG_LOCALEDIR);
+    return catalogue;
+}
+
 QString ngTr(const char *english, const char *italian)
 {
-    static const bool useItalian = KLocalizedString::languages().value(0).startsWith(QLatin1String("it"));
-    return QString::fromUtf8(useItalian ? italian : english);
+    return ngCatalogue().text(english, italian);
+}
+
+QString ngTrc(const char *context, const char *english, const char *italian)
+{
+    return ngCatalogue().text(context, english, italian);
+}
+
+QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian)
+{
+    return ngCatalogue().text(count, one, many, oneItalian, manyItalian);
 }
 
 // The look Dolphin NG starts with, where it differs from "not set": the sidebar over the blurred desktop, cards
@@ -1055,7 +1075,7 @@ void NgActivity::remember(const QString &k, qint64 pid)
         return;
     }
     const QStringList fields{id, QString::number(entry.startedAt), QString::number(QDateTime::currentMSecsSinceEpoch()), m_stopped.remove(k) ? QStringLiteral("1") : QStringLiteral("0"),
-                             label.trimmed(), k, results.join(QLatin1Char('|'))};
+                             label.simplified(), k, results.join(QLatin1Char('|'))};
     file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
 }
 
@@ -1074,7 +1094,7 @@ void NgActivity::addToHistory(const QString &id, const Done &done)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
         return;
     }
-    const QStringList fields{id, QString::number(done.startedAt), QString::number(done.endedAt), done.stopped ? QStringLiteral("1") : QStringLiteral("0"), done.label, key(done.url),
+    const QStringList fields{id, QString::number(done.startedAt), QString::number(done.endedAt), done.stopped ? QStringLiteral("1") : QStringLiteral("0"), done.label.simplified() /* (no tab or new line from a translation: they part the fields) */, key(done.url),
                              done.results.join(QLatin1Char('|')), done.where.toString()};
     file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
     file.close();
@@ -2108,10 +2128,10 @@ QString ngAgoText(const QDateTime &when)
         return ngTr("yesterday", "ieri");
     }
     if (days < 365) {
-        return ngTr("%1 days ago", "%1 giorni fa").arg(days);
+        return ngTrn(days, "%1 day ago", "%1 days ago", "%1 giorno fa", "%1 giorni fa").arg(days);
     }
     const qint64 years = days / 365;
-    return years == 1 ? ngTr("1 year ago", "1 anno fa") : ngTr("%1 years ago", "%1 anni fa").arg(years);
+    return ngTrn(years, "%1 year ago", "%1 years ago", "%1 anno fa", "%1 anni fa").arg(years);
 }
 
 void KItemListWidget::ngSettingsChanged()

@@ -41,7 +41,7 @@ QString number(qint64 value)
 // "word" or "words" after a count
 QString plural(qint64 count, const char *oneEn, const char *manyEn, const char *oneIt, const char *manyIt)
 {
-    return count == 1 ? ngTr(oneEn, oneIt) : ngTr(manyEn, manyIt);
+    return ngTrn(count, oneEn, manyEn, oneIt, manyIt);
 }
 
 QString duration(double seconds)
@@ -397,7 +397,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
         if (width > 0 && height > 0) {
             const double mp = double(width) * height / 1e6;
             add(QStringLiteral("%1×%2").arg(width).arg(height),
-                mp >= 1 ? QStringLiteral("%1 megapixel").arg(QLocale().toString(mp, 'f', mp < 10 ? 1 : 0)) : ngTr("pixels", "pixel"));
+                mp >= 1 ? ngTr("%1 megapixel", "%1 megapixel").arg(QLocale().toString(mp, 'f', mp < 10 ? 1 : 0)) : ngTr("pixels", "pixel"));
         }
         QDateTime taken = prop(Property::PhotoDateTimeOriginal).toDateTime();
         if (!taken.isValid()) {
@@ -485,7 +485,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             out.detail.insert(QStringLiteral("bitrate"), bitRate);
             out.detail.insert(QStringLiteral("channels"), channels);
             out.detail.insert(QStringLiteral("title"), prop(Property::Title).toString().trimmed());
-            const QString channelWord = channels == 1 ? ngTr("mono", "mono") : channels == 2 ? ngTr("stereo", "stereo") : channels > 2 ? ngTr("%1 channels", "%1 canali").arg(channels) : QString();
+            const QString channelWord = channels == 1 ? ngTr("mono", "mono") : channels == 2 ? ngTr("stereo", "stereo") : channels > 2 ? ngTrn(channels, "%1 channel", "%1 channels", "%1 canale", "%1 canali").arg(channels) : QString();
             if (sampleRate > 0) {
                 const QString kHz = QStringLiteral("%1 kHz").arg(QLocale().toString(sampleRate / 1000.0, 'g', 3));
                 add(kHz, bitRate > 0 ? QStringLiteral("%1 kbit/s").arg(qRound(bitRate / (bitRate > 10000 ? 1000.0 : 1.0))) : channelWord);
@@ -537,7 +537,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
         if (words > 0 && kind.category == NgKind::Document) { // the words of a spreadsheet say little
             add(number(words), plural(words, "word", "words", "parola", "parole"));
             if (kind.category == NgKind::Document) {
-                add(QStringLiteral("%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read", "di lettura"));
+                add(ngTr("%1 min", "%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read", "di lettura"));
             }
             out.detail.insert(QStringLiteral("words"), words);
             out.detail.insert(QStringLiteral("minutes"), qMax<qint64>(1, qRound64(words / 230.0)));
@@ -695,20 +695,22 @@ QString ngContentText(const NgFileFacts &facts, QString *sortKey, QString *group
         // a count: its word says of what, in the singular or the plural ("1 page", "24 pages")
         struct Counted {
             const char *stems; // the first letters of the word, in English and Italian, singular and plural
-            const char *english, *italian;
+            const char *one, *english, *italian;
         };
-        static const Counted counted[] = {{"page|pagi", "pages", "pagine"},
-                                          {"word|paro", "words", "parole"},
-                                          {"shee|fogl", "sheets", "fogli"},
-                                          {"line|riga|righ", "lines", "righe"},
-                                          {"file", "files", "file"}};
+        static const Counted counted[] = {{"page|pagi", NG_TEXTS("page", "pages"), "pagine"},
+                                          {"word|paro", NG_TEXTS("word", "words"), "parole"},
+                                          {"shee|fogl", NG_TEXTS("sheet", "sheets"), "fogli"},
+                                          {"line|riga|righ", NG_TEXTS("line", "lines"), "righe"},
+                                          {"file", NG_TEXTS("file", "files"), "file"}};
         const QString stem = fact.word.left(4).toLower();
         unit = QStringLiteral("1") + stem;
         QString plural = fact.word;
+        const qint64 number = QString(value).remove(QRegularExpression(QStringLiteral("\\D"))).toLongLong();
         for (const Counted &c : counted) {
-            if (QString::fromLatin1(c.stems).split(QLatin1Char('|')).contains(stem)) {
+            // (in another language: the word itself, in the form its number asks for)
+            if (QString::fromLatin1(c.stems).split(QLatin1Char('|')).contains(stem) || fact.word == ngTrn(number, c.one, c.english, c.italian, c.italian)) {
                 unit = QStringLiteral("1") + QString::fromLatin1(c.english);
-                plural = ngTr(c.english, c.italian);
+                plural = ngTrn(1000, c.one, c.english, c.italian, c.italian);
                 break;
             }
         }

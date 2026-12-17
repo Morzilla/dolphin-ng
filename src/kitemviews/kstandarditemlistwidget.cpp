@@ -3324,7 +3324,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                     } else if (!happened.isEmpty() && recentItem.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 8) == QLatin1String("6")) {
                         // things done in one go: not "Folder", how many files it opens on
                         const int files = recentItem.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 10).toInt();
-                        typeText = QLocale().toString(files) + QLatin1Char(' ') + (files == 1 ? ngTr("file", "file") : ngTr("files", "file"));
+                        typeText = QLocale().toString(files) + QLatin1Char(' ') + (ngTrn(files, "file", "files", "file", "file"));
                     }
                 }
             }
@@ -4021,7 +4021,7 @@ void ngPaintContentSketch(QPainter *painter, const QRectF &band, int category, c
                 painter->setFont(numberFont);
                 painter->setPen(ink);
                 painter->drawText(QPointF(text.left(), baseline), number);
-                const QString word = count == 1 ? ngTr("item", "elemento") : ngTr("items", "elementi");
+                const QString word = ngTrn(count, "item", "items", "elemento", "elementi");
                 const qreal wordLeft = text.left() + numberFm.horizontalAdvance(number) + wordFm.height() * 0.3;
                 if (wordLeft + wordFm.horizontalAdvance(word) <= text.right()) {
                     painter->setFont(wordFont);

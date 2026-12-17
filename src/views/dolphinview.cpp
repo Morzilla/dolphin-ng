@@ -231,7 +231,7 @@ private:
         }
         done.url = sources.constFirst();
         if (sources.count() > 1) {
-            done.label += ngTr(" (%1 items)", " (%1 elementi)").arg(sources.count());
+            done.label += ngTrn(sources.count(), " (%1 item)", " (%1 items)", " (%1 elemento)", " (%1 elementi)").arg(sources.count());
         }
         NgActivity::self()->addToHistory(QStringLiteral("io-%1-%2").arg(QCoreApplication::applicationPid()).arg(done.endedAt), done);
     }

@@ -57,6 +57,8 @@ install(FILES ${dolphinvcs_LIB_HEADERS} DESTINATION "${KDE_INSTALL_INCLUDEDIR}/D
 ########### next target ###############
 
 add_library(dolphinprivate SHARED)
+# dolphin-ng: where the catalogues of its own texts are (po/<language>/dolphin-ng.po), see ngTr
+set_source_files_properties(kitemviews/kitemlistwidget.cpp PROPERTIES COMPILE_DEFINITIONS "DOLPHIN_NG_LOCALEDIR=\"${KDE_INSTALL_FULL_LOCALEDIR}\"")
 
 if(NOT QT_NO_ACCESSIBILITY)
     target_sources(dolphinprivate PRIVATE

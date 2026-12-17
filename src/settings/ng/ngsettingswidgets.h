@@ -12,8 +12,12 @@
 // Nothing here has a fixed colour: sheets, lines and faint text come from the palette's text colour, so the pages
 // read the same on a light scheme, on a dark one and on Breeze NG's glass.
 
+#include "kitemviews/kitemlistwidget.h"
+
 #include <QAbstractButton>
 #include <QAbstractScrollArea>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <QBoxLayout>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -289,6 +293,12 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         if (!isEnabled()) {
             p.setOpacity(0.45);
+        }
+        // (Breeze NG's small controls, its setting SliderStyle: the same switch, at the same end of its row)
+        if (ngAurora() && KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Style")).readEntry("SliderStyle", 0) == 1) {
+            p.translate(44, 13);
+            p.scale(30.0 / 44.0, 30.0 / 44.0);
+            p.translate(-44, -13);
         }
         const QRectF track(2, 2, 42, 22);
         if (hasFocus()) {
