@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      7b9629c87d6554892ba4dfeca7d58f763fda0559
+%global commit      340bb22c895fad65cf36c32e074473037930fb59
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612161921
+%global snapdate    202612171124
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,11 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171124git340bb22-1
+- A + button after the last tab (code-warlord-dev)
+- Title bar: only Close on niri and Hyprland (code-warlord-dev)
+- A crash when the zoom widget is not in a menu (vasaan2k)
+
 * Wed Dec 16 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612161921git7b9629c-1
 - Settings: the chosen segment's label is read on the accent
 
