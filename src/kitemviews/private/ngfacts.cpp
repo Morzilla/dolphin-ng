@@ -351,7 +351,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     }
 
     const QString name = QFileInfo(path).fileName();
-    const NgKind kind = ngKindFor(name, false);
+    const NgKind kind = ngKindFor(name, false, mime);
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));

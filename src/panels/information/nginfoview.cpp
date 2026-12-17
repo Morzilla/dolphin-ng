@@ -2459,7 +2459,7 @@ void NgInfoView::showOne()
         item.determineMimeType();
     }
     const QString mime = item.mimetype();
-    const NgKind kind = ngKindFor(item.text(), item.isDir());
+    const NgKind kind = ngKindFor(item.text(), item.isDir(), mime);
 
     // ---- the preview
     m_hero->setIcon(item.iconName(), kind.tint);
@@ -2860,7 +2860,8 @@ void NgInfoView::showMany()
         } else {
             total += item.size();
         }
-        ++kinds[int(ngKindFor(item.text(), item.isDir()).category)];
+        // (the MIME type only when the item already knows it: the count must not read the files)
+        ++kinds[int(ngKindFor(item.text(), item.isDir(), item.isMimeTypeKnown() ? item.mimetype() : QString()).category)];
     }
     m_name->setText(ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count()));
     m_copyName->hide();

@@ -445,7 +445,7 @@ struct NgKind {
     QColor tint;
     Category category;
 };
-DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir);
+DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir, const QString &mime = QString());
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
 class KItemListView;
 class QPropertyAnimation;

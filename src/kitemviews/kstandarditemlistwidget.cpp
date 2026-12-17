@@ -77,6 +77,19 @@ static QString ngHappened(const KFileItem &item)
     return item.entry().stringValue(KIO::UDSEntry::UDS_COMMENT);
 }
 
+// dolphin-ng: the MIME type the file item behind a row or card already knows; nothing when it does not know it yet.
+// This is read while painting, so it is never determined here (that may read the file): the name then decides.
+static QString ngKnownMime(const QGraphicsWidget *parent, int index)
+{
+    const auto *fileView = qobject_cast<const KFileItemListView *>(parent);
+    const auto *fileModel = fileView ? qobject_cast<const KFileItemModel *>(fileView->model()) : nullptr;
+    if (!fileModel) {
+        return QString();
+    }
+    const KFileItem item = fileModel->fileItem(index);
+    return item.isMimeTypeKnown() ? item.mimetype() : QString();
+}
+
 // dolphin-ng: the list of what happened lately reads at a glance by colour: what kind of thing happened to an entry
 // (ng-recent's kind in UDS_EXTRA + 8; for things done in one go, 6, what they did in + 14; + 11 when it was done by
 // something that works on its own). -1 for any other item; else 0 new, 1 added, 2 modified, 3 downloaded, 4 made by
@@ -3160,7 +3173,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         }
 
         if (noIcons) {
-            const NgKind kind = ngKindFor(values.value("text").toString(), isDir);
+            const NgKind kind = ngKindFor(values.value("text").toString(), isDir, ngKnownMime(parentWidget(), index()));
             m_ngSigla = kind.sigla;
             m_ngTint = kind.tint;
             m_ngCategory = int(kind.category);
@@ -4526,7 +4539,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     const bool isDir = values.value("isDir").toBool();
     const qlonglong bytes = values.value("size").toLongLong();
     const QString name = values.value("text").toString();
-    const NgKind kind = ngKindFor(name, isDir);
+    const NgKind kind = ngKindFor(name, isDir, ngKnownMime(parentWidget(), index()));
     m_ngSigla = kind.sigla;
     m_ngCategory = int(kind.category);
     const bool darkScheme = ngIsDark(option.palette);
@@ -5498,7 +5511,7 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     const qreal foot = qRound(qBound(15.0, base.height() * 1.25, tile.height() * 0.42));
     // the colour of the kind itself (PDF red, sheets green...), not the icon's: with a one-colour icon theme the tint of
     // the card is a grey, and the type's colour is there to tell the types apart
-    const QColor own = ngKindFor(data().value("text").toString(), false).tint;
+    const QColor own = ngKindFor(data().value("text").toString(), false, ngKnownMime(parentWidget(), index())).tint;
     const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
     const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
     // the type in a pill of the kind's colour, written in a deep tone of the same colour

@@ -2822,9 +2822,9 @@ private:
         m_total = items.count();
         if (m_total <= 4000) { // asking thousands of files for their type would stall the window
             for (const KFileItem &item : items) {
-                const NgKind::Category category = ngKindFor(item.text(), item.isDir()).category;
-                ++m_counts[category];
                 const QString mimeType = item.mimetype();
+                const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
+                ++m_counts[category];
                 if (!m_mimeTypes[category].contains(mimeType)) {
                     m_mimeTypes[category].append(mimeType);
                 }
