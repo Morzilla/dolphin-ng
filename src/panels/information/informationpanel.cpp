@@ -368,6 +368,16 @@ void InformationPanel::slotFilesItemChanged(const KFileItemList &changedFileItem
 {
     const auto item = changedFileItems.findByUrl(m_shownUrl);
     if (!item.isNull()) {
+        // dolphin-ng: the copies the selection and the hover hold say the type the name gave; the changed item says
+        // what the contents told (a PDF renamed .txt), and that is what the panel shows
+        for (KFileItem &shown : m_selection) {
+            if (shown.url() == item.url()) {
+                shown = item;
+            }
+        }
+        if (!m_hoveredItem.isNull() && m_hoveredItem.url() == item.url()) {
+            m_hoveredItem = item;
+        }
         showItemInfo();
     }
 }

@@ -800,6 +800,9 @@ KFileItem KFileItemModel::ngSetContentMimeType(int index, const QString &mime)
     KIO::UDSEntry entry = data->item.entry();
     entry.replace(KIO::UDSEntry::UDS_MIME_TYPE, mime);
     data->item = KFileItem(entry, data->item.url(), false, false);
+    // dolphin-ng: the item's type is part of what the view was told about it (the Information panel, the bar above the
+    // files, the view's own drawing): they hear of the change as they do of any other change to a file
+    Q_EMIT fileItemsChanged({data->item});
     return data->item;
 }
 

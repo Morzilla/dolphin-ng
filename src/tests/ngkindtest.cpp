@@ -89,6 +89,20 @@ void NgKindTest::mimeWins()
     QCOMPARE(textInDocx.category, NgKind::Document);
     QCOMPARE(textInDocx.sigla, QStringLiteral("TXT"));
 
+    // (a picture named .jpg is a JPG by its name; if it is a PNG inside, the badge says PNG)
+    const NgKind pngInJpg = ngKindFor(QStringLiteral("photo.jpg"), false, QStringLiteral("image/png"));
+    QCOMPARE(pngInJpg.category, NgKind::Image);
+    QCOMPARE(pngInJpg.sigla, QStringLiteral("PNG"));
+
+    // (an extension that only spells its family otherwise stays: .jpeg is a JPG, .opus is an OGG)
+    QCOMPARE(ngKindFor(QStringLiteral("photo.jpeg"), false, QStringLiteral("image/jpeg")).sigla, QStringLiteral("JPEG"));
+    QCOMPARE(ngKindFor(QStringLiteral("track.opus"), false, QStringLiteral("audio/ogg")).sigla, QStringLiteral("OPUS"));
+
+    // (an archive named .tar.gz keeps TGZ only while it is tar compressed that way)
+    const NgKind zipInTarball = ngKindFor(QStringLiteral("source.tar.gz"), false, QStringLiteral("application/zip"));
+    QCOMPARE(zipInTarball.category, NgKind::Archive);
+    QCOMPARE(zipInTarball.sigla, QStringLiteral("ZIP"));
+
     // (an archive named .tar.gz keeps the label its name gives)
     const NgKind tarball = ngKindFor(QStringLiteral("source.tar.gz"), false, QStringLiteral("application/gzip"));
     QCOMPARE(tarball.sigla, QStringLiteral("TGZ"));

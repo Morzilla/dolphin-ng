@@ -1245,6 +1245,12 @@ public:
         connect(view, &DolphinView::itemCountChanged, this, [this] {
             count();
         });
+        // dolphin-ng: a file whose type was read from its contents changes kind and MIME type after the counting above:
+        // the counts and the MIME lists are made again, and a filter that is on takes the new type (else a PDF named
+        // .txt stayed out of "Documents")
+        connect(view, &DolphinView::fileItemsChanged, this, [this](const KFileItemList &items) {
+            ngTypesChanged(items);
+        });
         // grouping changed elsewhere (the View menu): the label of the groups button follows
         connect(view, &DolphinView::groupedSortingChanged, this, [this] {
             QTimer::singleShot(0, this, [this] {
@@ -2833,6 +2839,35 @@ private:
         rebuild();
     }
 
+    // dolphin-ng: the type of these files was read from their contents, and it is not the one their names gave. The
+    // types they take are added to the lists (a filter that is on must show them, not hide them), and the counts are
+    // made again once the answers have settled.
+    void ngTypesChanged(const KFileItemList &items)
+    {
+        bool filterChanged = false;
+        for (const KFileItem &item : items) {
+            const QString mimeType = item.mimetype();
+            const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
+            if (!m_mimeTypes[category].contains(mimeType)) {
+                m_mimeTypes[category].append(mimeType);
+                filterChanged = filterChanged || category == m_active;
+            }
+        }
+        if (m_active == All) {
+            if (!m_typesTimer) {
+                m_typesTimer = new QTimer(this);
+                m_typesTimer->setSingleShot(true);
+                m_typesTimer->setInterval(200); // the answers come one by one: their counts are made once
+                connect(m_typesTimer, &QTimer::timeout, this, [this] {
+                    count();
+                });
+            }
+            m_typesTimer->start();
+        } else if (filterChanged) {
+            m_view->setMimeTypeFilters(m_mimeTypes[m_active]);
+        }
+    }
+
     void setActive(int what)
     {
         m_active = what;
@@ -2849,6 +2884,9 @@ private:
         }
         m_view->setMimeTypeFilters(mimeTypes);
         rebuild();
+        if (what == All) {
+            count(); // dolphin-ng: the counts are not kept while a filter is on; they are made again for the whole view
+        }
     }
 
     DolphinView *m_view;
@@ -2876,6 +2914,7 @@ private:
     int m_total = 0;
     int m_counts[NgKind::CategoryCount] = {};
     QStringList m_mimeTypes[NgKind::CategoryCount];
+    QPointer<QTimer> m_typesTimer; // dolphin-ng: the counts made again once the types read from contents have settled
 };
 
 // dolphin-ng: a picture that fits its area, zooms with the mouse wheel around the pointer and pans by dragging

@@ -2140,6 +2140,81 @@ const char *ngMimeTableLabel(const QString &mime)
     return it != kinds.constEnd() ? it->sigla : nullptr;
 }
 
+// dolphin-ng: the family a type belongs to, as its usual extensions name it, so that a photo.jpg that is really a PNG
+// (or a source.tar.gz that is really a ZIP) does not keep a label that lies. Types not named here say nothing more
+// than their category, and are trusted.
+const char *ngMimeFamily(const QString &mime)
+{
+    static const QHash<QString, const char *> families{
+        {QStringLiteral("image/jpeg"), "JPG"},
+        {QStringLiteral("image/png"), "PNG"},
+        {QStringLiteral("image/gif"), "GIF"},
+        {QStringLiteral("image/webp"), "WEBP"},
+        {QStringLiteral("image/bmp"), "BMP"},
+        {QStringLiteral("image/tiff"), "TIF"},
+        {QStringLiteral("image/svg+xml"), "SVG"},
+        {QStringLiteral("image/avif"), "AVIF"},
+        {QStringLiteral("image/heic"), "HEIC"},
+        {QStringLiteral("image/x-icon"), "ICO"},
+        {QStringLiteral("image/vnd.microsoft.icon"), "ICO"},
+        {QStringLiteral("image/x-xcf"), "XCF"},
+        {QStringLiteral("image/x-krita"), "KRA"},
+        {QStringLiteral("audio/mpeg"), "MP3"},
+        {QStringLiteral("audio/flac"), "FLAC"},
+        {QStringLiteral("audio/ogg"), "OGG"},
+        {QStringLiteral("audio/vnd.wave"), "WAV"},
+        {QStringLiteral("audio/x-wav"), "WAV"},
+        {QStringLiteral("audio/mp4"), "M4A"},
+        {QStringLiteral("audio/x-m4a"), "M4A"},
+        {QStringLiteral("video/mp4"), "MP4"},
+        {QStringLiteral("video/webm"), "WEBM"},
+        {QStringLiteral("video/x-matroska"), "MKV"},
+        {QStringLiteral("video/quicktime"), "MOV"},
+        {QStringLiteral("video/x-msvideo"), "AVI"},
+        {QStringLiteral("application/zip"), "ZIP"},
+        {QStringLiteral("application/gzip"), "GZ"},
+        {QStringLiteral("application/x-gzip"), "GZ"},
+        {QStringLiteral("application/x-xz"), "XZ"},
+        {QStringLiteral("application/x-bzip2"), "BZ2"},
+        {QStringLiteral("application/zstd"), "ZST"},
+        {QStringLiteral("application/x-zstd"), "ZST"},
+        {QStringLiteral("application/x-tar"), "TAR"},
+        {QStringLiteral("application/x-7z-compressed"), "7Z"},
+        {QStringLiteral("application/vnd.rar"), "RAR"},
+        {QStringLiteral("application/x-rar"), "RAR"},
+        {QStringLiteral("application/x-rar-compressed"), "RAR"},
+    };
+    const auto it = families.constFind(mime);
+    return it != families.constEnd() ? it.value() : nullptr;
+}
+
+// the family an extension belongs to when its own letters do not say it ("jpeg" and "jpg" are one, "tgz" and "gz" too)
+const char *ngExtensionFamily(const QString &ext)
+{
+    static const QHash<QString, const char *> families{
+        {QStringLiteral("jpeg"), "JPG"},
+        {QStringLiteral("tif"), "TIF"},
+        {QStringLiteral("tgz"), "GZ"},
+        {QStringLiteral("txz"), "XZ"},
+        {QStringLiteral("tbz"), "BZ2"},
+        {QStringLiteral("tzst"), "ZST"},
+        {QStringLiteral("opus"), "OGG"},
+    };
+    const auto it = families.constFind(ext);
+    return it != families.constEnd() ? it.value() : nullptr;
+}
+
+// dolphin-ng: whether the type is the one the name's extension stands for (no family known: the name is trusted)
+bool ngExtensionAgrees(const QString &ext, const QString &sigla, const QString &mime)
+{
+    const char *family = ngMimeFamily(mime);
+    if (!family) {
+        return true;
+    }
+    const char *own = ngExtensionFamily(ext);
+    return own ? qstrcmp(own, family) == 0 : sigla == QLatin1String(family);
+}
+
 // dolphin-ng: the kind a MIME type tells, or Other when it says nothing Dolphin NG knows (the name then decides).
 NgKind::Category ngMimeCategory(const QString &mime)
 {
@@ -2216,6 +2291,7 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
     // the name's own label and its category, found once: the MIME type may overrule the category, and the label too
     // where the name lies about what the file holds
     QString sigla;
+    QString ext;
     NgKind::Category byName = NgKind::Other;
     bool compoundName = false;
     for (const auto &entry : compound) {
@@ -2228,7 +2304,7 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
     }
     if (sigla.isEmpty()) {
         const int dot = lower.lastIndexOf(QLatin1Char('.'));
-        const QString ext = (dot > 0 && dot < lower.size() - 1) ? lower.mid(dot + 1) : QString();
+        ext = (dot > 0 && dot < lower.size() - 1) ? lower.mid(dot + 1) : QString();
         if (!ext.isEmpty() && ext.size() <= 5) {
             sigla = ext.toUpper();
             static const QSet<QString> images{"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico", "xcf", "kra"};
@@ -2262,16 +2338,23 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
                 if (label && sigla == QLatin1String(label)) {
                     honest = true; // the type says exactly what the name says
                 } else if (compoundName) {
-                    honest = byMime == NgKind::Archive; // a .tar.gz keeps its TGZ, not the type's GZ
+                    // a .tar.gz keeps TGZ only when the file is a tar compressed the way its name says
+                    const char *family = ngMimeFamily(mime);
+                    const char *expected = sigla == QLatin1String("TGZ") ? "GZ"
+                        : sigla == QLatin1String("TXZ")                  ? "XZ"
+                        : sigla == QLatin1String("TBZ")                  ? "BZ2"
+                                                                         : "ZST";
+                    honest = byMime == NgKind::Archive && family && qstrcmp(family, expected) == 0;
                 } else if (mime.startsWith(QLatin1String("text/"))) {
                     // Text types look alike inside: the name is what tells a .rb from a .go, a .log from a .txt. A
                     // document whose name is known and whose type is plain text is not what its name says any more.
                     honest = byName == NgKind::Data || byName == NgKind::Sheet || ((byName == NgKind::Other || byName == NgKind::Document) && !label);
                 } else {
-                    // Outside the writing kinds the category says it: a picture named .doc is not a document. An
-                    // extension the type does not know (.cr2) is more precise than the family's name.
+                    // Outside the writing kinds the category says it: a picture named .doc is not a document — and
+                    // where the type names a format of its own, the name must be that format (a .jpg that is a PNG
+                    // is one no more). An extension the type does not know (.cr2) is more precise than the family.
                     const bool written = byMime == NgKind::Document || byMime == NgKind::Data || byMime == NgKind::Sheet;
-                    honest = (byName == NgKind::Other && !label) || (byName == byMime && !written);
+                    honest = (byName == NgKind::Other && !label) || (byName == byMime && !written && ngExtensionAgrees(ext, sigla, mime));
                 }
             }
             return kind(honest ? sigla : ngMimeSigla(mime), byMime);
