@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      0b261103e0aff35d98f4b278c7850ad1193381d8
+%global commit      76dd80b09054505a165d98bacf65c5c676f0acad
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612171325
+%global snapdate    202612171521
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171521git76dd80b-1
+- Recent files: the program's name from ng-recent's own field, whatever the language
+- The calendar's month in its own form
+
 * Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171325git0b26110-1
 - The NG texts can be translated: po/<language>/dolphin-ng.po; a first Russian translation
 - The settings' switches follow Breeze NG's small controls
