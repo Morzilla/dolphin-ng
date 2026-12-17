@@ -277,6 +277,7 @@ Q_SIGNALS:
 protected:
     /** @see QObject::event() */
     bool event(QEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override; // dolphin-ng: the split button's right button
 
     /** @see QWidget::showEvent() */
     void showEvent(QShowEvent *event) override;
@@ -834,7 +835,7 @@ private:
 
     KToolBarPopupAction *m_backAction;
     KToolBarPopupAction *m_forwardAction;
-    KActionMenu *m_splitViewAction;
+    QAction *m_splitViewAction;
     QAction *m_splitViewMenuAction;
     DiskSpaceUsageMenu *m_diskSpaceUsageMenu;
 
