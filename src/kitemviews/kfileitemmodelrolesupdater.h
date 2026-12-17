@@ -176,6 +176,8 @@ private Q_SLOTS:
     void slotItemsMoved(KItemRange itemRange, const QList<int> &movedToIndexes);
     void slotItemsChanged(const KItemRangeList &itemRanges, const QSet<QByteArray> &roles);
     void slotSortRoleChanged(const QByteArray &current, const QByteArray &previous);
+    // dolphin-ng: the type a file's contents told (read in the background by NgContentType)
+    void ngContentTypeFound(const QString &path);
 
     /**
      * Is invoked after a preview has been received successfully.

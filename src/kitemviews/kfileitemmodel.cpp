@@ -785,6 +785,24 @@ KFileItem KFileItemModel::fileItem(int index) const
     return KFileItem();
 }
 
+KFileItem KFileItemModel::ngSetContentMimeType(int index, const QString &mime)
+{
+    if (index < 0 || index >= count()) {
+        return KFileItem();
+    }
+    ItemData *data = m_itemData.at(index);
+    if (mime.isEmpty() || mime == data->item.mimetype()) {
+        return data->item;
+    }
+    // dolphin-ng: the item is made again from its entry with the type written in it, as if the listing had given
+    // that type: everything else (its dates, size, name) stays, and the MIME-type methods take the new one without
+    // reading the file again.
+    KIO::UDSEntry entry = data->item.entry();
+    entry.replace(KIO::UDSEntry::UDS_MIME_TYPE, mime);
+    data->item = KFileItem(entry, data->item.url(), false, false);
+    return data->item;
+}
+
 KFileItem KFileItemModel::fileItem(const QUrl &url) const
 {
     const int indexForUrl = index(url);

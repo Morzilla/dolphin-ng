@@ -768,7 +768,7 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
     // (facts read at a time as recent as the one asked for, or more, still hold: a folder's card asks with the newest
     // date of what it holds, the Information panel with the folder's own, and with an exact match each asking threw the
     // other's facts away and read the folder again, in a loop: the panel's "Changed last" flickered)
-    if (it != m_cache.end() && it->modified >= modified && it->size == size) {
+    if (it != m_cache.end() && it->modified >= modified && it->size == size && it->mime == mime) {
         return it->pending ? nullptr : &it->facts;
     }
     if (m_cache.size() > 3000) {
@@ -780,28 +780,103 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
     Entry &entry = m_cache[path];
     entry.modified = modified;
     entry.size = size;
+    entry.mime = mime;
     entry.pending = true;
     m_pool.start([this, path, mime, isDir, modified, size]() {
         const NgFileFacts facts = readFacts(path, mime, isDir, size);
         QMetaObject::invokeMethod(
             this,
-            [this, path, modified, size, facts]() {
-                store(path, modified, size, facts);
+            [this, path, mime, modified, size, facts]() {
+                store(path, mime, modified, size, facts);
             },
             Qt::QueuedConnection);
     });
     return nullptr;
 }
 
-void NgFacts::store(const QString &path, qint64 modified, qint64 size, const NgFileFacts &facts)
+void NgFacts::store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts)
+{
+    auto it = m_cache.find(path);
+    if (it == m_cache.end() || it->modified != modified || it->size != size || it->mime != mime) {
+        return; // changed meanwhile: a newer read is on its way
+    }
+    it->pending = false;
+    it->facts = facts;
+    Q_EMIT ready(path);
+}
+
+// dolphin-ng: the type a file's contents tell. QMimeDatabase reads a bounded head of the file, never all of it; the
+// database holds the parsers' cache, so it is made once for the thread that reads (Qt asks for one per thread).
+static QString ngContentMimeOf(const QString &path)
+{
+    thread_local QMimeDatabase database;
+    const QMimeType mime = database.mimeTypeForFile(path, QMimeDatabase::MatchContent);
+    return mime.isValid() ? mime.name() : QString();
+}
+
+NgContentType *NgContentType::instance()
+{
+    static NgContentType *types = new NgContentType();
+    return types;
+}
+
+NgContentType::NgContentType(QObject *parent)
+    : QObject(parent)
+{
+    m_pool.setMaxThreadCount(2);
+    m_pool.setThreadPriority(QThread::LowPriority);
+    m_pool.setExpiryTimeout(20000);
+}
+
+QString NgContentType::known(const QString &path, qint64 modified, qint64 size) const
+{
+    const auto it = m_cache.constFind(path);
+    if (it == m_cache.constEnd() || it->pending || it->modified != modified || it->size != size) {
+        return QString();
+    }
+    return it->mime;
+}
+
+void NgContentType::request(const QString &path, qint64 modified, qint64 size)
+{
+    if (path.isEmpty()) {
+        return;
+    }
+    const auto it = m_cache.constFind(path);
+    if (it != m_cache.constEnd() && it->modified == modified && it->size == size) {
+        return; // read already, or being read
+    }
+    if (m_cache.size() > 20000) {
+        // forget what is done (what is being read stays, its answer is awaited)
+        for (auto entry = m_cache.begin(); entry != m_cache.end();) {
+            entry = entry->pending ? std::next(entry) : m_cache.erase(entry);
+        }
+    }
+    Entry &entry = m_cache[path];
+    entry.modified = modified;
+    entry.size = size;
+    entry.pending = true;
+    entry.mime.clear();
+    m_pool.start([this, path, modified, size]() {
+        const QString mime = ngContentMimeOf(path);
+        QMetaObject::invokeMethod(
+            this,
+            [this, path, modified, size, mime]() {
+                store(path, modified, size, mime);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void NgContentType::store(const QString &path, qint64 modified, qint64 size, const QString &mime)
 {
     auto it = m_cache.find(path);
     if (it == m_cache.end() || it->modified != modified || it->size != size) {
         return; // changed meanwhile: a newer read is on its way
     }
     it->pending = false;
-    it->facts = facts;
-    Q_EMIT ready(path);
+    it->mime = mime;
+    Q_EMIT found(path);
 }
 
 #include "moc_ngfacts.cpp"

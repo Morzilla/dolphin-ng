@@ -123,6 +123,13 @@ public:
     KFileItem fileItem(int index) const;
 
     /**
+     * dolphin-ng: gives the item the MIME type its contents told (read in the background by NgContentType), so that
+     * the icon, the Type column, the quick actions and the badge all agree with what the file holds. Returns the item
+     * as it is now (unchanged when the type is empty or the same).
+     */
+    KFileItem ngSetContentMimeType(int index, const QString &mime);
+
+    /**
      * @return The file-item for the url \a url. If no file-item with the given
      *         URL is found KFileItem::isNull() will be true for the returned
      *         file-item. The runtime complexity of this call is O(1).

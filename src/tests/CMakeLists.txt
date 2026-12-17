@@ -17,6 +17,11 @@ ecm_add_test(ngkindtest.cpp
 TEST_NAME ngkindtest
 LINK_LIBRARIES dolphinprivate Qt6::Test)
 
+# NgContentTypeTest (the type read from a file's contents in the background, for a name that hides it)
+ecm_add_test(ngcontenttypetest.cpp
+TEST_NAME ngcontenttypetest
+LINK_LIBRARIES dolphinprivate Qt6::Test)
+
 # KItemRangeTest
 ecm_add_test(kitemrangetest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
 

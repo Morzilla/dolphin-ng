@@ -60,15 +60,39 @@ void NgKindTest::mimeWins()
     QCOMPARE(picture.category, NgKind::Image);
     QCOMPARE(picture.sigla, QStringLiteral("PNG"));
 
-    // The extension keeps giving the label when there is one, even where the type gives the category.
-    const NgKind renamed = ngKindFor(QStringLiteral("notes.txt"), false, QStringLiteral("application/pdf"));
-    QCOMPARE(renamed.category, NgKind::Document);
-    QCOMPARE(renamed.sigla, QStringLiteral("TXT"));
+    // The extension keeps giving the label where it is honest, even when the type gives the category.
+    const NgKind log = ngKindFor(QStringLiteral("build.log"), false, QStringLiteral("text/plain"));
+    QCOMPARE(log.category, NgKind::Document);
+    QCOMPARE(log.sigla, QStringLiteral("LOG"));
 
-    // A name that lies is overruled by the type, in both directions.
+    // A name that lies is overruled by the type, label included: the badge tells what the file holds.
+    const NgKind renamed = ngKindFor(QStringLiteral("paper.txt"), false, QStringLiteral("application/pdf"));
+    QCOMPARE(renamed.category, NgKind::Document);
+    QCOMPARE(renamed.sigla, QStringLiteral("PDF"));
+    QCOMPARE(renamed.tint, QColor(238, 108, 98));
+
     const NgKind spreadsheet = ngKindFor(QStringLiteral("fake.png"), false, QStringLiteral("application/vnd.ms-excel"));
     QCOMPARE(spreadsheet.category, NgKind::Sheet);
-    QCOMPARE(spreadsheet.sigla, QStringLiteral("PNG"));
+    QCOMPARE(spreadsheet.sigla, QStringLiteral("XLS"));
+
+    const NgKind binary = ngKindFor(QStringLiteral("program.pdf"), false, QStringLiteral("application/x-executable"));
+    QCOMPARE(binary.category, NgKind::Package);
+    QCOMPARE(binary.sigla, QStringLiteral("ELF"));
+
+    // (a source file named .rb keeps its own label: its type is only "some text")
+    const NgKind source = ngKindFor(QStringLiteral("script.rb"), false, QStringLiteral("text/x-ruby"));
+    QCOMPARE(source.category, NgKind::Data);
+    QCOMPARE(source.sigla, QStringLiteral("RB"));
+
+    // (a document that holds only text is not the document its name says)
+    const NgKind textInDocx = ngKindFor(QStringLiteral("CV.docx"), false, QStringLiteral("text/plain"));
+    QCOMPARE(textInDocx.category, NgKind::Document);
+    QCOMPARE(textInDocx.sigla, QStringLiteral("TXT"));
+
+    // (an archive named .tar.gz keeps the label its name gives)
+    const NgKind tarball = ngKindFor(QStringLiteral("source.tar.gz"), false, QStringLiteral("application/gzip"));
+    QCOMPARE(tarball.sigla, QStringLiteral("TGZ"));
+    QCOMPARE(tarball.category, NgKind::Archive);
 
     const NgKind image = ngKindFor(QStringLiteral("raw.cr2"), false, QStringLiteral("image/x-canon-cr2"));
     QCOMPARE(image.category, NgKind::Image);

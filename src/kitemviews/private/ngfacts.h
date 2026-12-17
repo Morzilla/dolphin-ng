@@ -98,13 +98,50 @@ Q_SIGNALS:
 
 private:
     explicit NgFacts(QObject *parent = nullptr);
-    void store(const QString &path, qint64 modified, qint64 size, const NgFileFacts &facts);
+    void store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts);
+
+    struct Entry {
+        qint64 modified = 0;
+        qint64 size = 0;
+        QString mime;
+        bool pending = true;
+        NgFileFacts facts;
+    };
+    QHash<QString, Entry> m_cache;
+    QThreadPool m_pool;
+};
+
+/**
+ * dolphin-ng: the type a local file's contents tell, as opposed to the one its name tells (a PDF saved as .txt is a
+ * PDF). Read in the background, once for each version of the file (its path, size and date), on low-priority threads,
+ * and only for what has not been read before: asking is cheap and never touches the disk from the caller.
+ */
+class DOLPHIN_EXPORT NgContentType : public QObject
+{
+    Q_OBJECT
+
+public:
+    static NgContentType *instance();
+
+    /** The type the contents told, when that version of the file was read already; empty while it is unknown. */
+    QString known(const QString &path, qint64 modified, qint64 size) const;
+
+    /** Asks for the type of this version of the file, once; found(path) follows when the answer is stored. */
+    void request(const QString &path, qint64 modified, qint64 size);
+
+Q_SIGNALS:
+    /** The type of the file at @p path was read: known() now answers for the version that was asked. */
+    void found(const QString &path);
+
+private:
+    explicit NgContentType(QObject *parent = nullptr);
+    void store(const QString &path, qint64 modified, qint64 size, const QString &mime);
 
     struct Entry {
         qint64 modified = 0;
         qint64 size = 0;
         bool pending = true;
-        NgFileFacts facts;
+        QString mime;
     };
     QHash<QString, Entry> m_cache;
     QThreadPool m_pool;
