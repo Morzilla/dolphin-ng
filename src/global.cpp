@@ -43,7 +43,10 @@ QUrl Dolphin::homeUrl()
 
 void Dolphin::openNewWindow(const QList<QUrl> &urls, QWidget *window, const OpenNewWindowFlags &flags)
 {
-    QString command = QStringLiteral("dolphin --new-window");
+    // dolphin-ng: the program that opens the new window is the one that is running — it is not always called
+    // "dolphin", and where it is not, nothing is found to start ("Unable to find program «dolphin»"; the NG build
+    // installs the binary as dolphin-ng). Quoted, since the path may hold spaces.
+    QString command = QStringLiteral("\"%1\" --new-window").arg(QCoreApplication::applicationFilePath());
 
     if (flags.testFlag(OpenNewWindowFlag::Select)) {
         command.append(QLatin1String(" --select"));
