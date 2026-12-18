@@ -176,6 +176,8 @@ private Q_SLOTS:
     void slotItemsMoved(KItemRange itemRange, const QList<int> &movedToIndexes);
     void slotItemsChanged(const KItemRangeList &itemRanges, const QSet<QByteArray> &roles);
     void slotSortRoleChanged(const QByteArray &current, const QByteArray &previous);
+    // dolphin-ng: the type a file's contents told (read in the background by NgContentType)
+    void ngContentTypeFound(const QString &path);
 
     /**
      * Is invoked after a preview has been received successfully.
@@ -262,7 +264,9 @@ private:
      * dolphin-ng: the "Content" column of @p item (ngContent, and its sort key and group) into @p data, when
      * NgFacts has read the file; nothing while it is being read.
      */
-    void ngContentData(const KFileItem &item, QHash<QByteArray, QVariant> *data);
+    void ngContentData(const KFileItem &item, const QString &displayMime, QHash<QByteArray, QVariant> *data);
+    // dolphin-ng: an item took the type its contents told; the view hears of it once the current turn is over
+    void ngItemTookContentType(const KFileItem &item);
 
     /**
      * Starts the updating of all roles. The visible items are handled first.
@@ -402,6 +406,11 @@ private:
     // Items which have been left over from the last call of startPreviewJob().
     // A new preview job will be started from them once the first one finishes.
     KFileItemList m_pendingPreviewItems;
+
+    // dolphin-ng: items whose type was read from their contents and taken; they are told to the view together, once
+    // the answering turn is over (telling it while the roles are resolved lets the view move the model under the loop)
+    KFileItemList m_ngTypedItems;
+    bool m_ngTypedScheduled = false;
 
     KIO::PreviewJob *m_previewJob;
 

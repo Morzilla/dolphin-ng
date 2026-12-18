@@ -32,13 +32,18 @@
 #include <QApplication>
 #include <QDomDocument>
 #include <QFileSystemWatcher>
+#include <QImage>
 #include <QKeySequence>
+#include <QMenu>
 #include <QPixmap>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QScopedPointer>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 
 #include "testhelpers.h"
 
@@ -82,6 +87,8 @@ private Q_SLOTS:
     void testActivationAndTabTitleAfterRenameOpeningFolder();
     void testActiveViewAfterTabSwitchWithSplitView();
     void testActiveViewFollowsTheActivatedView();
+    void testNgLightboxClosesWithView();
+    void testNgSortBarRecountsMimeChange();
     void cleanupTestCase();
 
 private:
@@ -1699,6 +1706,95 @@ void DolphinMainWindowTest::testActiveViewAfterTabSwitchWithSplitView()
     QCOMPARE(firstTabPage->activeViewContainer(), firstTabSecondary);
     QVERIFY(firstTabSecondary->isActive());
     QVERIFY(!firstTabPage->primaryViewContainer()->isActive());
+}
+
+// dolphin-ng: the lightbox belongs to the window but reads the view; closing the tab must not leave it pointing at
+// a destroyed DolphinView
+void DolphinMainWindowTest::testNgLightboxClosesWithView()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QImage image(16, 16, QImage::Format_ARGB32);
+    image.fill(Qt::red);
+    const QString path = dir.filePath(QStringLiteral("picture.png"));
+    QVERIFY(image.save(path));
+
+    m_mainWindow->openDirectories({QUrl::fromLocalFile(dir.path())}, false);
+    m_mainWindow->show();
+#ifdef Q_OS_WIN
+    if (!QTest::qWaitForWindowExposed(m_mainWindow.data())) {
+        QSKIP("Window not exposed on Windows, probably running in a headless CI environment.");
+    }
+#else
+    QVERIFY(QTest::qWaitForWindowExposed(m_mainWindow.data()));
+#endif
+
+    auto *tabWidget = m_mainWindow->findChild<DolphinTabWidget *>("tabWidget");
+    QVERIFY(tabWidget);
+    DolphinView *view = m_mainWindow->activeViewContainer()->view();
+    QTRY_COMPARE(view->itemsCount(), 1);
+
+    // a second tab keeps the window alive when the first one is closed
+    QAction *newTab = m_mainWindow->actionCollection()->action(QStringLiteral("new_tab"));
+    QVERIFY(newTab);
+    newTab->trigger();
+    QTRY_COMPARE(tabWidget->count(), 2);
+    tabWidget->activateTab(0);
+    QCOMPARE(m_mainWindow->activeViewContainer()->view(), view);
+
+    const KFileItem item = view->m_model->fileItem(0);
+    QVERIFY(!item.isNull());
+    m_mainWindow->activeViewContainer()->ngShowLightbox(item);
+    QPointer<QWidget> lightbox = m_mainWindow->findChild<QWidget *>(QStringLiteral("ngLightbox"));
+    QVERIFY(lightbox);
+
+    tabWidget->closeTab(0);
+    QTRY_VERIFY(lightbox.isNull()); // destroyed with the view, not left as a dangling pointer
+}
+
+// dolphin-ng: B.txt becoming image/png must be counted even though A.png already registered image/png
+void DolphinMainWindowTest::testNgSortBarRecountsMimeChange()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QImage image(8, 8, QImage::Format_ARGB32);
+    image.fill(Qt::blue);
+    QVERIFY(image.save(dir.filePath(QStringLiteral("a.png"))));
+    QVERIFY(image.save(dir.filePath(QStringLiteral("b.txt")), "PNG"));
+
+    m_mainWindow->openDirectories({QUrl::fromLocalFile(dir.path())}, false);
+    m_mainWindow->show();
+#ifdef Q_OS_WIN
+    if (!QTest::qWaitForWindowExposed(m_mainWindow.data())) {
+        QSKIP("Window not exposed on Windows, probably running in a headless CI environment.");
+    }
+#else
+    QVERIFY(QTest::qWaitForWindowExposed(m_mainWindow.data()));
+#endif
+    DolphinView *view = m_mainWindow->activeViewContainer()->view();
+    QTRY_COMPARE(view->itemsCount(), 2);
+
+    auto filterCount = [this](const QString &label) {
+        auto *bar = m_mainWindow->findChild<QWidget *>(QStringLiteral("ngSortBar"));
+        if (!bar) {
+            return -1;
+        }
+        for (QToolButton *button : bar->findChildren<QToolButton *>()) {
+            if (!button->menu()) {
+                continue;
+            }
+            for (QAction *action : button->menu()->actions()) {
+                const QString text = action->text();
+                if (text.startsWith(label + QLatin1Char('\t'))) {
+                    return text.section(QLatin1Char('\t'), 1).toInt();
+                }
+            }
+        }
+        return 0;
+    };
+    const QString images = ngTr("Images", "Immagini");
+    QTRY_COMPARE(filterCount(images), 2);
+    QCOMPARE(filterCount(ngTr("Documents", "Documenti")), 0);
 }
 
 void DolphinMainWindowTest::cleanupTestCase()

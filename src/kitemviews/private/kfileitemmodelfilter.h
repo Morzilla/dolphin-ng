@@ -83,7 +83,7 @@ public:
      * @return True if the item matches with the pattern defined by
      *         @ref setPattern() or @ref setMimeTypes
      */
-    bool matches(const KFileItem &item) const;
+    bool matches(const KFileItem &item, const QString &displayMime = QString()) const;
 
 private:
     /**
@@ -94,7 +94,7 @@ private:
     /**
      * @return True if item matches mimetypes set by @ref setMimeTypes.
      */
-    bool matchesType(const KFileItem &item) const;
+    bool matchesType(const KFileItem &item, const QString &displayMime = QString()) const;
 
     /**
      * Instantiate and configure m_regExp according to m_filterMode and m_caseSensitive.

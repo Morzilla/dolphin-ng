@@ -190,6 +190,7 @@ public:
     std::optional<int> itemAt(const QPointF &pos) const;
     bool isAboveSelectionToggle(int index, const QPointF &pos) const;
     int ngActionAt(int index, const QPointF &pos) const; // dolphin-ng: inline row action under pos (0 none, 1 open, 2 menu)
+    QString ngActionIdAt(int index, const QPointF &pos) const; // dolphin-ng: stable id of the quick action under pos
     bool isAboveExpansionToggle(int index, const QPointF &pos) const;
     bool isAboveText(int index, const QPointF &pos) const;
 

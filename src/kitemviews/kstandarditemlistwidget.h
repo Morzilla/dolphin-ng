@@ -117,6 +117,7 @@ public:
     QRectF expansionToggleRect() const override;
     QRectF selectionToggleRect() const override;
     int ngActionAt(const QPointF &pos) const override;
+    QString ngActionIdAt(const QPointF &pos) const override;
     void ngSettingsChanged() override;
     QPixmap createDragPixmap(const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
     /** @see KItemListWidget::startActivateSoonAnimation() */
@@ -331,7 +332,9 @@ private:
     QString m_ngIconName; // type icon drawn, faint, before the abbreviation
     QPixmap m_ngIcon;
     bool m_ngIconFaded = false;
-    QColor m_ngTint; // colour of the file's category
+    QColor m_ngTint; // colour of the file's category (or of its icon)
+    QColor m_ngKindTint; // colour of the kind itself, before the icon may tint it (PDF red, sheets green...)
+    QString m_ngCardMime; // the type shown on the card (see KFileItemModel::ngDisplayMime)
     QByteArray m_ngDateRole; // the date role shown at the right edge, if any
     QString m_ngAgo; // "3 giorni fa", under the date
     QString m_ngCount; // folders: "20 elementi" under the size of the contents
@@ -425,6 +428,7 @@ private:
     bool m_ngCardEyeInPill = false; // Tessera: the preview eye is the last button of the pill
     bool m_ngCardHoverPill = false; // Tessera: the pill (everything but the main action) shows only while hovered
     QList<int> m_ngCardActionIndex; // one per entry of m_ngCardActions: which quick action of the file it is
+    QList<QString> m_ngCardActionIds; // one per entry: the stable id of that quick action
     QRectF m_ngRowThumb; // two-line rows: where the small preview is drawn (empty: the type mark is shown)
     bool m_ngObjectRow = false; // two-line rows drawn like the cards (MARK=object, the default)
     bool m_ngDetailsRow = false; // dolphin-ng: the Details view (columns, the small tile)

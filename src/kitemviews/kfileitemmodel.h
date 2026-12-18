@@ -123,6 +123,22 @@ public:
     KFileItem fileItem(int index) const;
 
     /**
+     * dolphin-ng: stores the MIME type the contents told (read in the background by NgContentType) for display only:
+     * the badge, the icon, the Type column, the filters, the quick actions and the Information panel read it, while
+     * the KFileItem (and with it Open, Open With, archives and drag) keeps the type its name gives. Returns true when
+     * the stored type changed.
+     */
+    bool ngSetContentMimeType(int index, const QString &mime);
+
+    /** dolphin-ng: the MIME type shown for an item: the content type when it overruled the name, else the name's. */
+    QString ngDisplayMime(int index) const;
+    QString ngDisplayMime(const QUrl &url) const;
+
+    /** dolphin-ng: re-evaluates the model filter against the current display MIME types, even when the filter
+     *  lists themselves did not change (an item may have left or entered the active category). */
+    void ngReapplyFilters();
+
+    /**
      * @return The file-item for the url \a url. If no file-item with the given
      *         URL is found KFileItem::isNull() will be true for the returned
      *         file-item. The runtime complexity of this call is O(1).
@@ -362,6 +378,7 @@ private:
         ColorSpaceRole,
         NgContentRole, // dolphin-ng: what is inside, read from the file (see ngContentText)
         // Non-visible roles:
+        NgMimeRole, // dolphin-ng: the MIME type shown (content type when it overrules the name, else the name's)
         IsDirRole,
         IsLinkRole,
         IsHiddenRole,
@@ -377,6 +394,7 @@ private:
         QHash<QByteArray, QVariant> values;
         ItemData *parent;
         bool ngPinned = false; // dolphin-ng: pinned to the top of the folder, whatever the sorting
+        QString ngContentMime; // dolphin-ng: the type the contents told when it overrules the name (display only)
     };
 
     enum RemoveItemsBehavior {
@@ -431,7 +449,7 @@ private:
      */
     QByteArray roleForType(RoleType roleType) const;
 
-    QHash<QByteArray, QVariant> retrieveData(const KFileItem &item, const ItemData *parent) const;
+    QHash<QByteArray, QVariant> retrieveData(const KFileItem &item, const ItemData *parent, const QString &ngContentMime = QString()) const;
 
     /**
      * @return True if role values benefit from natural or case insensitive sorting.
@@ -589,6 +607,8 @@ private:
     mutable QHash<QUrl, int> m_items;
 
     KFileItemModelFilter m_filter;
+    void ngScheduleFilterReapply();
+    bool m_ngFilterReapplyScheduled = false;
     QHash<KFileItem, ItemData *> m_filteredItems; // Items that got hidden by KFileItemModel::setNameFilter()
 
     bool m_requestRole[RolesCount];
