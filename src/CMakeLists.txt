@@ -345,6 +345,7 @@ target_sources(dolphinstatic PRIVATE
     settings/settingspagebase.cpp
     settings/ng/ngsettingspage.cpp
     ngjobs.cpp
+    ngcopypill.cpp
     settings/ng/ngactionspage.cpp
     settings/servicemodel.cpp
     settings/trash/trashsettingspage.cpp
