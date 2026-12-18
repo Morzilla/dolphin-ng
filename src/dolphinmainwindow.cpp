@@ -98,6 +98,7 @@
 #include <QProxyStyle>
 #include "ngjobs.h"
 #include "ngcopypill.h"
+#include <QRadialGradient>
 #include <QGraphicsDropShadowEffect>
 #include <QPainter>
 #include <QClipboard>
@@ -2140,6 +2141,42 @@ bool DolphinMainWindow::event(QEvent *event)
     return KXmlGuiWindow::event(event);
 }
 
+// dolphin-ng: the shadow's shade in the corners the window cuts away, as Breeze NG's style paints it in its own cuts
+// (Helper::paintCornerShade): shade is [colour, alpha at 0.5 px from the side, at 1.5 px, ...]
+static void ngPaintCornerShade(QPainter *painter, const QRectF &frame, int radius, const QVariantList &shade)
+{
+    if (shade.size() < 3 || radius <= 0) {
+        return;
+    }
+    const QColor colour = shade.constFirst().value<QColor>();
+    const int count = shade.size() - 1;
+    const qreal reach = radius + count;
+    const QPointF centres[4] = {frame.topLeft() + QPointF(radius, radius), frame.topRight() + QPointF(-radius, radius),
+                                frame.bottomLeft() + QPointF(radius, -radius), frame.bottomRight() + QPointF(-radius, -radius)};
+    const QRectF squares[4] = {QRectF(frame.topLeft(), QSizeF(radius, radius)), QRectF(frame.right() - radius, frame.top(), radius, radius),
+                               QRectF(frame.left(), frame.bottom() - radius, radius, radius), QRectF(frame.right() - radius, frame.bottom() - radius, radius, radius)};
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    for (int i = 0; i < 4; ++i) {
+        QPainterPath wedge;
+        wedge.addRect(squares[i]);
+        QPainterPath disc;
+        disc.addEllipse(centres[i], radius, radius);
+        wedge = wedge.subtracted(disc);
+        QRadialGradient gradient(centres[i], reach);
+        QColor at = colour;
+        at.setAlphaF(shade.at(1).toReal());
+        gradient.setColorAt(radius / reach, at);
+        for (int k = 0; k < count; ++k) {
+            at.setAlphaF(shade.at(k + 1).toReal());
+            gradient.setColorAt(qMin(1.0, (radius + k + 0.5) / reach), at);
+        }
+        painter->fillPath(wedge, gradient);
+    }
+    painter->restore();
+}
+
 void DolphinMainWindow::ngUpdateBlurRegion()
 {
     if (!windowHandle()) {
@@ -2511,6 +2548,10 @@ void DolphinMainWindow::paintEvent(QPaintEvent *event)
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
                 painter.fillPath(outside.subtracted(shape), Qt::black);
+                // the window's shadow painted into the corners cut away: KWin lays none under the window's rectangle,
+                // and a light crescent of desktop showed there (Breeze NG's style tells how dark: "_breeze_ng_corner_shade")
+                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                ngPaintCornerShade(&painter, QRectF(rect()), radius, property("_breeze_ng_corner_shade").toList());
             }
         } else {
             painter.fillRect(event->rect(), palette().color(QPalette::Window)); // the docks cut their glass out of this
@@ -2522,6 +2563,10 @@ void DolphinMainWindow::paintEvent(QPaintEvent *event)
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
                 painter.fillPath(outside.subtracted(shape), Qt::black);
+                // the window's shadow painted into the corners cut away: KWin lays none under the window's rectangle,
+                // and a light crescent of desktop showed there (Breeze NG's style tells how dark: "_breeze_ng_corner_shade")
+                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                ngPaintCornerShade(&painter, QRectF(rect()), radius, property("_breeze_ng_corner_shade").toList());
             }
         }
     }
