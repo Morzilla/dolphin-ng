@@ -496,6 +496,19 @@ void NgAskUserAction::askIgnoreSslErrors(const QVariantMap &sslErrorData, QWidge
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+namespace
+{
+// (KIO's delegate takes the interfaces in a constructor of its own subclasses' only)
+class NgJobUiDelegate : public KIO::JobUiDelegate
+{
+public:
+    NgJobUiDelegate(KJobUiDelegate::Flags flags, QWidget *window, const QList<QObject *> &ifaces)
+        : KIO::JobUiDelegate(flags, window, ifaces)
+    {
+    }
+};
+}
+
 KJobUiDelegate *NgJobUiDelegateFactory::createDelegate() const
 {
     return createDelegate(KJobUiDelegate::AutoHandlingDisabled, nullptr);
@@ -505,7 +518,7 @@ KJobUiDelegate *NgJobUiDelegateFactory::createDelegate(KJobUiDelegate::Flags fla
 {
     auto *ask = new NgAskUserAction;
     ask->setWindow(window);
-    return new KIO::JobUiDelegate(flags, window, {ask});
+    return new NgJobUiDelegate(flags, window, {ask});
 }
 
 #include "moc_ngaskuser.cpp"
