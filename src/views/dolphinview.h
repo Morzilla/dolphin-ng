@@ -166,6 +166,10 @@ public:
      * selected.
      */
     KFileItemList selectedItems() const;
+
+    /** dolphin-ng: the MIME type shown for an item (the content type when it overruled the name, else the name's) */
+    QString ngDisplayMime(const KFileItem &item) const;
+    QString ngDisplayMime(const QUrl &url) const;
     /** dolphin-ng: pin the items to the top of the folder (or unpin them) */
     void ngSetPinned(const KFileItemList &items, bool pinned);
     // dolphin-ng: select that item alone and bring it into view; an item not shown yet (a folder being opened) is

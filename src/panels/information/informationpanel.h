@@ -31,6 +31,8 @@ class InformationPanel : public Panel
 public:
     /** dolphin-ng: whether items are pinned, as the window's view knows it (for the NG panel) */
     void ngSetPinnedQuery(std::function<bool(const KFileItemList &)> query);
+    /** dolphin-ng: the MIME type shown for an item, as the window's view knows it (content type when it won) */
+    void ngSetMimeQuery(std::function<QString(const KFileItem &)> query);
 
     explicit InformationPanel(QWidget *parent = nullptr);
     ~InformationPanel() override;
@@ -168,6 +170,7 @@ private:
     NgInfoView *m_ngView = nullptr;
     NgRecentOverview *m_ngRecent = nullptr; // dolphin-ng: over the list of what happened lately, nothing selected
     std::function<bool(const KFileItemList &)> m_ngPinnedQuery; // dolphin-ng: the panel drawn again (NG setting INFO, "classic" for Dolphin's own)
+    std::function<QString(const KFileItem &)> m_ngMimeQuery; // dolphin-ng: the displayed MIME of an item
     bool m_inConfigurationMode = false;
 };
 

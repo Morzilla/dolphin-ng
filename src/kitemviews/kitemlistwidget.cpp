@@ -28,36 +28,38 @@
 #include <QPixmapCache>
 #include <QHash>
 
-#include <QApplication>
-#include <QSet>
-#include <QLinearGradient>
 #include <KApplicationTrader>
+#include <KFileItem>
+#include <KFileMetaData/UserMetaData>
+#include <KIO/UDSEntry>
+#include <KRecentDocument>
 #include <KService>
-#include <QDir>
-#include <QFileSystemWatcher>
-#include <QFileInfo>
-#include <QProcess>
-#include <QFile>
-#include <QCoreApplication>
-#include <QStandardPaths>
-#include <signal.h>
-#include <tuple>
-#include <cmath>
-#include <algorithm>
+#include <QApplication>
 #include <QCache>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPropertyAnimation>
-#include <QVariantAnimation>
-#include <QStyleOption>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QKeyEvent>
-#include <KFileMetaData/UserMetaData>
-#include <KRecentDocument>
-#include <QTimer>
+#include <QLinearGradient>
 #include <QMimeDatabase>
+#include <QPainter>
+#include <QPainterPath>
+#include <QProcess>
+#include <QPropertyAnimation>
 #include <QRegularExpression>
+#include <QSet>
+#include <QStandardPaths>
+#include <QStyleOption>
+#include <QTimer>
+#include <QVariantAnimation>
+#include <algorithm>
 #include <climits>
+#include <cmath>
+#include <signal.h>
+#include <tuple>
 
 KItemListWidgetInformant::KItemListWidgetInformant() = default;
 
@@ -2119,6 +2121,7 @@ const QHash<QString, NgMimeKind> &ngMimeKinds()
         {QStringLiteral("text/x-php"), {NgKind::Data, "PHP"}},
         {QStringLiteral("application/x-php"), {NgKind::Data, "PHP"}},
         {QStringLiteral("text/x-log"), {NgKind::Data, "LOG"}},
+        {QStringLiteral("text/x-makefile"), {NgKind::Data, "MAKE"}},
         // media whose type name alone would not read as a label
         {QStringLiteral("application/ogg"), {NgKind::Media, "OGG"}},
         {QStringLiteral("audio/ogg"), {NgKind::Media, "OGG"}},
@@ -2145,6 +2148,8 @@ const char *ngMimeTableLabel(const QString &mime)
 // than their category, and are trusted.
 const char *ngMimeFamily(const QString &mime)
 {
+    // the formats whose usual extension says the family better than the type's name does; the rest take the label
+    // of the table above (a PDF is a PDF, a text is TXT)
     static const QHash<QString, const char *> families{
         {QStringLiteral("image/jpeg"), "JPG"},
         {QStringLiteral("image/png"), "PNG"},
@@ -2183,9 +2188,18 @@ const char *ngMimeFamily(const QString &mime)
         {QStringLiteral("application/vnd.rar"), "RAR"},
         {QStringLiteral("application/x-rar"), "RAR"},
         {QStringLiteral("application/x-rar-compressed"), "RAR"},
+        // the programs: a shared library told from an executable is not a change of kind
+        {QStringLiteral("application/x-executable"), "ELF"},
+        {QStringLiteral("application/x-pie-executable"), "ELF"},
+        {QStringLiteral("application/x-sharedlib"), "ELF"},
+        {QStringLiteral("application/x-ms-ne-executable"), "EXE"},
+        {QStringLiteral("application/vnd.microsoft.portable-executable"), "EXE"},
     };
     const auto it = families.constFind(mime);
-    return it != families.constEnd() ? it.value() : nullptr;
+    if (it != families.constEnd()) {
+        return it.value();
+    }
+    return ngMimeTableLabel(mime);
 }
 
 // the family an extension belongs to when its own letters do not say it ("jpeg" and "jpg" are one, "tgz" and "gz" too)
@@ -2250,6 +2264,11 @@ QString ngMimeSigla(const QString &mime)
     if (plus > 0) {
         label.truncate(plus);
     }
+    // a text/x-* type Dolphin NG has no label for is not a format whose subtype makes a badge: a "MAKEF" cut from
+    // "makefile" says nothing (and an explicit entry can still name one, see text/x-makefile above)
+    if (mime.startsWith(QLatin1String("text/x-"))) {
+        return QStringLiteral("FILE");
+    }
     if (label.startsWith(QLatin1String("x-"))) {
         label.remove(0, 2);
     } else if (label.startsWith(QLatin1String("vnd."))) {
@@ -2267,6 +2286,75 @@ QString ngMimeSigla(const QString &mime)
     return letters.isEmpty() ? QStringLiteral("FILE") : letters;
 }
 } // namespace
+
+QString ngMimeIconName(const QString &mime)
+{
+    if (mime.isEmpty()) {
+        return QString();
+    }
+    const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
+    if (!type.isValid()) {
+        return QString();
+    }
+    QString icon = type.iconName();
+    if (!QIcon::hasThemeIcon(icon)) {
+        icon = type.genericIconName();
+    }
+    return icon;
+}
+
+QString ngMimeComment(const QString &mime)
+{
+    if (mime.isEmpty()) {
+        return QString();
+    }
+    const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
+    return type.isValid() ? type.comment() : QString();
+}
+
+qint64 ngModifiedMs(const KFileItem &item)
+{
+    const KIO::UDSEntry entry = item.entry();
+    const qint64 secs = entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+    if (secs >= 0 && entry.contains(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET)) {
+        return secs * 1000LL + entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET, 0) / 1000000LL;
+    }
+    const QDateTime when = item.time(KFileItem::ModificationTime);
+    if (when.isValid()) {
+        return when.toMSecsSinceEpoch();
+    }
+    return secs >= 0 ? secs * 1000LL : 0;
+}
+
+// dolphin-ng: whether the type read from a file's contents says more than the one its name told. Only types whose
+// family Dolphin NG knows are compared: a specific type it does not know (a font, a scripting language, a library) is
+// trusted, because a content scan finds a hundred true types in a system directory and is right about almost none of
+// the specific ones. A type inside another (a .docx is a zip) keeps its own name; the name is the more precise one.
+bool ngContentTypeWins(const QString &nameMime, const QString &contentMime)
+{
+    if (contentMime.isEmpty() || contentMime == nameMime) {
+        return false;
+    }
+    if (contentMime == QLatin1String("application/octet-stream") || contentMime == QLatin1String("application/x-zerosize")) {
+        return false; // it says that nothing is known, not what the file is
+    }
+    static QMimeDatabase database;
+    const QMimeType byName = database.mimeTypeForName(nameMime);
+    if (byName.isValid() && byName.inherits(contentMime)) {
+        return false;
+    }
+    // a text type is only a guess: a README.md beginning with <h1> is not an HTML page, a .js beginning with a comment
+    // is not C. The name tells the text types apart; a PDF named .txt is not text at all, and is still caught below.
+    if (byName.inherits(QStringLiteral("text/plain")) && database.mimeTypeForName(contentMime).inherits(QStringLiteral("text/plain"))) {
+        return false;
+    }
+    if (nameMime.isEmpty() || nameMime == QLatin1String("application/octet-stream")) {
+        return true; // the name told nothing: whatever the contents say is more
+    }
+    const char *nameFamily = ngMimeFamily(nameMime);
+    const char *contentFamily = ngMimeFamily(contentMime);
+    return nameFamily && contentFamily && qstrcmp(nameFamily, contentFamily) != 0;
+}
 
 NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
 {
@@ -2439,6 +2527,12 @@ int KItemListWidget::ngActionAt(const QPointF &pos) const
 {
     Q_UNUSED(pos)
     return 0;
+}
+
+QString KItemListWidget::ngActionIdAt(const QPointF &pos) const
+{
+    Q_UNUSED(pos)
+    return QString();
 }
 
 static bool s_ngAurora = false;

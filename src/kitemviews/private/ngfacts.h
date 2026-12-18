@@ -17,6 +17,9 @@
 #include <QThreadPool>
 #include <QVariantMap>
 
+#include <atomic>
+#include <memory>
+
 /**
  * dolphin-ng: what the Dossier card tells about a file beyond its name and dates — what is inside it (pages and
  * words, size in pixels and when it was taken, duration and quality...), where it came from and how it is labelled.
@@ -98,16 +101,35 @@ Q_SIGNALS:
 
 private:
     explicit NgFacts(QObject *parent = nullptr);
-    void store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts);
+    void
+    store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts, const std::shared_ptr<std::atomic_bool> &token);
+    void schedule();
+    void evict();
+    void dropQueued();
 
     struct Entry {
         qint64 modified = 0;
         qint64 size = 0;
-        QString mime;
         bool pending = true;
         NgFileFacts facts;
+        quint64 stamp = 0;
+        std::shared_ptr<std::atomic_bool> token;
     };
-    QHash<QString, Entry> m_cache;
+    struct Queued {
+        QString path;
+        QString mime;
+        bool isDir = false;
+        qint64 modified = 0;
+        qint64 size = 0;
+        std::shared_ptr<std::atomic_bool> token;
+    };
+    // dolphin-ng: nested by path, then by the type it is read as, so that forgetting a path or its folder is O(1)
+    // instead of a scan of the whole cache; completed entries are kept in least-recently-used order by stamp.
+    QHash<QString, QHash<QString, Entry>> m_cache;
+    int m_cacheCount = 0;
+    quint64 m_stamp = 0;
+    QList<Queued> m_queue;
+    int m_running = 0;
     QThreadPool m_pool;
 };
 
@@ -129,21 +151,38 @@ public:
     /** Asks for the type of this version of the file, once; found(path) follows when the answer is stored. */
     void request(const QString &path, qint64 modified, qint64 size);
 
+    /** Forgets what was read for the file: it changed, perhaps keeping its size and its second. */
+    void forget(const QString &path);
+
 Q_SIGNALS:
     /** The type of the file at @p path was read: known() now answers for the version that was asked. */
     void found(const QString &path);
 
 private:
     explicit NgContentType(QObject *parent = nullptr);
-    void store(const QString &path, qint64 modified, qint64 size, const QString &mime);
+    void store(const QString &path, qint64 modified, qint64 size, const QString &mime, const std::shared_ptr<std::atomic_bool> &token);
+    void schedule();
+    void evict();
 
     struct Entry {
         qint64 modified = 0;
         qint64 size = 0;
         bool pending = true;
         QString mime;
+        mutable quint64 stamp = 0;
+        std::shared_ptr<std::atomic_bool> token;
+    };
+    struct Queued {
+        QString path;
+        qint64 modified = 0;
+        qint64 size = 0;
+        std::shared_ptr<std::atomic_bool> token;
     };
     QHash<QString, Entry> m_cache;
+    int m_cacheSize = 0;
+    mutable quint64 m_stamp = 0;
+    QList<Queued> m_queue;
+    int m_running = 0;
     QThreadPool m_pool;
 };
 

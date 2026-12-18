@@ -446,7 +446,23 @@ struct NgKind {
     Category category;
 };
 DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir, const QString &mime = QString());
+// dolphin-ng: whether a type read from a file's contents says more than the one its name told (see NgContentType)
+DOLPHIN_EXPORT bool ngContentTypeWins(const QString &nameMime, const QString &contentMime);
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
+class KFileItem;
+// dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
+// the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
+DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
+DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
+// dolphin-ng: the modification time of an item in milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET when the listing has it)
+DOLPHIN_EXPORT qint64 ngModifiedMs(const KFileItem &item);
+class KFileItem;
+// dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
+// the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
+DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
+DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
+// dolphin-ng: the modification time of an item in milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET when the listing has it)
+DOLPHIN_EXPORT qint64 ngModifiedMs(const KFileItem &item);
 class KItemListView;
 class QPropertyAnimation;
 
@@ -616,6 +632,9 @@ public:
      * 0 none, 1 open, 2 menu. The controller handles the click, like for the selection toggle.
      */
     virtual int ngActionAt(const QPointF &pos) const;
+    /** dolphin-ng: the stable id of the quick action at \a pos (empty for inline actions and none), so a press and
+     *  release run the same action even if the list changed when the type was read from the contents meanwhile. */
+    virtual QString ngActionIdAt(const QPointF &pos) const;
     /** dolphin-ng: the NG settings changed; drop whatever layout was derived from them. */
     virtual void ngSettingsChanged();
 

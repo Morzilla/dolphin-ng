@@ -1715,10 +1715,14 @@ bool KItemListController::onPress(const QPointF &pos, const Qt::KeyboardModifier
 
     // dolphin-ng: a press on an inline row action only arms it; it fires on release
     m_ngActionPressed = (buttons & Qt::LeftButton) ? m_view->ngActionAt(m_pressedIndex.value_or(-1), pressedMousePos) : 0;
+    m_ngActionPressedId.clear();
     if (m_ngActionPressed == 4 || m_ngActionPressed == 5) { // the hover-only areas: quick view, shortened name
         m_ngActionPressed = 0; // the quick view area is not a button: the click selects or opens as usual
     }
     if (m_ngActionPressed) {
+        if (m_ngActionPressed >= 10) {
+            m_ngActionPressedId = m_view->ngActionIdAt(m_pressedIndex.value_or(-1), pressedMousePos);
+        }
         return true;
     }
 
@@ -1889,11 +1893,20 @@ bool KItemListController::onRelease(const QPointF &pos, const Qt::KeyboardModifi
 {
     const QPointF pressedMousePos = pos;
     if (m_ngActionPressed) {
-        // dolphin-ng: fire the inline row action if the button is released on the same one
-        const int action = m_ngActionPressed;
+        // dolphin-ng: fire the inline row action if the button is released on the same one (a quick action by its
+        // stable id: reading the type from the contents may have rebuilt the list between press and release)
+        const int pressedAction = m_ngActionPressed;
+        const QString pressedId = m_ngActionPressedId;
         m_ngActionPressed = 0;
+        m_ngActionPressedId.clear();
         const int index = m_pressedIndex.value_or(-1);
-        if (index >= 0 && m_view->ngActionAt(index, m_view->transform().map(pos)) == action) {
+        const QPointF currentPos = m_view->transform().map(pos);
+        int action = index >= 0 ? m_view->ngActionAt(index, currentPos) : 0;
+        bool sameAction = action == pressedAction;
+        if (pressedAction >= 10 && !pressedId.isEmpty()) {
+            sameAction = action >= 10 && m_view->ngActionIdAt(index, currentPos) == pressedId;
+        }
+        if (index >= 0 && sameAction) {
             if (action == 1) {
                 Q_EMIT itemActivated(index);
             } else if (action == 3) {

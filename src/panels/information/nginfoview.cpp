@@ -1732,6 +1732,23 @@ void NgInfoView::setPinnedQuery(std::function<bool(const KFileItemList &)> query
     m_pinnedQuery = std::move(query);
 }
 
+void NgInfoView::setMimeQuery(std::function<QString(const KFileItem &)> query)
+{
+    m_mimeQuery = std::move(query);
+}
+
+QString NgInfoView::mimeOf(const KFileItem &item) const
+{
+    if (item.isNull()) {
+        return QString();
+    }
+    const QString queryMime = m_mimeQuery ? m_mimeQuery(item) : QString();
+    if (!queryMime.isEmpty()) {
+        return queryMime;
+    }
+    return item.isMimeTypeKnown() ? item.mimetype() : QString();
+}
+
 bool NgInfoView::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == m_who && event->type() == QEvent::MouseButtonRelease && m_lastChanged.isValid()
@@ -2270,17 +2287,19 @@ void NgInfoView::refresh()
 
 void NgInfoView::showItem(const KFileItem &item)
 {
+    const QString displayMime = mimeOf(item);
     // the same file again (the pointer back on it, the selection told again): what is shown stays, its preview and
     // its player are not loaded anew; only what may have changed is looked at — and its type may have, when the one
     // its contents told took the place of the one its name gave
     if (m_items.isEmpty() && !item.isNull() && !m_item.isNull() && item.url() == m_item.url()
-        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size()
-        && item.mimetype() == m_item.mimetype()) {
+        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size() && displayMime == m_displayMime) {
         m_item = item;
+        m_displayMime = displayMime;
         showActivity();
         return;
     }
     m_item = item;
+    m_displayMime = displayMime;
     m_items.clear();
     showOne();
 }
@@ -2292,6 +2311,7 @@ void NgInfoView::showItems(const KFileItemList &items)
         return;
     }
     m_item = KFileItem();
+    m_displayMime.clear();
     m_items = items;
     showMany();
 }
@@ -2311,7 +2331,7 @@ void NgInfoView::renderSharper(int side)
     m_sharpSide = side;
     const QUrl url = m_item.url();
     const QString path = m_item.isLocalFile() ? m_item.localPath() : QString();
-    const QString mime = m_item.mimetype();
+    const QString mime = m_displayMime.isEmpty() ? m_item.mimetype() : m_displayMime;
     if (!path.isEmpty() && mime.startsWith(QLatin1String("image/")) && m_item.size() < 120 * 1024 * 1024) {
         QPointer<NgInfoView> self(this);
         (void)QtConcurrent::run([self, url, path, side] {
@@ -2415,7 +2435,7 @@ void NgInfoView::askPreview(const KFileItemList &items, int sharper)
     // (kept for the files seen last: coming back to one shows it at once)
     static QHash<QString, QPixmap> kept;
     if (items.count() == 1 && sharper == 1) {
-        const QString key = items.first().url().toString() + QLatin1Char('|') + QString::number(items.first().time(KFileItem::ModificationTime).toSecsSinceEpoch());
+        const QString key = items.first().url().toString() + QLatin1Char('|') + QString::number(ngModifiedMs(items.first()));
         const auto found = kept.constFind(key);
         if (found != kept.constEnd()) {
             m_hero->setPixmap(*found);
@@ -2437,7 +2457,7 @@ void NgInfoView::askPreview(const KFileItemList &items, int sharper)
             if (kept.size() > 40) {
                 kept.clear();
             }
-            kept.insert(item.url().toString() + QLatin1Char('|') + QString::number(item.time(KFileItem::ModificationTime).toSecsSinceEpoch()), pixmap);
+            kept.insert(item.url().toString() + QLatin1Char('|') + QString::number(ngModifiedMs(item)), pixmap);
         }
     });
 }
@@ -2457,14 +2477,18 @@ void NgInfoView::showOne()
     if (item.isNull()) {
         return;
     }
-    if (!item.isMimeTypeKnown()) {
-        item.determineMimeType();
+    QString mime = m_displayMime;
+    if (mime.isEmpty()) {
+        KFileItem probe = item;
+        if (!probe.isMimeTypeKnown()) {
+            probe.determineMimeType();
+        }
+        mime = probe.mimetype();
     }
-    const QString mime = item.mimetype();
     const NgKind kind = ngKindFor(item.text(), item.isDir(), mime);
 
     // ---- the preview
-    m_hero->setIcon(item.iconName(), kind.tint);
+    m_hero->setIcon(mime.isEmpty() ? item.iconName() : ngMimeIconName(mime), kind.tint);
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
@@ -2500,12 +2524,12 @@ void NgInfoView::showOne()
     // ---- name, kind, size, pinned
     m_name->setText(ngBreakable(item.text()));
     m_copyName->show();
-    m_kind->setText(kind.sigla.isEmpty() ? item.mimeComment() : kind.sigla);
+    m_kind->setText(kind.sigla.isEmpty() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : kind.sigla);
     m_kind->hide(); // (told over the preview, see updateOverlay)
     m_overlayTint = kind.tint;
     m_overlayFacts.clear();
     m_kind->setStyleSheet(QStringLiteral("QLabel { color: white; background: %1; border-radius: 9px; padding: 1px 8px; font-weight: bold; font-size: 9pt; }").arg(kind.tint.name()));
-    m_size->setText(item.isDir() ? item.mimeComment() : KIO::convertSize(item.size()));
+    m_size->setText(item.isDir() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : KIO::convertSize(item.size()));
     if (item.isDir() && item.isLocalFile()) {
         // a folder: its first items as the preview, read in the background (a folder's count is stopped at 9999: a large
         // tree is not walked for a number in a list)
@@ -2604,8 +2628,9 @@ void NgInfoView::showFacts()
         m_madeButton->hide();
         return;
     }
-    const qint64 modified = m_item.time(KFileItem::ModificationTime).toSecsSinceEpoch();
-    const NgFileFacts *facts = NgFacts::instance()->facts(m_item.localPath(), m_item.mimetype(), m_item.isDir(), modified, m_item.isDir() ? 0 : qint64(m_item.size()));
+    const qint64 modified = ngModifiedMs(m_item);
+    const QString mime = m_displayMime.isEmpty() ? m_item.mimetype() : m_displayMime;
+    const NgFileFacts *facts = NgFacts::instance()->facts(m_item.localPath(), mime, m_item.isDir(), modified, m_item.isDir() ? 0 : qint64(m_item.size()));
     if (!m_hookedFacts) {
         m_hookedFacts = true;
         connect(NgFacts::instance(), &NgFacts::ready, this, [this](const QString &path) {
@@ -2862,8 +2887,9 @@ void NgInfoView::showMany()
         } else {
             total += item.size();
         }
-        // (the MIME type only when the item already knows it: the count must not read the files)
-        ++kinds[int(ngKindFor(item.text(), item.isDir(), item.isMimeTypeKnown() ? item.mimetype() : QString()).category)];
+        // (the display type: the view's content type when it won, else the name's when known; nothing is read here)
+        const QString mime = mimeOf(item);
+        ++kinds[int(ngKindFor(item.text(), item.isDir(), mime).category)];
     }
     m_name->setText(ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count()));
     m_copyName->hide();

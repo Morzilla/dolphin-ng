@@ -8,6 +8,7 @@
 
 #include "dolphindebug.h"
 #include "kfileitemmodel.h"
+#include "kitemlistwidget.h" // dolphin-ng: ngContentTypeWins (what the contents say of a type)
 #include "private/kdirectorycontentscounter.h"
 #include "private/kpixmapmodifier.h"
 #include "private/ngfacts.h"
@@ -39,7 +40,6 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QFileInfo>
-#include <QMimeDatabase>
 #include <QPainter>
 #include <QPluginLoader>
 #include <QScopedValueRollback>
@@ -64,22 +64,6 @@ const int ResolveAllItemsLimit = 500;
 // Not only the visible area, but up to ReadAheadPages before and after
 // this area will be resolved.
 const int ReadAheadPages = 5;
-
-// dolphin-ng: whether the type the contents told says more than the one the name told. A .docx, an .odt, an .apk or a
-// .jar is a zip inside: the name's type inherits the other and is the more precise of the two, so it stays. Asked only
-// for the files whose two types differ, never while painting (types by name and their parents: no file is read).
-static bool ngContentTypeWins(const QString &nameMime, const QString &contentMime)
-{
-    if (contentMime.isEmpty() || contentMime == nameMime) {
-        return false;
-    }
-    if (contentMime == QLatin1String("application/octet-stream") || contentMime == QLatin1String("application/x-zerosize")) {
-        return false; // it says that nothing is known, not what the file is
-    }
-    static QMimeDatabase database;
-    const QMimeType byName = database.mimeTypeForName(nameMime);
-    return !byName.isValid() || !byName.inherits(contentMime);
-}
 }
 
 KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QObject *parent)
@@ -147,7 +131,7 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
         const int index = m_model->index(QUrl::fromLocalFile(path));
         if (index >= 0) {
             QHash<QByteArray, QVariant> data;
-            ngContentData(m_model->fileItem(index), &data);
+            ngContentData(m_model->fileItem(index), m_model->ngDisplayMime(index), &data);
             setModelData(index, data);
         }
     });
@@ -1261,8 +1245,9 @@ void KFileItemModelRolesUpdater::applySortRole(int index)
         if (!item.isMimeTypeKnown()) {
             item.determineMimeType();
         }
-
-        data.insert("type", item.mimeComment());
+        const QString displayMime =
+            !m_model->ngDisplayMime(index).isEmpty() ? m_model->ngDisplayMime(index) : (item.isMimeTypeKnown() ? item.mimetype() : QString());
+        data.insert("type", displayMime.isEmpty() ? item.mimeComment() : ngMimeComment(displayMime));
     } else if (m_model->sortRole() == "size" && item.isLocalFile() && item.isDir()) {
         startDirectorySizeCounting(item, index);
         return;
@@ -1289,14 +1274,25 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
 
     // dolphin-ng: what the contents say of a local file's type (its name can hide it). The head is read in the
     // background, once for this version of the file; until it comes the name decides, as before, and when it does the
-    // item takes the type here, so that every role below (its icon, its Type column) is made from it.
-    if (index >= 0 && item.isLocalFile() && !item.isDir()) {
-        const qint64 modified = item.time(KFileItem::ModificationTime).toSecsSinceEpoch();
+    // item takes the type here, for display only (KFileItem keeps the name's, for Open and the rest of KDE), so that
+    // every role below (its icon, its Type column) is made from it. Files on storage that is slow to read (a network
+    // mount) are left as their names tell them.
+    bool tookContentType = false;
+    QString displayMime = index >= 0 ? m_model->ngDisplayMime(index) : QString();
+    if (index >= 0 && item.isLocalFile() && !item.isDir() && !item.isSlow()) {
+        const qint64 modified = ngModifiedMs(item);
         const QString told = NgContentType::instance()->known(item.localPath(), modified, item.size());
         if (told.isEmpty()) {
             NgContentType::instance()->request(item.localPath(), modified, item.size());
         } else if (ngContentTypeWins(item.mimetype(), told)) {
-            item = m_model->ngSetContentMimeType(index, told);
+            {
+                const QScopedValueRollback<bool> guard(m_applyingChangesToModel, true);
+                tookContentType = m_model->ngSetContentMimeType(index, told);
+            }
+            if (tookContentType) {
+                ngItemTookContentType(item);
+            }
+            displayMime = told;
         }
     }
 
@@ -1307,6 +1303,10 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
     } else if (!m_model->data(index).contains("iconName")) {
         iconChanged = true;
     }
+    if (displayMime.isEmpty() && item.isMimeTypeKnown()) {
+        displayMime = item.mimetype();
+    }
+    const bool wantsType = m_roles.contains("type") || m_model->sortRole() == "type" || m_model->rawGroupRole() == "type";
 
     if (iconChanged || resolveAll || m_clearPreviews) {
         if (index < 0) {
@@ -1318,8 +1318,15 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
             data = rolesData(item, index);
         }
 
-        if (!item.iconName().isEmpty()) {
-            data.insert("iconName", item.iconName());
+        const QString iconName = !displayMime.isEmpty() ? ngMimeIconName(displayMime) : item.iconName();
+        if (!iconName.isEmpty()) {
+            data.insert("iconName", iconName);
+        }
+        if (!displayMime.isEmpty()) {
+            data.insert("ngMime", displayMime);
+            if (wantsType) {
+                data.insert("type", ngMimeComment(displayMime));
+            }
         }
 
         if (m_clearPreviews) {
@@ -1329,6 +1336,18 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
 
         setModelData(index, data);
         return true;
+    }
+
+    if (tookContentType) {
+        QHash<QByteArray, QVariant> data;
+        data.insert("ngMime", displayMime);
+        if (m_model->data(index).contains("type") || wantsType) {
+            data.insert("type", ngMimeComment(displayMime));
+        }
+        if (m_roles.contains("ngContent")) {
+            ngContentData(item, displayMime, &data);
+        }
+        setModelData(index, data);
     }
 
     return false;
@@ -1341,26 +1360,62 @@ void KFileItemModelRolesUpdater::ngContentTypeFound(const QString &path)
         return;
     }
     const KFileItem item = m_model->fileItem(index);
-    if (!item.isLocalFile() || item.isDir()) {
+    if (!item.isLocalFile() || item.isDir() || item.isSlow()) {
         return;
     }
-    const QString told = NgContentType::instance()->known(item.localPath(), item.time(KFileItem::ModificationTime).toSecsSinceEpoch(), item.size());
+    const QString told = NgContentType::instance()->known(item.localPath(), ngModifiedMs(item), item.size());
     if (!ngContentTypeWins(item.mimetype(), told)) {
         return;
     }
-    // the item takes the type, and the roles that were made from the old one are made again: the view draws the
-    // badge, the icon and the Type column from them (a changed role lays the row or card out again)
-    const KFileItem typed = m_model->ngSetContentMimeType(index, told);
+    // the item takes the type for display, and the roles that were made from the old one are made again: the view
+    // draws the badge, the icon and the Type column from them (a changed role lays the row or card out again)
+    {
+        const QScopedValueRollback<bool> guard(m_applyingChangesToModel, true);
+        if (!m_model->ngSetContentMimeType(index, told)) {
+            return;
+        }
+    }
+    ngItemTookContentType(item);
     QHash<QByteArray, QVariant> data;
-    data.insert("iconName", typed.iconName());
-    if (m_model->data(index).contains("type")) {
-        data.insert("type", typed.mimeComment());
+    const QString iconName = ngMimeIconName(told);
+    if (!iconName.isEmpty()) {
+        data.insert("iconName", iconName);
+    }
+    data.insert("ngMime", told);
+    if (m_model->data(index).contains("type") || m_model->sortRole() == "type" || m_model->rawGroupRole() == "type") {
+        data.insert("type", ngMimeComment(told));
     }
     // what is inside it (pages, duration...) is read by its type: what was read as text is read again now
     if (m_roles.contains("ngContent")) {
-        ngContentData(typed, &data);
+        ngContentData(item, told, &data);
     }
     setModelData(index, data);
+}
+
+// dolphin-ng: the type of an item changed after its name gave one: the view, the Information panel and the bar above
+// the files hear of it together, after the turn that found it (not while the roles are being resolved: a slot may
+// filter the model, and the items it holds would move under the loop that is resolving them).
+void KFileItemModelRolesUpdater::ngItemTookContentType(const KFileItem &item)
+{
+    if (item.isNull()) {
+        return;
+    }
+    m_ngTypedItems.removeIf([&item](const KFileItem &known) {
+        return known.url() == item.url();
+    });
+    m_ngTypedItems.append(item);
+    if (m_ngTypedScheduled) {
+        return;
+    }
+    m_ngTypedScheduled = true;
+    QTimer::singleShot(0, this, [this] {
+        m_ngTypedScheduled = false;
+        const KFileItemList items = m_ngTypedItems;
+        m_ngTypedItems.clear();
+        if (!items.isEmpty()) {
+            Q_EMIT m_model->fileItemsChanged(items);
+        }
+    });
 }
 
 void KFileItemModelRolesUpdater::startDirectorySizeCounting(const KFileItem &item, int index)
@@ -1472,12 +1527,14 @@ QHash<QByteArray, QVariant> KFileItemModelRolesUpdater::rolesData(const KFileIte
         data.insert("extension", QFileInfo(item.name()).suffix());
     }
 
+    const QString displayMime =
+        !m_model->ngDisplayMime(index).isEmpty() ? m_model->ngDisplayMime(index) : (item.isMimeTypeKnown() ? item.mimetype() : QString());
     if (m_roles.contains("type")) {
-        data.insert("type", item.mimeComment());
+        data.insert("type", displayMime.isEmpty() ? item.mimeComment() : ngMimeComment(displayMime));
     }
 
     if (m_roles.contains("ngContent")) {
-        ngContentData(item, &data);
+        ngContentData(item, displayMime, &data);
     }
 
     QStringList overlays = item.overlays();
@@ -1497,16 +1554,13 @@ QHash<QByteArray, QVariant> KFileItemModelRolesUpdater::rolesData(const KFileIte
     return data;
 }
 
-void KFileItemModelRolesUpdater::ngContentData(const KFileItem &item, QHash<QByteArray, QVariant> *data)
+void KFileItemModelRolesUpdater::ngContentData(const KFileItem &item, const QString &displayMime, QHash<QByteArray, QVariant> *data)
 {
     if (item.isNull() || !item.isLocalFile()) {
         return;
     }
-    if (!item.isMimeTypeKnown()) {
-        item.determineMimeType();
-    }
-    const NgFileFacts *facts = NgFacts::instance()->facts(item.localPath(), item.mimetype(), item.isDir(), item.time(KFileItem::ModificationTime).toSecsSinceEpoch(),
-                                                          item.isDir() ? 0 : qint64(item.size()));
+    const QString mime = !displayMime.isEmpty() ? displayMime : (item.isMimeTypeKnown() ? item.mimetype() : QString());
+    const NgFileFacts *facts = NgFacts::instance()->facts(item.localPath(), mime, item.isDir(), ngModifiedMs(item), item.isDir() ? 0 : qint64(item.size()));
     if (!facts) {
         return; // being read: NgFacts::ready brings it here again
     }

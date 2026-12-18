@@ -107,7 +107,7 @@ bool KFileItemModelFilter::hasSetFilters() const
     return (!m_pattern.isEmpty() || !m_mimeTypes.isEmpty() || !m_excludeMimeTypes.isEmpty());
 }
 
-bool KFileItemModelFilter::matches(const KFileItem &item) const
+bool KFileItemModelFilter::matches(const KFileItem &item, const QString &displayMime) const
 {
     const bool hasPatternFilter = !m_pattern.isEmpty();
     const bool hasMimeTypesFilter = !m_mimeTypes.isEmpty() || !m_excludeMimeTypes.isEmpty();
@@ -119,7 +119,7 @@ bool KFileItemModelFilter::matches(const KFileItem &item) const
 
     // If both filters are set, return true when both filters are matched
     if (hasPatternFilter && hasMimeTypesFilter) {
-        return (matchesPattern(item) && matchesType(item));
+        return (matchesPattern(item) && matchesType(item, displayMime));
     }
 
     // If only one filter is set, return true when that filter is matched
@@ -127,7 +127,7 @@ bool KFileItemModelFilter::matches(const KFileItem &item) const
         return matchesPattern(item);
     }
 
-    return matchesType(item);
+    return matchesType(item, displayMime);
 }
 
 bool KFileItemModelFilter::matchesPattern(const KFileItem &item) const
@@ -141,19 +141,20 @@ bool KFileItemModelFilter::matchesPattern(const KFileItem &item) const
     }
 }
 
-bool KFileItemModelFilter::matchesType(const KFileItem &item) const
+bool KFileItemModelFilter::matchesType(const KFileItem &item, const QString &displayMime) const
 {
-    bool excluded = std::any_of(m_excludeMimeTypes.constBegin(), m_excludeMimeTypes.constEnd(), [item](const QString &excludeMimetype) {
+    const QString effectiveMime = displayMime.isEmpty() ? item.mimetype() : displayMime;
+    bool excluded = std::any_of(m_excludeMimeTypes.constBegin(), m_excludeMimeTypes.constEnd(), [&item, &effectiveMime](const QString &excludeMimetype) {
         // Currently only really used for "temporary" files which are all idenfied by glob.
         // If you use the filter for anything else, this must be revisited.
-        return item.currentMimeType().name() == excludeMimetype;
+        return item.currentMimeType().name() == excludeMimetype || effectiveMime == excludeMimetype;
     });
     if (excluded) {
         return false;
     }
 
-    bool included = std::any_of(m_mimeTypes.constBegin(), m_mimeTypes.constEnd(), [item](const QString &mimeType) {
-        return item.mimetype() == mimeType;
+    bool included = std::any_of(m_mimeTypes.constBegin(), m_mimeTypes.constEnd(), [&effectiveMime](const QString &mimeType) {
+        return effectiveMime == mimeType;
     });
     if (included) {
         return true;

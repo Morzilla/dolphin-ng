@@ -28,6 +28,8 @@ private Q_SLOTS:
     void noExtension();
     void cachedForTheSameVersion();
     void readAgainWhenChanged();
+    void forgottenWhenTheDateStays();
+    void readAgainWhenOnlyTheMillisecondChanges();
 
 private:
     QString makeFile(const QString &name, const QByteArray &contents);
@@ -64,12 +66,12 @@ QString NgContentTypeTest::makeFile(const QString &name, const QByteArray &conte
 
 QString NgContentTypeTest::contentType(const QFileInfo &file)
 {
-    return NgContentType::instance()->known(file.filePath(), file.lastModified().toSecsSinceEpoch(), file.size());
+    return NgContentType::instance()->known(file.filePath(), file.lastModified().toMSecsSinceEpoch(), file.size());
 }
 
 void NgContentTypeTest::waitFor(const QString &path, const QFileInfo &file)
 {
-    NgContentType::instance()->request(path, file.lastModified().toSecsSinceEpoch(), file.size());
+    NgContentType::instance()->request(path, file.lastModified().toMSecsSinceEpoch(), file.size());
     QTRY_VERIFY_WITH_TIMEOUT(!contentType(file).isEmpty(), 10000);
 }
 
@@ -119,7 +121,7 @@ void NgContentTypeTest::cachedForTheSameVersion()
     QCOMPARE(first, QStringLiteral("application/pdf"));
 
     // asking again (as every layout does) answers at once and never reads the file again
-    NgContentType::instance()->request(path, file.lastModified().toSecsSinceEpoch(), file.size());
+    NgContentType::instance()->request(path, file.lastModified().toMSecsSinceEpoch(), file.size());
     QCOMPARE(contentType(file), first);
 }
 
@@ -140,6 +142,66 @@ void NgContentTypeTest::readAgainWhenChanged()
     QVERIFY(changed.size() != file.size());
     waitFor(path, changed);
     QCOMPARE(contentType(changed), QStringLiteral("text/plain"));
+}
+
+void NgContentTypeTest::forgottenWhenTheDateStays()
+{
+    const QString path = makeFile(QStringLiteral("same.txt"), "%PDF-1.4\n");
+    QVERIFY(!path.isEmpty());
+    QFileInfo file(path);
+    waitFor(path, file);
+    QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
+
+    // the file is written again with other contents of the same size, and its date is put back: nothing in the key
+    // can tell the two versions apart
+    const QDateTime when = file.lastModified();
+    QFile rewrite(path);
+    QVERIFY(rewrite.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    rewrite.write(QByteArray(int(file.size()), 'x'));
+    QVERIFY(rewrite.flush());
+    QVERIFY(rewrite.setFileTime(when, QFileDevice::FileModificationTime));
+    rewrite.close();
+
+    QFileInfo same(path);
+    QCOMPARE(same.size(), file.size());
+    QCOMPARE(same.lastModified().toMSecsSinceEpoch(), when.toMSecsSinceEpoch());
+    QCOMPARE(contentType(same), QStringLiteral("application/pdf")); // (still the old answer: the key is the same)
+
+    // what the view does when it hears that the file changed: the answer is forgotten and read again
+    NgContentType::instance()->forget(path);
+    waitFor(path, same);
+    QCOMPARE(contentType(same), QStringLiteral("text/plain"));
+}
+
+void NgContentTypeTest::readAgainWhenOnlyTheMillisecondChanges()
+{
+    const QString path = makeFile(QStringLiteral("same-second.txt"), "%PDF-1.4\n");
+    QVERIFY(!path.isEmpty());
+    QFileInfo initial(path);
+    const qint64 second = initial.lastModified().toMSecsSinceEpoch() / 1000 * 1000;
+    const QDateTime first = QDateTime::fromMSecsSinceEpoch(second + 100);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QVERIFY(file.setFileTime(first, QFileDevice::FileModificationTime));
+    file.close();
+    QFileInfo before(path);
+    QCOMPARE(before.lastModified().toMSecsSinceEpoch(), first.toMSecsSinceEpoch());
+    waitFor(path, before);
+    QCOMPARE(contentType(before), QStringLiteral("application/pdf"));
+
+    // same size, same second, only the millisecond part changes: a key with seconds would call this the same version
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QByteArray(int(before.size()), 'x'));
+    QVERIFY(file.flush());
+    const QDateTime secondVersion = first.addMSecs(5);
+    QVERIFY(file.setFileTime(secondVersion, QFileDevice::FileModificationTime));
+    file.close();
+    QFileInfo after(path);
+    QCOMPARE(after.size(), before.size());
+    QCOMPARE(after.lastModified().toSecsSinceEpoch(), before.lastModified().toSecsSinceEpoch());
+    QCOMPARE(after.lastModified().toMSecsSinceEpoch(), secondVersion.toMSecsSinceEpoch());
+    waitFor(path, after);
+    QCOMPARE(contentType(after), QStringLiteral("text/plain"));
 }
 
 QTEST_GUILESS_MAIN(NgContentTypeTest)

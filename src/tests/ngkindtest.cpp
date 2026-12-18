@@ -25,6 +25,7 @@ private Q_SLOTS:
     void directories();
     void specialColours();
     void mimeFamilies();
+    void contentTypeWins();
 };
 
 void NgKindTest::extensionOnly()
@@ -167,6 +168,48 @@ void NgKindTest::mimeFamilies()
     QCOMPARE(ngKindFor(QStringLiteral("notes"), false, QStringLiteral("application/vnd.oasis.opendocument.text")).category, NgKind::Document);
     QCOMPARE(ngKindFor(QStringLiteral("dataset"), false, QStringLiteral("application/x-tar")).category, NgKind::Archive);
     QCOMPARE(ngKindFor(QStringLiteral("installer"), false, QStringLiteral("application/vnd.debian.binary-package")).category, NgKind::Package);
+    // a text/x-* type without a label of its own is not cut into a meaningless abbreviation (MAKEF)
+    QCOMPARE(ngKindFor(QStringLiteral("Makefile"), false, QStringLiteral("text/x-makefile")).sigla, QStringLiteral("MAKE"));
+    QCOMPARE(ngKindFor(QStringLiteral("notes"), false, QStringLiteral("text/x-some-unknown-format")).sigla, QStringLiteral("FILE"));
+}
+
+void NgKindTest::contentTypeWins()
+{
+    // a type that says what the name says, or nothing at all, changes nothing
+    QVERIFY(!ngContentTypeWins(QStringLiteral("image/png"), QStringLiteral("image/png")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("image/png"), QStringLiteral("application/octet-stream")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("image/png"), QString()));
+
+    // the name told nothing: the contents say more
+    QVERIFY(ngContentTypeWins(QStringLiteral("application/octet-stream"), QStringLiteral("image/png")));
+    QVERIFY(ngContentTypeWins(QString(), QStringLiteral("application/pdf")));
+
+    // families that differ: the file was renamed (each of the corpus' lies)
+    QVERIFY(ngContentTypeWins(QStringLiteral("text/plain"), QStringLiteral("application/pdf")));
+    QVERIFY(ngContentTypeWins(QStringLiteral("image/jpeg"), QStringLiteral("image/png")));
+    QVERIFY(ngContentTypeWins(QStringLiteral("application/pdf"), QStringLiteral("application/x-executable")));
+    QVERIFY(ngContentTypeWins(QStringLiteral("text/csv"), QStringLiteral("image/jpeg")));
+    QVERIFY(ngContentTypeWins(QStringLiteral("application/vnd.ms-excel"), QStringLiteral("image/png")));
+
+    // a type inside another keeps the name it was given (a .docx is a zip: the name says more)
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), QStringLiteral("application/zip")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.oasis.opendocument.text"), QStringLiteral("application/zip")));
+
+    // a text type is only a guess of what a head scan sees: the name tells a README.md from an HTML page, a .js from a
+    // .c — the maintainer found 891 of 60,000 honest files changing type without this
+    QVERIFY(!ngContentTypeWins(QStringLiteral("text/markdown"), QStringLiteral("text/html")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("text/javascript"), QStringLiteral("text/x-csrc")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("text/css"), QStringLiteral("text/x-csrc")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("text/x-shellscript"), QStringLiteral("text/plain")));
+
+    // types whose families match, or that Dolphin NG does not know by family, are left as the name says: a system
+    // directory is full of true types that a content scan names more narrowly
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-sharedlib"), QStringLiteral("application/x-executable")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-msdownload"), QStringLiteral("application/vnd.microsoft.portable-executable")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("audio/ogg"), QStringLiteral("audio/x-vorbis+ogg")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/json"), QStringLiteral("application/schema+json")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-font-pcf"), QStringLiteral("application/gzip")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-troff-man"), QStringLiteral("text/troff")));
 }
 
 QTEST_GUILESS_MAIN(NgKindTest)

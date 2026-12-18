@@ -366,18 +366,33 @@ void InformationPanel::slotFilesAdded(const QString &directory)
 
 void InformationPanel::slotFilesItemChanged(const KFileItemList &changedFileItems)
 {
-    const auto item = changedFileItems.findByUrl(m_shownUrl);
-    if (!item.isNull()) {
-        // dolphin-ng: the copies the selection and the hover hold say the type the name gave; the changed item says
-        // what the contents told (a PDF renamed .txt), and that is what the panel shows
-        for (KFileItem &shown : m_selection) {
-            if (shown.url() == item.url()) {
-                shown = item;
+    // dolphin-ng: the type shown comes from the view's display MIME query (see NgInfoView::setMimeQuery), not from a
+    // mutated KFileItem copy in the selection. In a multiple selection m_shownUrl is not the selected items, so any
+    // changed item that is part of the selection (or the hovered one) refreshes the panel.
+    auto affected = [&changedFileItems](const QUrl &url) {
+        if (url.isEmpty()) {
+            return false;
+        }
+        for (const KFileItem &changed : changedFileItems) {
+            if (changed.url().matches(url, QUrl::StripTrailingSlash)) {
+                return true;
             }
         }
-        if (!m_hoveredItem.isNull() && m_hoveredItem.url() == item.url()) {
-            m_hoveredItem = item;
+        return false;
+    };
+    bool refresh = affected(m_shownUrl);
+    if (!refresh && !m_hoveredItem.isNull()) {
+        refresh = affected(m_hoveredItem.url());
+    }
+    if (!refresh && m_selection.count() > 1) {
+        for (const KFileItem &selected : std::as_const(m_selection)) {
+            if (affected(selected.url())) {
+                refresh = true;
+                break;
+            }
         }
+    }
+    if (refresh) {
         showItemInfo();
     }
 }
@@ -502,6 +517,9 @@ void InformationPanel::init()
         if (m_ngPinnedQuery) {
             m_ngView->setPinnedQuery(m_ngPinnedQuery);
         }
+        if (m_ngMimeQuery) {
+            m_ngView->setMimeQuery(m_ngMimeQuery);
+        }
         layout->addWidget(m_ngView);
         m_ngRecent = new NgRecentOverview(this);
         m_ngRecent->hide();
@@ -527,6 +545,14 @@ void InformationPanel::ngSetPinnedQuery(std::function<bool(const KFileItemList &
     m_ngPinnedQuery = std::move(query);
     if (m_ngView) {
         m_ngView->setPinnedQuery(m_ngPinnedQuery);
+    }
+}
+
+void InformationPanel::ngSetMimeQuery(std::function<QString(const KFileItem &)> query)
+{
+    m_ngMimeQuery = std::move(query);
+    if (m_ngView) {
+        m_ngView->setMimeQuery(m_ngMimeQuery);
     }
 }
 

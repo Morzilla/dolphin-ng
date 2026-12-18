@@ -63,6 +63,8 @@ public:
 
     /** whether these items are pinned (the window answers from its view) */
     void setPinnedQuery(std::function<bool(const KFileItemList &)> query);
+    /** the MIME type shown for an item (the window answers from its view: content type when it won) */
+    void setMimeQuery(std::function<QString(const KFileItem &)> query);
 
 Q_SIGNALS:
     void quickActionRequested(const KFileItem &item, int action);
@@ -79,6 +81,7 @@ protected:
 
 private:
     void build();
+    QString mimeOf(const KFileItem &item) const;
     void showOne();
     void showMany();
     void askPreview(const KFileItemList &items, int sharper = 1);
@@ -97,6 +100,8 @@ private:
     int stableWidth() const;
 
     KFileItem m_item;
+    QString m_displayMime; // dolphin-ng: the type shown for m_item
+    std::function<QString(const KFileItem &)> m_mimeQuery; // dolphin-ng: asks the active view for the display MIME
     KFileItemList m_items;
     std::function<bool(const KFileItemList &)> m_pinnedQuery;
     QPointer<KIO::PreviewJob> m_previewJob;

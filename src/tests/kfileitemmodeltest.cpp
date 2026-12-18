@@ -99,6 +99,8 @@ private Q_SLOTS:
     void testCurrentDirRemoved();
     void testSizeSortingAfterRefresh();
     void testFilterModesAndCaseSensitivity();
+    // dolphin-ng: the content MIME type is display-only (the KFileItem keeps the type the name gives)
+    void testNgDisplayMimeType();
 
 private:
     [[nodiscard]] QStringList itemsInModel() const;
@@ -2968,6 +2970,54 @@ void KFileItemModelTest::testGroupRoleChangedSignal()
 
     m_model->setSortRole("size");
     QCOMPARE(groupRoleChangedSpy.count(), 1);
+}
+
+// dolphin-ng: a PDF renamed .txt is shown as a PDF (kind, icon, type, filters) while the KFileItem, and with it
+// Open, Open With, archives and drag, keeps the type the name gives
+void KFileItemModelTest::testNgDisplayMimeType()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    QVERIFY(itemsInsertedSpy.isValid());
+    m_testDir->createFile("report.txt");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(m_model->count(), 1);
+
+    const KFileItem before = m_model->fileItem(0);
+    const QString nameMime = before.mimetype();
+    QVERIFY(!nameMime.isEmpty());
+    QVERIFY(nameMime != QLatin1String("application/pdf"));
+    QCOMPARE(m_model->ngDisplayMime(0), nameMime);
+
+    QSignalSpy itemsChangedSpy(m_model, &KFileItemModel::itemsChanged);
+    QVERIFY(itemsChangedSpy.isValid());
+    QVERIFY(m_model->ngSetContentMimeType(0, QStringLiteral("application/pdf")));
+    QVERIFY(!m_model->ngSetContentMimeType(0, QStringLiteral("application/pdf"))); // nothing changed the second time
+    QVERIFY(!itemsChangedSpy.isEmpty());
+    QVERIFY(itemsChangedSpy.last().at(1).value<QSet<QByteArray>>().contains("ngMime"));
+
+    QCOMPARE(m_model->fileItem(0).mimetype(), nameMime); // the KFileItem is not mutated
+    QCOMPARE(m_model->fileItem(0).mimetype(), before.mimetype());
+    QCOMPARE(m_model->ngDisplayMime(0), QStringLiteral("application/pdf"));
+    QCOMPARE(m_model->ngDisplayMime(before.url()), QStringLiteral("application/pdf"));
+    QCOMPARE(m_model->data(0).value("ngMime").toString(), QStringLiteral("application/pdf"));
+    QVERIFY(m_model->data(0).value("iconName").toString() != before.iconName() || before.iconName().isEmpty());
+
+    // the MIME filter follows what is shown, not the name
+    m_model->setMimeTypeFilters({QStringLiteral("application/pdf")});
+    QCOMPARE(m_model->count(), 1);
+    m_model->setMimeTypeFilters({QStringLiteral("text/plain")});
+    QCOMPARE(m_model->count(), 0);
+    m_model->setMimeTypeFilters({});
+    QCOMPARE(m_model->count(), 1);
+
+    // refreshing the file forgets the old content type and goes back to the name's
+    QSignalSpy fileItemsChangedSpy(m_model, &KFileItemModel::fileItemsChanged);
+    QVERIFY(fileItemsChangedSpy.isValid());
+    KFileItem changed = before;
+    m_model->slotRefreshItems({qMakePair(before, changed)});
+    QCOMPARE(m_model->ngDisplayMime(0), nameMime);
+    QVERIFY(m_model->isConsistent());
 }
 
 QTEST_MAIN(KFileItemModelTest)
