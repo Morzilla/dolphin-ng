@@ -447,6 +447,9 @@ struct NgKind {
 };
 DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir);
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
+/** dolphin-ng: the colour of a kind's pill, full and close to its program's own (PDF red, Word blue, Excel green...),
+ * deep enough for white writing on it (4.5:1 at least) */
+DOLPHIN_EXPORT QColor ngKindPillColour(const NgKind &kind);
 class KItemListView;
 class QPropertyAnimation;
 
