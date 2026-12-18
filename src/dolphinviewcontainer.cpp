@@ -38,7 +38,9 @@
 #include <KMessageBox>
 #include <KIO/CommandLauncherJob>
 #include <KIO/OpenUrlJob>
+#include <KIO/Paste>
 #include <KIO/PreviewJob>
+#include <KUrlMimeData>
 #include <KLocalizedString>
 #include <KProtocolManager>
 #include <KShell>
@@ -78,6 +80,7 @@
 #include <QStackedLayout>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QMimeDatabase>
 #include <QScreen>
 #include <QCursor>
@@ -1154,6 +1157,25 @@ public:
                 rebuild();
             });
         });
+        // files cut or copied are waiting in the clipboard: a button pastes them here (shown only then, and only where
+        // they can go). Its name is KIO's own ("Paste 3 Items"), in every language
+        m_paste = new QToolButton(this);
+        m_paste->setObjectName(QStringLiteral("ngPasteButton"));
+        m_paste->setAutoRaise(true);
+        m_paste->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        m_paste->setProperty("ngPill", true);
+        m_paste->setIconSize(QSize(20, 20));
+        m_paste->setIcon(QIcon::fromTheme(QStringLiteral("edit-paste")));
+        m_paste->hide();
+        connect(m_paste, &QToolButton::clicked, this, [this] {
+            if (m_view) {
+                m_view->paste();
+            }
+        });
+        connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, [this] {
+            updatePaste();
+        });
+        row->addWidget(m_paste, 0, Qt::AlignTop);
         row->addWidget(m_ownView, 0, Qt::AlignTop);
 
         // instant filter of the current folder: what you type narrows the list as you type
@@ -1238,9 +1260,11 @@ public:
                 m_active = All;
                 m_view->setMimeTypeFilters({});
             }
+            updatePaste();
         });
         connect(view, &DolphinView::directoryLoadingCompleted, this, [this] {
             count();
+            updatePaste(); // (whether the clipboard can go here is known once the folder is)
         });
         connect(view, &DolphinView::itemCountChanged, this, [this] {
             count();
@@ -1814,6 +1838,9 @@ public:
         if (m_ownView->isVisible()) {
             room -= m_ownView->sizeHint().width() + layout()->spacing();
         }
+        if (m_paste->isVisible()) {
+            room -= m_paste->sizeHint().width() + layout()->spacing();
+        }
         const int trailingWidth = m_trailing->isVisible() ? m_trailing->sizeHint().width() : 0;
         if (m_trailing->isVisible()) {
             room -= trailingWidth + layout()->spacing();
@@ -1999,6 +2026,32 @@ public:
         }
     }
 
+    // the paste button: shown while files (not text, not a web address) wait in the clipboard and this folder takes them
+    void updatePaste()
+    {
+        const QMimeData *data = QGuiApplication::clipboard()->mimeData();
+        bool show = false;
+        if (m_view && !m_recentBar && data && data->hasUrls()) {
+            const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(data);
+            show = !urls.isEmpty() && std::none_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
+                return url.scheme().startsWith(QLatin1String("http"));
+            });
+            if (show) {
+                const QPair<bool, QString> info = m_view->pasteInfo();
+                show = info.first;
+                m_paste->setText(info.second);
+                m_paste->setToolTip(KIO::isClipboardDataCut(data)
+                                        ? ngTr("Move here the files you cut (Ctrl+V)", "Sposta qui i file tagliati (Ctrl+V)")
+                                        : ngTr("Copy here the files you copied (Ctrl+V)", "Copia qui i file copiati (Ctrl+V)"));
+            }
+        }
+        if (show != m_paste->isVisible()) {
+            m_paste->setVisible(show);
+            applyRowHeight(); // (as tall as the row: made before the bar knew its height)
+            fitSorting();
+        }
+    }
+
     void updateOwnView()
     {
         const bool show = m_view && m_view->ngFolderHasOwnView();
@@ -2048,6 +2101,7 @@ private:
             applyRowHeight(); // (here: the build below returns early in some views)
             alignLeading();
             updateOwnView(); // (the view saves its properties after it changes: looked at a moment later)
+            updatePaste();
             fitSorting();
             if (m_recentBar) {
                 m_flow->invalidate(); // (measured again now that the words have their style)
@@ -2867,6 +2921,7 @@ private:
     QPointer<QToolButton> m_groups; // the groups button (icon only when even the compact bar is too wide)
     QColor m_onText; // the colour of text on the fill of a button that is on, as the style sheet has it (and so its icon)
     QPointer<QToolButton> m_filters, m_cards; // the filters and cards buttons (icon only when narrower still)
+    QToolButton *m_paste = nullptr; // "paste here", on the right: shown while files wait in the clipboard
     QToolButton *m_ownView = nullptr; // "this folder's view", on the right: shown when the folder has one of its own
     QList<QPointer<QWidget>> m_gaps; // the spaces between the groups of the bar (narrower when the bar is)
     DolphinView::Mode m_modeBeforeCards = DolphinView::DetailsView; // the cards button goes back to this
