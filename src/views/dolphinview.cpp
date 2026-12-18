@@ -763,7 +763,9 @@ QString DolphinView::ngDisplayMime(const KFileItem &item) const
     if (!mime.isEmpty()) {
         return mime;
     }
-    return item.isMimeTypeKnown() ? item.mimetype() : QString();
+    // the bar and the quick actions used the item's raw type before the display type existed; keep that fallback
+    // for an item whose name type is not known (application/octet-stream still makes ngKindFor fall back to the name)
+    return item.mimetype();
 }
 
 QString DolphinView::ngDisplayMime(const QUrl &url) const
@@ -1024,6 +1026,11 @@ void DolphinView::setMimeTypeFilters(const QStringList &filters)
 QStringList DolphinView::mimeTypeFilters() const
 {
     return m_model->mimeTypeFilters();
+}
+
+void DolphinView::ngReapplyMimeTypeFilters()
+{
+    m_model->ngReapplyFilters();
 }
 
 void DolphinView::setFilterMode(KFileItemModelFilter::FilterMode mode)
@@ -3085,6 +3092,20 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
         return;
     }
     const NgQuickAction action = actions.at(number);
+    if (action.id == QLatin1String("pdf-text")) {
+        // dolphin-ng: pdftotext writes to a fresh file, never to the source (a PDF renamed .txt has the same
+        // stem as the output it used to produce) and only publishes a successful extraction
+        if (!ngStartPdfTextExtraction(item.localPath(), this, [this](const QString &, const QString &error) {
+                if (!error.isEmpty()) {
+                    KMessageBox::error(window(), error);
+                }
+            })) {
+            KMessageBox::error(window(),
+                               ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.")
+                                   .arg(QStringLiteral("pdftotext")));
+        }
+        return;
+    }
     const QString folder = item.url().adjusted(QUrl::RemoveFilename).toLocalFile();
     const QUrl itemUrl = item.url();
     auto run = [this, folder, itemUrl](const QString &label, const QString &program, const QStringList &arguments) {

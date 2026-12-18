@@ -437,6 +437,14 @@ DOLPHIN_EXPORT bool ngWriteCustomAction(const NgActionInfo &action); // to <fold
 DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the cached lists are built again
 /** dolphin-ng: the quick actions of a local file, from its path and MIME type; empty for folders and unknown kinds. */
 DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime);
+/** dolphin-ng: a fresh destination path for extracted PDF text next to @p inputPath that is not the input itself and
+ *  does not overwrite an existing file or symlink. */
+DOLPHIN_EXPORT QString ngPdfTextOutputPath(const QString &inputPath);
+/** dolphin-ng: runs pdftotext -layout into a temporary file and publishes it under a fresh name only when it
+ *  succeeded; removes the temporary file on success and failure. Returns false if it could not be started;
+ *  @p done is called on the context's thread with the output path or an error message. */
+DOLPHIN_EXPORT bool
+ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::function<void(const QString &outputPath, const QString &error)> done);
 
 /** dolphin-ng: what replaces the icon — a short type abbreviation, the colour and the category of the file. */
 struct NgKind {
@@ -449,13 +457,6 @@ DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir, const QString &
 // dolphin-ng: whether a type read from a file's contents says more than the one its name told (see NgContentType)
 DOLPHIN_EXPORT bool ngContentTypeWins(const QString &nameMime, const QString &contentMime);
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
-class KFileItem;
-// dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
-// the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
-DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
-DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
-// dolphin-ng: the modification time of an item in milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET when the listing has it)
-DOLPHIN_EXPORT qint64 ngModifiedMs(const KFileItem &item);
 class KFileItem;
 // dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
 // the name gave, for Open, drag and the rest of KDE): its themed icon and its description.

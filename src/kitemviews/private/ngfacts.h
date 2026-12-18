@@ -95,6 +95,9 @@ public:
      */
     void attributesChanged(const QString &path);
 
+    /** Forgets everything read for @p path (all types and pending reads): the file changed on disk. */
+    void forget(const QString &path);
+
 Q_SIGNALS:
     void ready(const QString &path);
     void changed(const QString &path);

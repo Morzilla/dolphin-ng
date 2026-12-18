@@ -101,6 +101,7 @@ private Q_SLOTS:
     void testFilterModesAndCaseSensitivity();
     // dolphin-ng: the content MIME type is display-only (the KFileItem keeps the type the name gives)
     void testNgDisplayMimeType();
+    void testNgDisplayMimeFilterReclassification();
 
 private:
     [[nodiscard]] QStringList itemsInModel() const;
@@ -3017,6 +3018,34 @@ void KFileItemModelTest::testNgDisplayMimeType()
     KFileItem changed = before;
     m_model->slotRefreshItems({qMakePair(before, changed)});
     QCOMPARE(m_model->ngDisplayMime(0), nameMime);
+    QVERIFY(m_model->isConsistent());
+}
+
+void KFileItemModelTest::testNgDisplayMimeFilterReclassification()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    QVERIFY(itemsInsertedSpy.isValid());
+    m_testDir->createFile("report.txt");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(m_model->count(), 1);
+
+    m_model->setMimeTypeFilters({QStringLiteral("text/plain")});
+    QCOMPARE(m_model->count(), 1);
+    QVERIFY(m_model->ngSetContentMimeType(0, QStringLiteral("application/pdf")));
+    // leaves the active filter even though no new MIME was added to the filter list
+    QTRY_COMPARE(m_model->count(), 0);
+
+    // a filter that the item now matches brings it back from m_filteredItems
+    m_model->setMimeTypeFilters({QStringLiteral("application/pdf")});
+    QCOMPARE(m_model->count(), 1);
+    QVERIFY(m_model->ngSetContentMimeType(0, QStringLiteral("image/png")));
+    QTRY_COMPARE(m_model->count(), 0);
+
+    m_model->setMimeTypeFilters({QStringLiteral("image/png")});
+    QCOMPARE(m_model->count(), 1);
+    m_model->setMimeTypeFilters({});
+    QCOMPARE(m_model->count(), 1);
     QVERIFY(m_model->isConsistent());
 }
 

@@ -6,6 +6,8 @@
 
 #include "kitemviews/private/ngfacts.h"
 
+#include <QSignalSpy>
+
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -30,6 +32,7 @@ private Q_SLOTS:
     void readAgainWhenChanged();
     void forgottenWhenTheDateStays();
     void readAgainWhenOnlyTheMillisecondChanges();
+    void factsForgottenForReRead();
 
 private:
     QString makeFile(const QString &name, const QByteArray &contents);
@@ -202,6 +205,27 @@ void NgContentTypeTest::readAgainWhenOnlyTheMillisecondChanges()
     QCOMPARE(after.lastModified().toMSecsSinceEpoch(), secondVersion.toMSecsSinceEpoch());
     waitFor(path, after);
     QCOMPARE(contentType(after), QStringLiteral("text/plain"));
+}
+
+void NgContentTypeTest::factsForgottenForReRead()
+{
+    const QString path = makeFile(QStringLiteral("facts.txt"), "some words\n");
+    QVERIFY(!path.isEmpty());
+    QFileInfo file(path);
+    const qint64 modified = file.lastModified().toMSecsSinceEpoch();
+    QSignalSpy readySpy(NgFacts::instance(), &NgFacts::ready);
+    QVERIFY(readySpy.isValid());
+
+    QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+    QTRY_VERIFY_WITH_TIMEOUT(readySpy.count() >= 1 && readySpy.last().at(0).toString() == path, 5000);
+    QVERIFY(NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+
+    // a refresh forgets the path and every MIME read for it, so the next ask reads again
+    NgFacts::instance()->forget(path);
+    readySpy.clear();
+    QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+    QTRY_VERIFY_WITH_TIMEOUT(readySpy.count() >= 1 && readySpy.last().at(0).toString() == path, 5000);
+    QVERIFY(NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
 }
 
 QTEST_GUILESS_MAIN(NgContentTypeTest)

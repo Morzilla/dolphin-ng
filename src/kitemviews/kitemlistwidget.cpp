@@ -53,6 +53,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QStyleOption>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <algorithm>
@@ -1430,6 +1431,107 @@ QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &
     return *it;
 }
 
+QString ngPdfTextOutputPath(const QString &inputPath)
+{
+    const QFileInfo input(inputPath);
+    const QString dir = input.absolutePath();
+    const QString base = input.completeBaseName().isEmpty() ? QStringLiteral("document") : input.completeBaseName();
+    const QString inputCanonical = input.canonicalFilePath();
+    const QString inputAbsolute = QDir::cleanPath(input.absoluteFilePath());
+    auto occupied = [&](const QString &candidate) {
+        const QFileInfo info(candidate);
+        if (QDir::cleanPath(info.absoluteFilePath()) == inputAbsolute) {
+            return true;
+        }
+        if (info.exists() || info.isSymLink()) {
+            return true;
+        }
+        if (!inputCanonical.isEmpty()) {
+            const QString canonical = info.canonicalFilePath();
+            if (!canonical.isEmpty() && canonical == inputCanonical) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (int i = 0; i < 10000; ++i) {
+        const QString stem = i == 0 ? base : i == 1 ? QStringLiteral("%1 (text)").arg(base) : QStringLiteral("%1 (text %2)").arg(base).arg(i);
+        const QString candidate = dir + QLatin1Char('/') + stem + QStringLiteral(".txt");
+        if (!occupied(candidate)) {
+            return candidate;
+        }
+    }
+    return QString(); // (no free name in the folder; the caller reports the failure)
+}
+
+bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::function<void(const QString &outputPath, const QString &error)> done)
+{
+    const QString program = QStandardPaths::findExecutable(QStringLiteral("pdftotext"));
+    if (program.isEmpty() || !QFileInfo(inputPath).isFile() || !context) {
+        return false;
+    }
+    const QFileInfo input(inputPath);
+    auto temp = std::make_shared<QTemporaryFile>(QDir(input.absolutePath()).filePath(QStringLiteral("ng-pdftotext-XXXXXX.txt")));
+    temp->setAutoRemove(true);
+    if (!temp->open()) {
+        if (done) {
+            done(QString(),
+                 ngTr("The extracted text could not be saved: the folder is not writable.",
+                      "Impossibile salvare il testo estratto: la cartella non è scrivibile."));
+        }
+        return true;
+    }
+    temp->close();
+    const QString tempPath = temp->fileName();
+    auto *process = new QProcess(context);
+    auto completed = std::make_shared<bool>(false);
+    auto finish = [process, temp, completed, done](const QString &outputPath, const QString &error) {
+        if (*completed) {
+            return;
+        }
+        *completed = true;
+        temp->remove();
+        process->deleteLater();
+        if (done) {
+            done(outputPath, error);
+        }
+    };
+    QObject::connect(process, &QProcess::errorOccurred, context, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            finish(QString(),
+                   ngTr("The text could not be extracted: pdftotext could not be started.", "Impossibile estrarre il testo: pdftotext non è stato avviato."));
+        }
+    });
+    // a malformed document must not keep a process and a temporary file forever
+    QTimer::singleShot(120 * 1000, process, [process, finish] {
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+            finish(QString(),
+                   ngTr("The text could not be extracted: pdftotext took too long.", "Impossibile estrarre il testo: pdftotext ha impiegato troppo tempo."));
+        }
+    });
+    QObject::connect(process,
+                     QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                     context,
+                     [finish, inputPath, tempPath](int exitCode, QProcess::ExitStatus status) {
+                         if (status != QProcess::NormalExit || exitCode != 0) {
+                             finish(QString(), ngTr("The text could not be extracted from the PDF.", "Impossibile estrarre il testo dal PDF."));
+                             return;
+                         }
+                         QString dest = ngPdfTextOutputPath(inputPath);
+                         if (dest.isEmpty() || !QFile::copy(tempPath, dest)) {
+                             dest = ngPdfTextOutputPath(inputPath);
+                             if (dest.isEmpty() || !QFile::copy(tempPath, dest)) {
+                                 finish(QString(), ngTr("The extracted text could not be saved.", "Impossibile salvare il testo estratto."));
+                                 return;
+                             }
+                         }
+                         finish(dest, QString());
+                     });
+    process->start(program, {QStringLiteral("-layout"), inputPath, tempPath});
+    return true;
+}
+
 // ng-transcribe (ng/ng-transcribe), installed as a command: in PATH or in ~/.local/bin, which a session started
 // from a menu may not have in PATH
 static QString ngTranscriber()
@@ -1810,7 +1912,9 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         }
     } else if (mime == QLatin1String("application/pdf")) {
         simple(ngTr("To PNG", "In PNG"), QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), localPath, base});
-        simple(ngTr("Extract the text", "Estrai il testo"), QStringLiteral("pdftotext"), {QStringLiteral("-layout"), localPath, QStringLiteral("%1.txt").arg(base)});
+        simple(ngTr("Extract the text", "Estrai il testo"),
+               QStringLiteral("pdftotext"),
+               {QStringLiteral("-layout"), localPath, ngPdfTextOutputPath(localPath)});
     } else if (mime.startsWith(QLatin1String("audio/"))) {
         // speech to text with ng-transcribe (whisper.cpp, on this computer), when it is installed: the main action
         if (!ngTranscriber().isEmpty()) {
@@ -1925,7 +2029,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
             }
             seenIcons.insert(services.at(n)->icon());
             NgQuickAction action;
-            action.id = QStringLiteral("app");
+            action.id = QStringLiteral("app:") + services.at(n)->storageId();
             action.label = ngTr("Open with %1", "Apri con %1").arg(services.at(n)->name());
             action.program = QStringLiteral("@app");
             action.arguments = {services.at(n)->storageId()};

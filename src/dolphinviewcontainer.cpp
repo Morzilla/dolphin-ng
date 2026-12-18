@@ -1211,6 +1211,7 @@ public:
         m_view = view;
         m_active = All;
         m_total = 0;
+        m_ngItemMimes.clear();
         if (m_filter && !m_filter->text().isEmpty()) {
             m_filter->clear();
         }
@@ -2834,12 +2835,14 @@ private:
             m_counts[i] = 0;
             m_mimeTypes[i].clear();
         }
+        m_ngItemMimes.clear();
         m_total = items.count();
         if (m_total <= 4000) { // asking thousands of files for their type would stall the window
             for (const KFileItem &item : items) {
                 const QString mimeType = m_view->ngDisplayMime(item);
                 const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
                 ++m_counts[category];
+                m_ngItemMimes.insert(item.url().toString(), mimeType);
                 if (!m_mimeTypes[category].contains(mimeType)) {
                     m_mimeTypes[category].append(mimeType);
                 }
@@ -2848,24 +2851,35 @@ private:
         rebuild();
     }
 
-    // dolphin-ng: the type of these files was read from their contents, and it is not the one their names gave. The
-    // types they take are added to the lists (a filter that is on must show them, not hide them), and the counts are
-    // made again once the answers have settled.
+    // dolphin-ng: the type of these files was read from their contents, and it is not the one their names gave. A
+    // changed item has to be counted again even when its new MIME is already in a category's list (A.png already
+    // made image/png, B.txt becoming image/png still moves one item from Documents to Images), and an active filter
+    // has to be re-evaluated in both directions (the item may have left or entered the active category).
     void ngTypesChanged(const KFileItemList &items)
     {
+        bool changed = false;
         bool added = false;
-        bool addedToActive = false;
+        bool touchedActive = false;
         for (const KFileItem &item : items) {
             const QString mimeType = m_view ? m_view->ngDisplayMime(item) : QString();
+            const QString key = item.url().toString();
+            const QString previous = m_ngItemMimes.value(key);
+            const bool mimeChanged = previous != mimeType;
+            if (mimeChanged) {
+                changed = true;
+                m_ngItemMimes.insert(key, mimeType);
+            }
             const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
             if (!m_mimeTypes[category].contains(mimeType)) {
                 m_mimeTypes[category].append(mimeType);
                 added = true;
-                addedToActive = addedToActive || category == m_active;
+            }
+            if (mimeChanged && category == m_active) {
+                touchedActive = true;
             }
         }
         if (m_active == All) {
-            if (!added) {
+            if (!changed && !added) {
                 return;
             }
             if (!m_typesTimer) {
@@ -2877,9 +2891,14 @@ private:
                 });
             }
             m_typesTimer->start();
-        } else if (addedToActive || (m_active == FilesOnly && added)) {
+        } else if (changed || touchedActive || added) {
             // (FilesOnly is no kind of its own: its list is the union of all the kinds', made again from the lists)
+            const QStringList before = m_view ? m_view->mimeTypeFilters() : QStringList();
             setActive(m_active);
+            if (m_view && m_view->mimeTypeFilters() == before) {
+                // the list did not change, but the item's membership may have: applyFilters() must run anyway
+                m_view->ngReapplyMimeTypeFilters();
+            }
         }
     }
 
@@ -2930,6 +2949,7 @@ private:
     int m_counts[NgKind::CategoryCount] = {};
     QStringList m_mimeTypes[NgKind::CategoryCount];
     QPointer<QTimer> m_typesTimer; // dolphin-ng: the counts made again once the types read from contents have settled
+    QHash<QString, QString> m_ngItemMimes; // dolphin-ng: display MIME last seen per URL, to tell a real change
 };
 
 // dolphin-ng: a picture that fits its area, zooms with the mouse wheel around the pointer and pans by dragging
@@ -3812,8 +3832,16 @@ private:
                 }
             });
         } else if (mime == QLatin1String("application/pdf")) {
-            addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path, base] {
-                run(QStringLiteral("pdftotext"), {QStringLiteral("-layout"), path, QStringLiteral("%1.txt").arg(base)});
+            addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path] {
+                if (!ngStartPdfTextExtraction(path, this, [this](const QString &, const QString &error) {
+                        if (!error.isEmpty()) {
+                            KMessageBox::error(window(), error);
+                        }
+                    })) {
+                    KMessageBox::error(window(),
+                                       ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.")
+                                           .arg(QStringLiteral("pdftotext")));
+                }
             });
             addTypeButton(ngTr("Pages to PNG", "Pagine in PNG"), [this, path, base] {
                 run(QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), path, base});
@@ -5303,6 +5331,7 @@ public:
         : QWidget(view->window())
         , m_view(view)
     {
+        setObjectName(QStringLiteral("ngLightbox"));
         setAttribute(Qt::WA_DeleteOnClose);
         setFocusPolicy(Qt::StrongFocus);
         m_image = new NgZoomImage(this);
@@ -5315,10 +5344,18 @@ public:
         m_close->setStyleSheet(QStringLiteral("QToolButton { color: white; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 16px; font-size: 15px; } QToolButton:hover { background: rgba(255, 255, 255, 0.24); }"));
         connect(m_close, &QToolButton::clicked, this, &QWidget::close);
         window()->installEventFilter(this);
+        // dolphin-ng: closing the tab destroys the view before the window; the lightbox must not outlive it
+        connect(view, &QObject::destroyed, this, [this] {
+            close();
+        });
     }
 
     void open(const KFileItem &item)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         m_pictures.clear();
         const KFileItemList items = m_view->items();
         for (const KFileItem &candidate : items) {
@@ -5348,6 +5385,14 @@ protected:
     }
     void load()
     {
+        if (!m_view) {
+            close();
+            return;
+        }
+        if (m_current < 0 || m_current >= m_pictures.count()) {
+            close();
+            return;
+        }
         const KFileItem item = m_pictures.at(m_current);
         const QString path = item.localPath();
         const QString mime = m_view->ngDisplayMime(item);
@@ -5369,6 +5414,10 @@ protected:
     }
     void step(int by)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         if (m_pictures.count() > 1) {
             m_current = (m_current + by + m_pictures.count()) % m_pictures.count();
             load();
@@ -5415,7 +5464,7 @@ protected:
     }
 
 private:
-    DolphinView *m_view;
+    QPointer<DolphinView> m_view;
     NgZoomImage *m_image;
     QLabel *m_caption;
     QToolButton *m_close;

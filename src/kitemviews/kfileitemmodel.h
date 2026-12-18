@@ -134,6 +134,10 @@ public:
     QString ngDisplayMime(int index) const;
     QString ngDisplayMime(const QUrl &url) const;
 
+    /** dolphin-ng: re-evaluates the model filter against the current display MIME types, even when the filter
+     *  lists themselves did not change (an item may have left or entered the active category). */
+    void ngReapplyFilters();
+
     /**
      * @return The file-item for the url \a url. If no file-item with the given
      *         URL is found KFileItem::isNull() will be true for the returned
@@ -603,6 +607,8 @@ private:
     mutable QHash<QUrl, int> m_items;
 
     KFileItemModelFilter m_filter;
+    void ngScheduleFilterReapply();
+    bool m_ngFilterReapplyScheduled = false;
     QHash<KFileItem, ItemData *> m_filteredItems; // Items that got hidden by KFileItemModel::setNameFilter()
 
     bool m_requestRole[RolesCount];

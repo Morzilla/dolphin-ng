@@ -748,6 +748,22 @@ NgFacts *NgFacts::instance()
     return facts;
 }
 
+void NgFacts::forget(const QString &path)
+{
+    auto outer = m_cache.find(path);
+    if (outer == m_cache.end()) {
+        return;
+    }
+    for (auto inner = outer->begin(); inner != outer->end(); ++inner) {
+        if (inner->token) {
+            *inner->token = true; // a read in flight drops its answer
+        }
+    }
+    m_cacheCount -= outer->size();
+    m_cache.erase(outer);
+    Q_EMIT changed(path); // a card showing these facts lays them out again (and asks for the new version)
+}
+
 void NgFacts::attributesChanged(const QString &path)
 {
     // dolphin-ng: every reading of the file goes, whatever type it was read as (nested by path: O(1) lookup)

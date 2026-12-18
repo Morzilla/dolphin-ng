@@ -6,6 +6,8 @@
 
 #include "kitemviews/kitemlistwidget.h"
 
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 /**
@@ -26,6 +28,7 @@ private Q_SLOTS:
     void specialColours();
     void mimeFamilies();
     void contentTypeWins();
+    void quickActionIds();
 };
 
 void NgKindTest::extensionOnly()
@@ -210,6 +213,31 @@ void NgKindTest::contentTypeWins()
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/json"), QStringLiteral("application/schema+json")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-font-pcf"), QStringLiteral("application/gzip")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-troff-man"), QStringLiteral("text/troff")));
+}
+
+void NgKindTest::quickActionIds()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("sample.png"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("not really a png, only the path matters here");
+    file.close();
+
+    const QList<NgQuickAction> actions = ngQuickActionsFor(path, QStringLiteral("image/png"));
+    QVERIFY(!actions.isEmpty());
+    QSet<QString> ids;
+    for (const NgQuickAction &action : actions) {
+        QVERIFY(!action.id.isEmpty());
+        QVERIFY2(!ids.contains(action.id), qPrintable(action.id));
+        ids.insert(action.id);
+        if (action.program == QLatin1String("@app")) {
+            // an alternative application is identified by the application itself, not by the shared "app" label
+            QCOMPARE(action.id, QStringLiteral("app:") + action.arguments.value(0));
+            QVERIFY(action.id != QLatin1String("app"));
+        }
+    }
 }
 
 QTEST_GUILESS_MAIN(NgKindTest)

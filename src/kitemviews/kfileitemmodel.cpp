@@ -807,7 +807,32 @@ bool KFileItemModel::ngSetContentMimeType(int index, const QString &mime)
         changedRoles.insert(roleForType(TypeRole)); // sorting or grouping by type must move it too
     }
     emitItemsChangedAndTriggerResorting(KItemRangeList() << KItemRange(index, 1), changedRoles);
+    if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+        ngScheduleFilterReapply();
+    }
     return true;
+}
+
+void KFileItemModel::ngReapplyFilters()
+{
+    dispatchPendingItemsToInsert();
+    applyFilters();
+}
+
+void KFileItemModel::ngScheduleFilterReapply()
+{
+    if (m_ngFilterReapplyScheduled) {
+        return;
+    }
+    m_ngFilterReapplyScheduled = true;
+    // after the turn that changed the type: applyFilters() moves items in and out of the model and must not run
+    // while the roles updater is walking its indexes
+    QTimer::singleShot(0, this, [this] {
+        m_ngFilterReapplyScheduled = false;
+        if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+            ngReapplyFilters();
+        }
+    });
 }
 
 QString KFileItemModel::ngDisplayMime(int index) const
@@ -1848,6 +1873,7 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
         // size and the second): it is read again when the view asks
         if (newItem.isLocalFile()) {
             NgContentType::instance()->forget(newItem.localPath());
+            NgFacts::instance()->forget(newItem.localPath());
         }
         const int indexForItem = index(oldItem);
         const bool newItemMatchesFilter = m_filter.matches(newItem);

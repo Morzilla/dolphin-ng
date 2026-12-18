@@ -302,6 +302,8 @@ public:
      */
     void setMimeTypeFilters(const QStringList &filters);
     QStringList mimeTypeFilters() const;
+    /** dolphin-ng: re-evaluates the active MIME filter against the model's display MIME types */
+    void ngReapplyMimeTypeFilters();
 
     /**
      * Sets the filtering mode of the currently used nameFilter.
