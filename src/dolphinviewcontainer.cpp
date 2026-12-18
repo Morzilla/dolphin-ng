@@ -2040,9 +2040,28 @@ public:
                 const QPair<bool, QString> info = m_view->pasteInfo();
                 show = info.first;
                 m_paste->setText(info.second);
-                m_paste->setToolTip(KIO::isClipboardDataCut(data)
-                                        ? ngTr("Move here the files you cut (Ctrl+V)", "Sposta qui i file tagliati (Ctrl+V)")
-                                        : ngTr("Copy here the files you copied (Ctrl+V)", "Copia qui i file copiati (Ctrl+V)"));
+                // what would come: the names (ten at most) and the folder they come from
+                const QString what = KIO::isClipboardDataCut(data) ? ngTr("Move here the files you cut (Ctrl+V)", "Sposta qui i file tagliati (Ctrl+V)")
+                                                                   : ngTr("Copy here the files you copied (Ctrl+V)", "Copia qui i file copiati (Ctrl+V)");
+                QString tip = QStringLiteral("<b>%1</b>").arg(what.toHtmlEscaped());
+                const QUrl from = urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+                const bool oneFolder = std::all_of(urls.cbegin(), urls.cend(), [&from](const QUrl &url) {
+                    return url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == from;
+                });
+                if (oneFolder) {
+                    const QString place = from.isLocalFile() ? from.toLocalFile() : from.toDisplayString();
+                    tip += QStringLiteral("<br>") + ngTr("from %1", "da %1").arg(place).toHtmlEscaped();
+                }
+                const int shown = qMin<int>(10, urls.size());
+                for (int i = 0; i < shown; ++i) {
+                    const QString name = urls.at(i).fileName().isEmpty() ? urls.at(i).toDisplayString() : urls.at(i).fileName();
+                    tip += QStringLiteral("<br>• ") + name.toHtmlEscaped();
+                }
+                if (urls.size() > shown) {
+                    const int more = urls.size() - shown;
+                    tip += QStringLiteral("<br>") + ngTrn(more, "and %1 more", "and %1 more", "e altro %1", "e altri %1").arg(more).toHtmlEscaped();
+                }
+                m_paste->setToolTip(tip);
             }
         }
         if (show != m_paste->isVisible()) {
