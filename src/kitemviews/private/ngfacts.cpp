@@ -21,6 +21,7 @@
 #include <QImageReader>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QMutex>
 #include <QRegularExpression>
 #include <QStringDecoder>
 #include <QUrl>
@@ -366,6 +367,10 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     KFileMetaData::PropertyMultiMap props;
     QString plain;
     if (image || video || audio || document) {
+        // one extraction at a time: exiv2 (photos) and the XMP toolkit under it keep global state that is not safe to set up
+        // or use from two threads at once, and the pool has two: two pictures read together crashed Dolphin
+        static QMutex extracting;
+        const QMutexLocker lock(&extracting);
         thread_local KFileMetaData::ExtractorCollection collection;
         // the text only of documents of a reasonable size: it is what the words are counted on
         const bool wantText = document && size < 24 * 1024 * 1024;
