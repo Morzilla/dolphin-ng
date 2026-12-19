@@ -395,7 +395,16 @@ void PlacesPanel::ngPaintPills()
         const qreal radius = pill.height() / 2.0;
         if (ngAurora()) {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(strength >= 1.0 ? ngAuroraSelection(palette()) : ngAuroraVeil(dark, true));
+            painter.setBrush(ngAuroraVeil(dark, true));
+            if (strength >= 1.0) {
+                // the selected entry in the gradient of the two colours, across it, as a slider's filled part and as
+                // Breeze NG's sidebars ("la selezione delle voci ... quelle della sidebar", 2026-12-19)
+                const QColor first = ngAuroraSelection(palette());
+                QLinearGradient across(pill.topLeft(), pill.topRight());
+                across.setColorAt(0.0, first);
+                across.setColorAt(1.0, ngAuroraSecondOf(first));
+                painter.setBrush(across);
+            }
         } else if (softSelection) {
             QColor tint = accent, edge = accent;
             tint.setAlphaF(strength >= 1.0 ? (dark ? 0.30 : 0.20) : (dark ? 0.14 : 0.09));
