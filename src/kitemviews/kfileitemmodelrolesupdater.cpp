@@ -1311,11 +1311,17 @@ void KFileItemModelRolesUpdater::startDirectorySizeCounting(const KFileItem &ite
     if (!item.isLocalFile()) {
         resetSizeData(index, -1);
         return;
-    } else {
+    }
+    const bool countsOnly = ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount || item.isSlow();
+    // dolphin-ng: a folder whose size was counted before keeps it until the new count is there. Set back to zero
+    // first, a folder in a view sorted by size went to the place of the empty ones and came back a moment later, every
+    // time it was counted again: when the pointer came over it (its hover previews change the item, and a changed item
+    // has its roles resolved again), and when something changed inside it (2026-12-10)
+    if (countsOnly || !m_model->data(index).contains("count")) {
         resetSizeData(index);
     }
 
-    if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount || item.isSlow()) {
+    if (countsOnly) {
         // fastpath no recursion necessary
         auto data = m_model->data(index);
         if (data.value("size") == -2) {
