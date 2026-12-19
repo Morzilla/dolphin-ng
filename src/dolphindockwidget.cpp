@@ -755,6 +755,23 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
     } else if (ngAurora()) {
         // Breeze NG Aurora: the whole window is already glass; the card is a faint veil of ink on it, not a hole
         opaque = false;
+        // (Breeze NG's panels in relief, PanelLook: a soft shadow round the card first, outside it only; as the style's
+        // Helper::renderPanelShadow)
+        if (ngPanelLook() != 0) {
+            painter.save();
+            QPainterPath outside;
+            outside.addRect(card.adjusted(-12, -12, 12, 12));
+            QPainterPath inside;
+            inside.addRoundedRect(card, radius, radius);
+            painter.setClipPath(outside.subtracted(inside), Qt::IntersectClip);
+            const qreal strength = ngIsDark(palette()) ? 1.0 : 0.5;
+            for (int i = 5; i >= 1; --i) {
+                painter.setBrush(QColor::fromRgbF(0, 0, 0, strength * 0.07 * (6 - i) / 5.0));
+                const qreal side = 0.8 * i;
+                painter.drawRoundedRect(card.adjusted(-side, -0.4 * i, side, 1.2 * i), radius + side, radius + side);
+            }
+            painter.restore();
+        }
         // the sidebar's own opacity (Breeze NG's setting, -1: the window's): the window's glass under the card is
         // thinned to it (or thickened, with the window's colour) before the veil
         {
@@ -803,6 +820,40 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
             painter.setPen(Qt::NoPen);
         } else {
             painter.drawRoundedRect(card, radius, radius);
+        }
+        // the card in relief (PanelLook; mock-ups A and C of 2026-12-19): its sheet a little lighter at the top, or
+        // ("tinted") Aurora's second colour towards the foot, a hairline round it and a faint line along its top edge.
+        // As Breeze NG's Helper::renderPanelRelief, so that Dolphin NG's panels and every other sidebar match
+        if (const int look = ngPanelLook()) {
+            const bool darkCard = ngIsDark(palette());
+            painter.save();
+            QLinearGradient sheet(card.topLeft(), card.bottomLeft());
+            sheet.setColorAt(0.0, darkCard ? QColor::fromRgbF(1, 1, 1, 0.065) : QColor::fromRgbF(1, 1, 1, 0.50));
+            if (look == 2) {
+                QColor second = ngAuroraSecondOf(ngAuroraAccent(palette(), 1.0));
+                second.setAlphaF(darkCard ? 0.16 : 0.13);
+                sheet.setColorAt(0.35, darkCard ? QColor::fromRgbF(1, 1, 1, 0.05) : QColor::fromRgbF(1, 1, 1, 0.42));
+                sheet.setColorAt(1.0, second);
+            } else {
+                sheet.setColorAt(1.0, darkCard ? QColor::fromRgbF(1, 1, 1, 0.035) : QColor::fromRgbF(1, 1, 1, 0.30));
+            }
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(sheet);
+            painter.drawRoundedRect(card, radius, radius);
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(darkCard ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 18), 1));
+            painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
+            QLinearGradient top(card.topLeft(), card.topRight());
+            const QColor line = darkCard ? QColor(255, 255, 255, 18) : QColor(255, 255, 255, 190);
+            QColor clear = line;
+            clear.setAlpha(0);
+            top.setColorAt(0.0, clear);
+            top.setColorAt(0.2, line);
+            top.setColorAt(0.8, line);
+            top.setColorAt(1.0, clear);
+            painter.setPen(QPen(QBrush(top), 1));
+            painter.drawLine(QPointF(card.left() + radius, card.top() + 1.5), QPointF(card.right() - radius, card.top() + 1.5));
+            painter.restore();
         }
     } else if (KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
         // live blur: thin out the window tint under the card, so the compositor's blur shows through
