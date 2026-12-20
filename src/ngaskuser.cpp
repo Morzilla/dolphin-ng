@@ -31,7 +31,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QApplication>
+#include <QEvent>
 #include <QPushButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 namespace
@@ -166,11 +169,37 @@ QPushButton *ngButton(const QString &text, const QString &icon, QWidget *parent)
 // a button that destroys. Breeze NG Aurora: a full red button with a white label (the style fills it, told by
 // _breeze_ng_destructive: "bisognerebbe fare il tasto rosso, non il testo", 2026-12-20); other looks: its text in the
 // negative colour on the style's own button
+void ngMarkDanger(QPushButton *button);
+
+// (marked again when the style changes while the dialog is open: a white label left on another style's button)
+class NgDangerRestyle : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::StyleChange && !m_busy) {
+            m_busy = true;
+            ngMarkDanger(static_cast<QPushButton *>(watched));
+            m_busy = false;
+        }
+        return false;
+    }
+
+private:
+    bool m_busy = false;
+};
+
 void ngMarkDanger(QPushButton *button)
 {
-    QPalette palette = button->palette();
-    if (ngAurora()) {
-        button->setProperty("_breeze_ng_destructive", true);
+    if (!button->property("_ng_danger_watched").toBool()) {
+        button->setProperty("_ng_danger_watched", true);
+        button->installEventFilter(new NgDangerRestyle(button));
+    }
+    QPalette palette = QApplication::palette(button);
+    const bool auroraStyle = ngAurora() && QByteArray(button->style()->metaObject()->className()).contains("Breeze");
+    button->setProperty("_breeze_ng_destructive", auroraStyle);
+    if (auroraStyle) {
         for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
             palette.setColor(group, QPalette::ButtonText, Qt::white);
         }
@@ -249,12 +278,9 @@ void NgAskUserAction::askUserRename(KJob *job,
         column->setContentsMargins(10, 10, 10, 10);
         column->setSpacing(6);
         column->addWidget(new NgPreview(url, card), 0, Qt::AlignHCenter);
+        // (in the text's colour: in the accent on the marked card's tinted ground it was hardly read, 2026-12-20; the card
+        // itself says which is newer)
         QLabel *heading = ngLabel(what.toUpper(), card, 0.85, true, marked ? 1.0 : 0.7);
-        if (marked) {
-            QPalette palette = heading->palette();
-            palette.setColor(QPalette::WindowText, ngAccent());
-            heading->setPalette(palette);
-        }
         column->addWidget(heading);
         QStringList facts;
         if (!folders && size != KIO::filesize_t(-1)) {
@@ -297,10 +323,15 @@ void NgAskUserAction::askUserRename(KJob *job,
     layout->addLayout(buttons);
 
     QPointer<KJob> guard(job);
-    auto answer = [this, dialog, guard](KIO::RenameDialog_Result result, const QUrl &newUrl = {}) {
+    // (the handler belongs to the job's delegate and may be gone with the job while the dialog is still open: a click
+    // then only closes the dialog)
+    QPointer<NgAskUserAction> self(this);
+    auto answer = [self, dialog, guard](KIO::RenameDialog_Result result, const QUrl &newUrl = {}) {
         dialog->setProperty("_ng_answered", true);
         dialog->close();
-        Q_EMIT askUserRenameResult(result, newUrl, guard.data());
+        if (self) {
+            Q_EMIT self->askUserRenameResult(result, newUrl, guard.data());
+        }
     };
     auto all = [forAll] {
         return forAll && forAll->isChecked();
@@ -315,14 +346,12 @@ void NgAskUserAction::askUserRename(KJob *job,
     }
     if (keep) {
         connect(keep, &QPushButton::clicked, dialog, [answer, all, dest] {
-            if (all()) {
-                answer(KIO::Result_AutoRename);
-                return;
-            }
+            // (the name for this one in both cases: with "the same for the others" KIO takes it for the current item
+            // and renames the next ones itself; without it, this one had no name)
             const QUrl folder = dest.adjusted(QUrl::RemoveFilename);
             QUrl renamed = folder;
             renamed.setPath(folder.path() + KFileUtils::suggestName(folder, dest.fileName()));
-            answer(KIO::Result_Rename, renamed);
+            answer(all() ? KIO::Result_AutoRename : KIO::Result_Rename, renamed);
         });
     }
     connect(replace, &QPushButton::clicked, dialog, [answer, all] {
@@ -456,10 +485,13 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
     layout->addLayout(buttons);
 
     QPointer<QWidget> parentGuard(parent);
-    auto answer = [this, dialog, urls, deletionType, parentGuard](bool allow) {
+    QPointer<NgAskUserAction> self(this); // (see askUserRename)
+    auto answer = [self, dialog, urls, deletionType, parentGuard](bool allow) {
         dialog->setProperty("_ng_answered", true);
         dialog->close();
-        Q_EMIT askUserDeleteResult(allow, urls, deletionType, parentGuard.data());
+        if (self) {
+            Q_EMIT self->askUserDeleteResult(allow, urls, deletionType, parentGuard.data());
+        }
     };
     connect(cancel, &QPushButton::clicked, dialog, [answer] {
         answer(false);
@@ -472,7 +504,8 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
             answer(false);
             auto *job = KIO::trash(urls);
             KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash, urls, QUrl(QStringLiteral("trash:/")), job);
-            job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoWarningHandlingEnabled, window));
+            // (its errors shown: the deletion it stands for was cancelled, so nobody else reports them)
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window));
         });
     }
     connect(dialog, &QDialog::finished, this, [this, dialog, urls, deletionType, parentGuard] {

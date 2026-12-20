@@ -2064,7 +2064,8 @@ public:
                 m_paste->setToolTip(tip);
             }
         }
-        if (show != m_paste->isVisible()) {
+        // (its own state, not the bar's: the clipboard emptied while the bar was hidden left the button shown)
+        if (show == m_paste->isHidden()) {
             m_paste->setVisible(show);
             applyRowHeight(); // (as tall as the row: made before the bar knew its height)
             fitSorting();

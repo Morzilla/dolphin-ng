@@ -543,6 +543,8 @@ private:
 // corners where it lays the window's sheet, but a child that fills itself (the file view in the Soft look, which is
 // not glass) painted its square corner over the cut: this sits on top of everything in that corner and clears what
 // is outside the rounded shape.
+static void ngPaintCornerShade(QPainter *painter, const QRectF &frame, int radius, const QVariantList &shade);
+
 class NgCornerCut : public QWidget
 {
 public:
@@ -583,6 +585,10 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
         painter.fillPath(outside.subtracted(shape), Qt::black);
+        // the window's shadow painted into the corner cut away, here and not under it: the window paints before this
+        // child, and the clear above took away what it had laid there (CodeRabbit, PR #47)
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        ngPaintCornerShade(&painter, frame, m_radius, parentWidget()->property("_breeze_ng_corner_shade").toList());
     }
 
 private:
@@ -2548,10 +2554,7 @@ void DolphinMainWindow::paintEvent(QPaintEvent *event)
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
                 painter.fillPath(outside.subtracted(shape), Qt::black);
-                // the window's shadow painted into the corners cut away: KWin lays none under the window's rectangle,
-                // and a light crescent of desktop showed there (Breeze NG's style tells how dark: "_breeze_ng_corner_shade")
-                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                ngPaintCornerShade(&painter, QRectF(rect()), radius, property("_breeze_ng_corner_shade").toList());
+                // (the window's shadow in the corners cut away is the corner cuts' to paint: NgCornerCut, above it)
             }
         } else {
             painter.fillRect(event->rect(), palette().color(QPalette::Window)); // the docks cut their glass out of this
@@ -2563,10 +2566,7 @@ void DolphinMainWindow::paintEvent(QPaintEvent *event)
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
                 painter.fillPath(outside.subtracted(shape), Qt::black);
-                // the window's shadow painted into the corners cut away: KWin lays none under the window's rectangle,
-                // and a light crescent of desktop showed there (Breeze NG's style tells how dark: "_breeze_ng_corner_shade")
-                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                ngPaintCornerShade(&painter, QRectF(rect()), radius, property("_breeze_ng_corner_shade").toList());
+                // (the window's shadow in the corners cut away is the corner cuts' to paint: NgCornerCut, above it)
             }
         }
     }
