@@ -2495,36 +2495,6 @@ void DolphinMainWindow::paintEvent(QPaintEvent *event)
             QStyleOption option;
             option.initFrom(this);
             style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
-            // Breeze NG's panels in relief (PanelLook): a wide, soft shadow under each docked panel's card, drawn here so
-            // that it can reach past the panel onto the view beside it ("possiamo mettere un'ombra soft per dare un
-            // effetto più morbido?", 2026-12-20, the panels of Windows' Photos); the card itself is left clear
-            if (ngPanelLook() != 0) {
-                const bool dark = ngIsDark(palette());
-                const auto docks = findChildren<DolphinDockWidget *>(Qt::FindDirectChildrenOnly);
-                for (const DolphinDockWidget *dock : docks) {
-                    if (!dock->isVisible() || dock->isFloating()) {
-                        continue;
-                    }
-                    const QRectF card = dock->ngCardRect().translated(dock->geometry().topLeft());
-                    const qreal radius = 12;
-                    painter.save();
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    QPainterPath outside;
-                    outside.addRect(card.adjusted(-24, -24, 24, 28));
-                    QPainterPath inside;
-                    inside.addRoundedRect(card, radius, radius);
-                    painter.setClipPath(outside.subtracted(inside), Qt::IntersectClip);
-                    painter.setPen(Qt::NoPen);
-                    // rings growing out from the card, each faint: together a soft fall, a little lower than the card
-                    const int reach = 16;
-                    for (int s = reach; s >= 1; --s) {
-                        const qreal k = 1.0 - qreal(s) / (reach + 1);
-                        painter.setBrush(QColor::fromRgbF(0, 0, 0, (dark ? 0.030 : 0.016) * k * k));
-                        painter.drawRoundedRect(card.adjusted(-s, -s + 3, s, s + 3), radius + s, radius + s);
-                    }
-                    painter.restore();
-                }
-            }
         } else if (!ngWidgetStyleIsNg()) {
             // another widget style (stock Breeze...): one grey gradient for the whole window, the panels on it
             painter.setClipRegion(event->region());
