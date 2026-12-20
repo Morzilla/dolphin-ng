@@ -163,12 +163,21 @@ QPushButton *ngButton(const QString &text, const QString &icon, QWidget *parent)
     return button;
 }
 
-// a button that destroys: its text in the negative colour (the style draws its pill)
+// a button that destroys. Breeze NG Aurora: a full red button with a white label (the style fills it, told by
+// _breeze_ng_destructive: "bisognerebbe fare il tasto rosso, non il testo", 2026-12-20); other looks: its text in the
+// negative colour on the style's own button
 void ngMarkDanger(QPushButton *button)
 {
     QPalette palette = button->palette();
-    const QColor red = KColorScheme(QPalette::Active, KColorScheme::Button).foreground(KColorScheme::NegativeText).color();
-    palette.setColor(QPalette::ButtonText, red);
+    if (ngAurora()) {
+        button->setProperty("_breeze_ng_destructive", true);
+        for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+            palette.setColor(group, QPalette::ButtonText, Qt::white);
+        }
+    } else {
+        const QColor red = KColorScheme(QPalette::Active, KColorScheme::Button).foreground(KColorScheme::NegativeText).color();
+        palette.setColor(QPalette::ButtonText, red);
+    }
     button->setPalette(palette);
     QFont font = button->font();
     font.setWeight(QFont::DemiBold);
