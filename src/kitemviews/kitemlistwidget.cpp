@@ -2022,6 +2022,50 @@ QColor ngCategoryTint(NgKind::Category category)
     return tints[category];
 }
 
+QColor ngKindPillColour(const NgKind &kind)
+{
+    // (each checked for white writing over it: 4.8:1 the lowest, PDF's)
+    static const QHash<QString, QColor> own{
+        {QStringLiteral("PDF"), QColor(0xD7, 0x32, 0x2B)},
+        {QStringLiteral("DOC"), QColor(0x2B, 0x5F, 0xB4)},  {QStringLiteral("DOCX"), QColor(0x2B, 0x5F, 0xB4)}, {QStringLiteral("ODT"), QColor(0x2B, 0x5F, 0xB4)},
+        {QStringLiteral("RTF"), QColor(0x2B, 0x5F, 0xB4)},  {QStringLiteral("XLS"), QColor(0x1E, 0x7A, 0x47)},  {QStringLiteral("XLSX"), QColor(0x1E, 0x7A, 0x47)},
+        {QStringLiteral("ODS"), QColor(0x1E, 0x7A, 0x47)},  {QStringLiteral("CSV"), QColor(0x1E, 0x7A, 0x47)},  {QStringLiteral("TSV"), QColor(0x1E, 0x7A, 0x47)},
+        {QStringLiteral("PPT"), QColor(0xC8, 0x47, 0x1F)},  {QStringLiteral("PPTX"), QColor(0xC8, 0x47, 0x1F)}, {QStringLiteral("ODP"), QColor(0xC8, 0x47, 0x1F)},
+        {QStringLiteral("TXT"), QColor(0x56, 0x65, 0x7A)},  {QStringLiteral("MD"), QColor(0x56, 0x65, 0x7A)},   {QStringLiteral("LOG"), QColor(0x56, 0x65, 0x7A)},
+        {QStringLiteral("EPUB"), QColor(0x6E, 0x56, 0xB0)}, {QStringLiteral("SVG"), QColor(0xB8, 0x54, 0x1B)},  {QStringLiteral("GIF"), QColor(0x8E, 0x3F, 0xB5)},
+        {QStringLiteral("HTML"), QColor(0xC9, 0x43, 0x1E)}, {QStringLiteral("CSS"), QColor(0x2B, 0x5F, 0xB4)},  {QStringLiteral("JS"), QColor(0x8A, 0x6D, 0x00)},
+        {QStringLiteral("TS"), QColor(0x2F, 0x6C, 0xA3)},   {QStringLiteral("PY"), QColor(0x2F, 0x6C, 0xA3)},   {QStringLiteral("RS"), QColor(0xB5, 0x56, 0x0A)},
+        {QStringLiteral("RPM"), QColor(0xB8, 0x1D, 0x4F)},  {QStringLiteral("DEB"), QColor(0xA3, 0x00, 0x2F)},  {QStringLiteral("EXE"), QColor(0x0A, 0x63, 0xAE)},
+        {QStringLiteral("MSI"), QColor(0x0A, 0x63, 0xAE)},  {QStringLiteral("ISO"), QColor(0x4E, 0x61, 0x70)},  {QStringLiteral("IMG"), QColor(0x4E, 0x61, 0x70)},
+        {QStringLiteral("APK"), QColor(0x23, 0x82, 0x4B)},  {QStringLiteral("JAR"), QColor(0xB5, 0x56, 0x0A)},  {QStringLiteral("DIR"), QColor(0x4D, 0x6D, 0x99)},
+        {QStringLiteral("MP4"), QColor(0xC2, 0x41, 0x0C)},  {QStringLiteral("MKV"), QColor(0xC2, 0x41, 0x0C)},  {QStringLiteral("WEBM"), QColor(0xC2, 0x41, 0x0C)},
+        {QStringLiteral("AVI"), QColor(0xC2, 0x41, 0x0C)},  {QStringLiteral("MOV"), QColor(0xC2, 0x41, 0x0C)},
+    };
+    if (const auto found = own.constFind(kind.sigla); found != own.constEnd()) {
+        return *found;
+    }
+    switch (kind.category) {
+    case NgKind::Folder:
+        return QColor(0x4D, 0x6D, 0x99);
+    case NgKind::Image:
+        return QColor(0x7A, 0x4F, 0xC0);
+    case NgKind::Document:
+        return QColor(0x2B, 0x5F, 0xB4);
+    case NgKind::Sheet:
+        return QColor(0x1E, 0x7A, 0x47);
+    case NgKind::Archive:
+        return QColor(0x9A, 0x5B, 0x12);
+    case NgKind::Media:
+        return QColor(0xB5, 0x23, 0x5E); // (music; films have their own above)
+    case NgKind::Data:
+        return QColor(0x0E, 0x7A, 0x6C);
+    case NgKind::Package:
+        return QColor(0x4E, 0x61, 0x70);
+    default:
+        return QColor(0x5F, 0x66, 0x73);
+    }
+}
+
 NgKind ngKindFor(const QString &name, bool isDir)
 {
     auto kind = [](const QString &sigla, NgKind::Category category) {

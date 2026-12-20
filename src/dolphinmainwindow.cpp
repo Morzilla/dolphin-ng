@@ -97,6 +97,8 @@
 #include <KSharedConfig>
 #include <QProxyStyle>
 #include "ngjobs.h"
+#include "ngcopypill.h"
+#include <QRadialGradient>
 #include <QGraphicsDropShadowEffect>
 #include <QPainter>
 #include <QClipboard>
@@ -581,6 +583,8 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
         painter.fillPath(outside.subtracted(shape), Qt::black);
+        // (no shade of the window's shadow here: painted where it could be seen, 2026-12-20, it filled the cut corners
+        // with a dark square instead of the rounded shadow, "gli angoli della finestra sono rotti")
     }
 
 private:
@@ -1546,6 +1550,9 @@ DolphinMainWindow::DolphinMainWindow()
             box->addWidget(makeNewTabButton(macRow), 0, Qt::AlignVCenter);
             box->addWidget(drag, 1);
             // the work of quick actions and its history: in the title row, the same whatever tab is shown
+            // before it, the copies minimised out of their notification (of every program: the same in every window)
+            box->addWidget(new NgCopyPill(macRow), 0, Qt::AlignVCenter);
+            box->addSpacing(6);
             auto *jobs = new NgJobsButton(macRow);
             box->addWidget(jobs, 0, Qt::AlignVCenter);
             box->addSpacing(8);
@@ -2136,6 +2143,8 @@ bool DolphinMainWindow::event(QEvent *event)
     return KXmlGuiWindow::event(event);
 }
 
+// dolphin-ng: the shadow's shade in the corners the window cuts away, as Breeze NG's style paints it in its own cuts
+// (Helper::paintCornerShade): shade is [colour, alpha at 0.5 px from the side, at 1.5 px, ...]
 void DolphinMainWindow::ngUpdateBlurRegion()
 {
     if (!windowHandle()) {
@@ -5681,6 +5690,19 @@ void DolphinMainWindow::ngMoveToolbarButtons()
             } else {
                 QAction *last = bar->actions().constLast();
                 bar->insertAction(last != navigator && last != m_ngFilterAction && last != m_ngSearchAction ? last : nullptr, jobs);
+            }
+        }
+        // the copies minimised out of their notification: right before the jobs button, and moving with it
+        auto *copies = findChild<NgCopyPillAction *>(QStringLiteral("ng_copy_pill"), Qt::FindDirectChildrenOnly);
+        if (!copies) {
+            copies = new NgCopyPillAction(this);
+        }
+        if (!bar->actions().contains(copies) && !m_ngMovedTrailing.contains(copies)) {
+            if (m_ngMovedTrailing.contains(jobs)) {
+                m_ngMovedTrailing.insert(m_ngMovedTrailing.indexOf(jobs), copies);
+                ngSortBarSetTrailingActions(m_ngSortBar, m_ngMovedTrailing);
+            } else if (bar->actions().contains(jobs)) {
+                bar->insertAction(jobs, copies);
             }
         }
     }

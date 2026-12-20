@@ -5501,9 +5501,11 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     const QColor own = ngKindFor(data().value("text").toString(), false).tint;
     const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
     const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
-    // the type in a pill of the kind's colour, written in a deep tone of the same colour
-    const QColor pill = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 0.95), 0.76) : QColor(222, 224, 229);
-    const QColor typeInk = coloured ? QColor::fromHslF(tint.hslHueF(), qMin(1.0, tint.hslSaturationF() * 1.1 + 0.1), 0.15) : QColor(30, 32, 38);
+    // the type in a pill of the kind's own full colour (as its program's icon: PDF red, Word blue...), written in white
+    // (2026-12-18, he asked: the pale pill with deep writing read washed out)
+    Q_UNUSED(coloured)
+    const QColor pill = ngKindPillColour(ngKindFor(data().value("text").toString(), m_ngCategory == int(NgKind::Folder)));
+    const QColor typeInk(255, 255, 255);
     const QString mime = data().value("mimetype").toString();
     const bool shot = m_ngCategory == int(NgKind::Image) || m_ngCategory == int(NgKind::Media) || mime.startsWith(QLatin1String("video/"));
 

@@ -14,6 +14,7 @@
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
 #include "global.h"
+#include "ngaskuser.h"
 #if HAVE_KUSERFEEDBACK
 #include "userfeedback/dolphinfeedbackprovider.h"
 #endif
@@ -187,6 +188,10 @@ int main(int argc, char **argv)
     // Dolphin NG's name and icon instead of taking it for Fedora's Dolphin
     aboutData.setDesktopFileName(QStringLiteral("dolphin-ng"));
     KAboutData::setApplicationData(aboutData);
+
+    // dolphin-ng: the questions of file operations (a file already there, deleting for good) in Dolphin NG's own
+    // dialogs; the rest stays KIO's (see NgAskUserAction). After KIO's widgets set their own factory, at load
+    KIO::setDefaultJobUiDelegateFactory(new NgJobUiDelegateFactory);
     KCrash::initialize();
 
     QCommandLineParser parser;
