@@ -395,7 +395,34 @@ void ngSetFolderCardLook(const QUrl &url, const QString &look)
 
 bool ngPanelsFlush()
 {
+    // (with the panels in relief too: the card in relief runs past the window's side and foot, 2026-12-20)
     return ngSetting("PANELS_EDGE").toLower() == QLatin1String("flush");
+}
+
+int ngPanelLook()
+{
+    if (!ngAurora()) {
+        return 0;
+    }
+    const QString look = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("PanelLook", QString());
+    return look == QLatin1String("raised") ? 1 : look == QLatin1String("tinted") ? 2 : 0;
+}
+
+QColor ngAuroraSecondOf(const QColor &first)
+{
+    const qreal accentHue = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight).hslHueF();
+    const qreal hue = accentHue < 0 ? 0.58 : accentHue;
+    qreal second = std::fmod(hue + 0.17, 1.0);
+    const QString set = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common")).readEntry("AuroraSecondAccent", QString());
+    if (const QColor chosen(set); !set.isEmpty() && chosen.isValid() && chosen.hslHueF() >= 0) {
+        const qreal apart = std::abs(chosen.hslHueF() - hue);
+        if (std::min(apart, 1.0 - apart) > 0.05) {
+            second = chosen.hslHueF();
+        }
+    }
+    QColor c = QColor::fromHslF(second, first.hslSaturationF(), first.lightnessF());
+    c.setAlphaF(first.alphaF());
+    return c;
 }
 
 static KConfigGroup ngFolderColumnsGroup()

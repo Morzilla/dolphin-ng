@@ -610,7 +610,11 @@ void DolphinDockWidget::paintEvent(QPaintEvent *event)
 
 QRectF DolphinDockWidget::ngCardRect() const
 {
-    const QRectF inset = QRectF(rect()).adjusted(6, 6, -6, -6);
+    // (in relief, 12 px in: room for its soft shadow inside the panel, which the window's own paint could not keep: the
+    // panel and the view lay their glass again over it; the content is kept in as much, see event())
+    const qreal in = ngPanelLook() != 0 ? 12 : 6;
+    const QRectF inset = QRectF(rect()).adjusted(in, in, -in, -in);
+    // (flush: past the window's side and foot; in relief, its open side and top 12 px in for the shadow)
     auto *window = qobject_cast<QMainWindow *>(parentWidget());
     if (!ngPanelsFlush() || !window || isFloating()) {
         return inset;
@@ -620,16 +624,34 @@ QRectF DolphinDockWidget::ngCardRect() const
     const qreal past = 16;
     switch (window->dockWidgetArea(const_cast<DolphinDockWidget *>(this))) {
     case Qt::LeftDockWidgetArea:
-        return QRectF(rect()).adjusted(-past, 6, -6, past);
+        return QRectF(rect()).adjusted(-past, in, -in, past);
     case Qt::RightDockWidgetArea:
-        return QRectF(rect()).adjusted(6, 6, past, past);
+        return QRectF(rect()).adjusted(in, in, past, past);
     default:
         return inset;
     }
 }
 
+void DolphinDockWidget::ngApplyReliefMargins()
+{
+    // in relief the card stands 12 px in (ngCardRect): the content 6 px further in than before, to stay on it
+    if (!widget()) {
+        return;
+    }
+    const int more = (ngPanelLook() != 0 && !isFloating()) ? 6 : 0;
+    if (widget()->property("_ng_relief_in").toInt() != more) {
+        widget()->setProperty("_ng_relief_in", more);
+        widget()->setContentsMargins(more, more, more, more);
+    }
+}
+
 bool DolphinDockWidget::paintNgGlass(QPainter &painter)
 {
+    // (the look chosen while the panel is shown, "Velati" in Breeze NG's settings: the card moved in at once and the
+    // content stayed on its edge. Laid out again right after this paint)
+    if (widget() && widget()->property("_ng_relief_in").toInt() != ((ngPanelLook() != 0 && !isFloating()) ? 6 : 0)) {
+        QMetaObject::invokeMethod(this, &DolphinDockWidget::ngApplyReliefMargins, Qt::QueuedConnection);
+    }
     if (ngGlassPlain() || isFloating()) {
         return false;
     }
@@ -755,6 +777,25 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
     } else if (ngAurora()) {
         // Breeze NG Aurora: the whole window is already glass; the card is a faint veil of ink on it, not a hole
         opaque = false;
+        // (in relief: a soft shadow round the card, falling a little lower than it, in the 12 px it stands in from the
+        // panel's edges; drawn outside the card only. "possiamo mettere un'ombra soft per dare un effetto più
+        // morbido?", 2026-12-20, the panels of Windows' Photos)
+        if (ngPanelLook() != 0) {
+            painter.save();
+            QPainterPath outside;
+            outside.addRect(QRectF(rect()));
+            QPainterPath inside;
+            inside.addRoundedRect(card, radius, radius);
+            painter.setClipPath(outside.subtracted(inside), Qt::IntersectClip);
+            const bool darkPanel = ngIsDark(palette());
+            const int reach = 11;
+            for (int s = reach; s >= 1; --s) {
+                const qreal k = 1.0 - qreal(s) / (reach + 1);
+                painter.setBrush(QColor::fromRgbF(0, 0, 0, (darkPanel ? 0.036 : 0.020) * k * k));
+                painter.drawRoundedRect(card.adjusted(-s, -0.5 * s + 1, s, s + 2), radius + s, radius + s);
+            }
+            painter.restore();
+        }
         // the sidebar's own opacity (Breeze NG's setting, -1: the window's): the window's glass under the card is
         // thinned to it (or thickened, with the window's colour) before the veil
         {
@@ -803,6 +844,42 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
             painter.setPen(Qt::NoPen);
         } else {
             painter.drawRoundedRect(card, radius, radius);
+        }
+        // the card in relief (PanelLook; mock-ups A and C of 2026-12-19): its sheet a little lighter at the top, or
+        // ("tinted") Aurora's second colour towards the foot, a hairline round it and a faint line along its top edge.
+        // As Breeze NG's Helper::renderPanelRelief, so that Dolphin NG's panels and every other sidebar match
+        if (const int look = ngPanelLook()) {
+            const bool darkCard = ngIsDark(palette());
+            painter.save();
+            // (over what is seen of the card: a flush one runs past the window's foot, and its tint went with it)
+            const QRectF seenCard = card.intersected(QRectF(rect()));
+            QLinearGradient sheet(seenCard.topLeft(), seenCard.bottomLeft());
+            sheet.setColorAt(0.0, darkCard ? QColor::fromRgbF(1, 1, 1, 0.065) : QColor::fromRgbF(1, 1, 1, 0.50));
+            if (look == 2) {
+                QColor second = ngAuroraSecondOf(ngAuroraAccent(palette(), 1.0));
+                second.setAlphaF(darkCard ? 0.16 : 0.13);
+                sheet.setColorAt(0.35, darkCard ? QColor::fromRgbF(1, 1, 1, 0.05) : QColor::fromRgbF(1, 1, 1, 0.42));
+                sheet.setColorAt(1.0, second);
+            } else {
+                sheet.setColorAt(1.0, darkCard ? QColor::fromRgbF(1, 1, 1, 0.035) : QColor::fromRgbF(1, 1, 1, 0.30));
+            }
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(sheet);
+            painter.drawRoundedRect(card, radius, radius);
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(darkCard ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 18), 1));
+            painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
+            QLinearGradient top(card.topLeft(), card.topRight());
+            const QColor line = darkCard ? QColor(255, 255, 255, 18) : QColor(255, 255, 255, 190);
+            QColor clear = line;
+            clear.setAlpha(0);
+            top.setColorAt(0.0, clear);
+            top.setColorAt(0.2, line);
+            top.setColorAt(0.8, line);
+            top.setColorAt(1.0, clear);
+            painter.setPen(QPen(QBrush(top), 1));
+            painter.drawLine(QPointF(card.left() + radius, card.top() + 1.5), QPointF(card.right() - radius, card.top() + 1.5));
+            painter.restore();
         }
     } else if (KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
         // live blur: thin out the window tint under the card, so the compositor's blur shows through
@@ -1331,6 +1408,9 @@ void DolphinDockWidget::mouseReleaseEvent(QMouseEvent *event)
 
 bool DolphinDockWidget::event(QEvent *event)
 {
+    if (event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest) {
+        ngApplyReliefMargins();
+    }
     if (event->type() == QEvent::PaletteChange) {
         ngApplySettings(); // a light or a dark colour scheme: the card lets more or less of the desktop through
         update();
