@@ -614,6 +614,7 @@ QRectF DolphinDockWidget::ngCardRect() const
     // panel and the view lay their glass again over it; the content is kept in as much, see event())
     const qreal in = ngPanelLook() != 0 ? 12 : 6;
     const QRectF inset = QRectF(rect()).adjusted(in, in, -in, -in);
+    // (flush: past the window's side and foot; in relief, its open side and top 12 px in for the shadow)
     auto *window = qobject_cast<QMainWindow *>(parentWidget());
     if (!ngPanelsFlush() || !window || isFloating()) {
         return inset;
@@ -623,9 +624,9 @@ QRectF DolphinDockWidget::ngCardRect() const
     const qreal past = 16;
     switch (window->dockWidgetArea(const_cast<DolphinDockWidget *>(this))) {
     case Qt::LeftDockWidgetArea:
-        return QRectF(rect()).adjusted(-past, 6, -6, past);
+        return QRectF(rect()).adjusted(-past, in, -in, past);
     case Qt::RightDockWidgetArea:
-        return QRectF(rect()).adjusted(6, 6, past, past);
+        return QRectF(rect()).adjusted(in, in, past, past);
     default:
         return inset;
     }
@@ -850,7 +851,9 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
         if (const int look = ngPanelLook()) {
             const bool darkCard = ngIsDark(palette());
             painter.save();
-            QLinearGradient sheet(card.topLeft(), card.bottomLeft());
+            // (over what is seen of the card: a flush one runs past the window's foot, and its tint went with it)
+            const QRectF seenCard = card.intersected(QRectF(rect()));
+            QLinearGradient sheet(seenCard.topLeft(), seenCard.bottomLeft());
             sheet.setColorAt(0.0, darkCard ? QColor::fromRgbF(1, 1, 1, 0.065) : QColor::fromRgbF(1, 1, 1, 0.50));
             if (look == 2) {
                 QColor second = ngAuroraSecondOf(ngAuroraAccent(palette(), 1.0));

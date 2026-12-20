@@ -395,7 +395,8 @@ void ngSetFolderCardLook(const QUrl &url, const QString &look)
 
 bool ngPanelsFlush()
 {
-    return ngSetting("PANELS_EDGE").toLower() == QLatin1String("flush") && ngPanelLook() == 0;
+    // (with the panels in relief too: the card in relief runs past the window's side and foot, 2026-12-20)
+    return ngSetting("PANELS_EDGE").toLower() == QLatin1String("flush");
 }
 
 int ngPanelLook()

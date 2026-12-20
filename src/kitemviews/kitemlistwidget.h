@@ -384,7 +384,7 @@ DOLPHIN_EXPORT NgCardStyle ngCardStyle(const QGraphicsItem *item);
 // PANELS_EDGE=flush: the sidebar and the Information panel against the window's edges (no margin on the outer sides)
 DOLPHIN_EXPORT bool ngPanelsFlush();
 // Breeze NG's panels in relief ([Common] PanelLook in breezengrc, Aurora only): 0 flat, 1 raised, 2 tinted. With either,
-// the panels are cards inside the window (PANELS_EDGE=flush does not apply)
+// the panels are cards with a soft shadow (flush ones too: the shadow on their open side)
 DOLPHIN_EXPORT int ngPanelLook();
 // the second colour of Aurora for a colour (Breeze NG's Helper::auroraSecondOf: AuroraSecondAccent, else the hue + 0.17)
 DOLPHIN_EXPORT QColor ngAuroraSecondOf(const QColor &first);
