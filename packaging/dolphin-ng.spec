@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      235dd57d5f3e0f4a2e4717a49f42c12e0d34d87c
+%global commit      d3b3f642943d0923b3e4bdf936745d65d6aaf27e
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612171914
+%global snapdate    202612201720
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,14 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Sun Dec 20 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612201720gitd3b3f64-1
+- Copies minimised out of their notification become a pill in the title row
+- Own dialogs for a file that is already there and for deleting for good (the delete button red with Aurora)
+- Sort bar: a paste button while files wait in the clipboard
+- Kind pills in the kind's own colour; a folder keeps its size while it is counted again
+- Panels in relief or tinted with Breeze NG's "Panels and menus" setting; Places selection in the accent gradient
+- No crash when two pictures are read at once (exiv2)
+
 * Thu Dec 17 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612171914git235dd57-1
 - New window, pop out and detach tab start the program that is running (code-warlord-dev)
 - Split view: the whole button is one toggle, its menu on the right click (code-warlord-dev)
