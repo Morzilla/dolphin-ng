@@ -755,23 +755,7 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
     } else if (ngAurora()) {
         // Breeze NG Aurora: the whole window is already glass; the card is a faint veil of ink on it, not a hole
         opaque = false;
-        // (Breeze NG's panels in relief, PanelLook: a soft shadow round the card first, outside it only; as the style's
-        // Helper::renderPanelShadow)
-        if (ngPanelLook() != 0) {
-            painter.save();
-            QPainterPath outside;
-            outside.addRect(card.adjusted(-12, -12, 12, 12));
-            QPainterPath inside;
-            inside.addRoundedRect(card, radius, radius);
-            painter.setClipPath(outside.subtracted(inside), Qt::IntersectClip);
-            const qreal strength = ngIsDark(palette()) ? 1.0 : 0.5;
-            for (int i = 5; i >= 1; --i) {
-                painter.setBrush(QColor::fromRgbF(0, 0, 0, strength * 0.07 * (6 - i) / 5.0));
-                const qreal side = 0.8 * i;
-                painter.drawRoundedRect(card.adjusted(-side, -0.4 * i, side, 1.2 * i), radius + side, radius + side);
-            }
-            painter.restore();
-        }
+        // (in relief its shadow is the window's to draw, wide and soft: DolphinMainWindow::paintEvent)
         // the sidebar's own opacity (Breeze NG's setting, -1: the window's): the window's glass under the card is
         // thinned to it (or thickened, with the window's colour) before the veil
         {
