@@ -42,6 +42,8 @@ public:
     // dolphin-ng: the panel's card in the dock: 6 px in from every side, or (PANELS_EDGE=flush) running past the window's
     // outer and bottom edges, so that only its inner corners are round
     QRectF ngCardRect() const;
+    // the content kept in as far as the card stands in (Breeze NG's panels in relief: 6 px more)
+    void ngApplyReliefMargins();
     /** dolphin-ng: true when the sidebar glass is off (SIDEBAR=plain) / when it shows the static image (not GLASS_MODE=live). */
     /** dolphin-ng: paints over @p rect of @p from (in its coordinates) what the main window paints under the panels: the
      *  window colour, or the style's see-through sheet with its lights under Breeze NG Aurora. Replaces what is there. */

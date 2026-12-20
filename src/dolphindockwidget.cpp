@@ -631,8 +631,26 @@ QRectF DolphinDockWidget::ngCardRect() const
     }
 }
 
+void DolphinDockWidget::ngApplyReliefMargins()
+{
+    // in relief the card stands 12 px in (ngCardRect): the content 6 px further in than before, to stay on it
+    if (!widget()) {
+        return;
+    }
+    const int more = (ngPanelLook() != 0 && !isFloating()) ? 6 : 0;
+    if (widget()->property("_ng_relief_in").toInt() != more) {
+        widget()->setProperty("_ng_relief_in", more);
+        widget()->setContentsMargins(more, more, more, more);
+    }
+}
+
 bool DolphinDockWidget::paintNgGlass(QPainter &painter)
 {
+    // (the look chosen while the panel is shown, "Velati" in Breeze NG's settings: the card moved in at once and the
+    // content stayed on its edge. Laid out again right after this paint)
+    if (widget() && widget()->property("_ng_relief_in").toInt() != ((ngPanelLook() != 0 && !isFloating()) ? 6 : 0)) {
+        QMetaObject::invokeMethod(this, &DolphinDockWidget::ngApplyReliefMargins, Qt::QueuedConnection);
+    }
     if (ngGlassPlain() || isFloating()) {
         return false;
     }
@@ -1387,13 +1405,8 @@ void DolphinDockWidget::mouseReleaseEvent(QMouseEvent *event)
 
 bool DolphinDockWidget::event(QEvent *event)
 {
-    // in relief the card stands 12 px in (ngCardRect): the content 6 px further in than before, to stay on it
-    if ((event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest) && widget() && !isFloating()) {
-        const int more = ngPanelLook() != 0 ? 6 : 0;
-        if (widget()->property("_ng_relief_in").toInt() != more) {
-            widget()->setProperty("_ng_relief_in", more);
-            widget()->setContentsMargins(more, more, more, more);
-        }
+    if (event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest) {
+        ngApplyReliefMargins();
     }
     if (event->type() == QEvent::PaletteChange) {
         ngApplySettings(); // a light or a dark colour scheme: the card lets more or less of the desktop through
