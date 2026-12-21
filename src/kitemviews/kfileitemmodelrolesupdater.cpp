@@ -1304,8 +1304,11 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
         }
         if (!displayMime.isEmpty()) {
             data.insert("ngMime", displayMime);
-            if (wantsType) {
-                data.insert("type", contentWon ? ngMimeComment(displayMime) : item.mimeComment());
+            if (contentWon) {
+                // cached for the layout, even when the Type column is hidden (no QMimeDatabase while painting)
+                data.insert("type", ngMimeComment(displayMime));
+            } else if (wantsType) {
+                data.insert("type", item.mimeComment());
             }
         }
 
@@ -1438,8 +1441,10 @@ QHash<QByteArray, QVariant> KFileItemModelRolesUpdater::rolesData(const KFileIte
 
     const QString displayMime =
         !m_model->ngDisplayMime(index).isEmpty() ? m_model->ngDisplayMime(index) : (item.isMimeTypeKnown() ? item.mimetype() : QString());
-    if (m_roles.contains("type")) {
-        data.insert("type", displayMime.isEmpty() ? item.mimeComment() : ngMimeComment(displayMime));
+    const bool contentWon = !displayMime.isEmpty() && displayMime != item.mimetype();
+    if (m_roles.contains("type") || contentWon) {
+        // the display MIME's description is resolved here (not while painting), and kept even without a Type column
+        data.insert("type", contentWon ? ngMimeComment(displayMime) : item.mimeComment());
     }
 
     if (m_roles.contains("ngContent")) {

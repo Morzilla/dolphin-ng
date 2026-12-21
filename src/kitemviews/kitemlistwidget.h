@@ -440,8 +440,11 @@ DOLPHIN_EXPORT QList<NgActionInfo> ngCustomActions(); // all of them, read from 
 DOLPHIN_EXPORT QString ngActionsFolder(); // ~/.config/dolphin-ng/actions
 DOLPHIN_EXPORT bool ngWriteCustomAction(const NgActionInfo &action); // to <folder>/<id without "custom:">.desktop
 DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the cached lists are built again
-/** dolphin-ng: the quick actions of a local file, from its path and MIME type; empty for folders and unknown kinds. */
-DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime);
+/** dolphin-ng: the quick actions of a local file, from its path and MIME type; empty for folders and unknown kinds.
+ *  @p mime is the type shown (the content type when it won); @p appMime is the KDE type applications are asked by
+ *  (defaults to @p mime), so Open With and application shortcuts follow KDE's type while content actions follow the
+ *  display type. */
+DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime = QString());
 
 /** dolphin-ng: what replaces the icon — a short type abbreviation, the colour and the category of the file. */
 struct NgKind {

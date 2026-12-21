@@ -2267,7 +2267,7 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         // in the QHash "values" for the sorting.
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
-                itemData->values = retrieveData(itemData->item, itemData->parent);
+                itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
             }
         }
         break;
@@ -2277,8 +2277,8 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
                 const KFileItem item = itemData->item;
-                if (item.isDir() || item.isMimeTypeKnown()) {
-                    itemData->values = retrieveData(itemData->item, itemData->parent);
+                if (item.isDir() || item.isMimeTypeKnown() || !itemData->ngContentMime.isEmpty()) {
+                    itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
                 }
             }
         }
@@ -2297,8 +2297,8 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
                 const KFileItem &item = itemData->item;
-                if (item.isDir() || item.isMimeTypeKnown()) {
-                    itemData->values = retrieveData(itemData->item, itemData->parent);
+                if (item.isDir() || item.isMimeTypeKnown() || !itemData->ngContentMime.isEmpty()) {
+                    itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
                 }
             }
         }
@@ -2622,7 +2622,7 @@ QHash<QByteArray, QVariant> KFileItemModel::retrieveData(const KFileItem &item, 
             data.insert(sharedValue("iconName"), iconName);
         }
 
-        if (m_requestRole[TypeRole]) {
+        if (m_requestRole[TypeRole] || ngContentMime != item.mimetype()) {
             data.insert(sharedValue("type"), ngMimeComment(ngDisplayMime));
         }
     } else if (item.isMimeTypeKnown()) {

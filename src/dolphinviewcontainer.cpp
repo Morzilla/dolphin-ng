@@ -5350,15 +5350,22 @@ public:
     void open(const KFileItem &item)
     {
         m_pictures.clear();
+        m_pictureMimes.clear();
         const KFileItemList items = m_view->items();
         for (const KFileItem &candidate : items) {
-            if (!candidate.isDir() && candidate.isLocalFile() && m_view->ngDisplayMime(candidate).startsWith(QLatin1String("image/"))) {
+            if (candidate.isDir() || !candidate.isLocalFile()) {
+                continue;
+            }
+            const QString mime = m_view->ngDisplayMime(candidate);
+            if (mime.startsWith(QLatin1String("image/"))) {
                 m_pictures.append(candidate);
+                m_pictureMimes.insert(candidate.url(), mime);
             }
         }
         m_current = qMax(0, m_pictures.indexOf(item));
         if (m_pictures.isEmpty()) {
             m_pictures.append(item);
+            m_pictureMimes.insert(item.url(), m_view->ngDisplayMime(item));
         }
         place();
         show();
@@ -5380,7 +5387,8 @@ protected:
     {
         const KFileItem item = m_pictures.at(m_current);
         const QString path = item.localPath();
-        const QString mime = m_view->ngDisplayMime(item);
+        // (the type shown was cached when the lightbox opened: navigating after the view is gone must not touch it)
+        const QString mime = m_pictureMimes.value(item.url(), item.mimetype());
         m_image->stopMovie();
         if (mime == QLatin1String("image/gif") || mime == QLatin1String("image/apng") || mime == QLatin1String("image/webp")) {
             m_image->setMovie(path);
@@ -5450,6 +5458,7 @@ private:
     QLabel *m_caption;
     QToolButton *m_close;
     KFileItemList m_pictures;
+    QHash<QUrl, QString> m_pictureMimes; // the display type of each picture, read while the view was alive
     int m_current = 0;
 };
 

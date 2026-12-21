@@ -3143,7 +3143,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 if (auto *fileModel = qobject_cast<KFileItemModel *>(fileView->model())) {
                     const KFileItem fileItem = fileModel->fileItem(index());
                     if (!fileItem.isNull() && fileItem.isLocalFile()) {
-                        rowActions = ngQuickActionsFor(fileItem.localPath(), fileModel->ngDisplayMime(index()));
+                        rowActions = ngQuickActionsFor(fileItem.localPath(), fileModel->ngDisplayMime(index()), fileItem.mimetype());
                     }
                 }
             }
@@ -3307,7 +3307,9 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                         const KFileItem fileItem = fileModel->fileItem(index());
                         if (!fileItem.isNull()) {
                             const QString displayMime = fileModel->ngDisplayMime(index());
-                            typeText = displayMime.isEmpty() ? fileItem.mimeComment() : ngMimeComment(displayMime);
+                            const bool contentWon = !displayMime.isEmpty() && displayMime != fileItem.mimetype();
+                            // (the description was resolved by the roles updater: no QMimeDatabase while laying out)
+                            typeText = contentWon ? values.value("type").toString() : fileItem.mimeComment();
                         }
                     }
                 }
@@ -4637,9 +4639,17 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     modified = fileItem.time(KFileItem::ModificationTime);
                 }
                 if (fileItem.isLocalFile()) {
-                    quickActions = ngQuickActionsFor(fileItem.localPath(), displayMime);
+                    quickActions = ngQuickActionsFor(fileItem.localPath(), displayMime, fileItem.mimetype());
                 }
-                kindWords = fileItem.isDir() ? ngTr("Folder", "Cartella") : (displayMime.isEmpty() ? fileItem.mimeComment() : ngMimeComment(displayMime));
+                const bool contentWon = !displayMime.isEmpty() && displayMime != fileItem.mimetype();
+                const QString cachedType = values.value("type").toString();
+                if (fileItem.isDir()) {
+                    kindWords = ngTr("Folder", "Cartella");
+                } else if (contentWon && !cachedType.isEmpty()) {
+                    kindWords = cachedType; // (resolved by the roles updater, not while painting)
+                } else {
+                    kindWords = fileItem.mimeComment();
+                }
                 cardMime = fileItem.isDir() ? QString() : displayMime;
                 m_ngTagsPath = fileItem.isLocalFile() ? fileItem.localPath() : QString();
                 if (look != NgCardStyle::Dossier) {

@@ -454,7 +454,7 @@ bool ngCardsStretch()
     return ngSetting("CARDS_FIT").toLower() == QLatin1String("stretch");
 }
 
-static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime);
+static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime, const QString &appMime);
 
 NgModifiers *NgModifiers::self()
 {
@@ -1436,7 +1436,7 @@ void NgActivity::tick()
 
 static int s_ngActionsGeneration = 0; // dolphin-ng: grows when the quick actions editor applied
 
-QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime)
+QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime)
 {
     static QHash<QString, QList<NgQuickAction>> cache;
     static int generation = 0;
@@ -1444,13 +1444,14 @@ QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &
         generation = s_ngActionsGeneration;
         cache.clear();
     }
-    const QString key = localPath + QLatin1Char('|') + mime;
+    const QString applicationsMime = appMime.isEmpty() ? mime : appMime;
+    const QString key = localPath + QLatin1Char('|') + mime + QLatin1Char('|') + applicationsMime;
     auto it = cache.constFind(key);
     if (it == cache.constEnd()) {
         if (cache.size() > 4000) {
             cache.clear();
         }
-        it = cache.insert(key, ngQuickActionsCompute(localPath, mime));
+        it = cache.insert(key, ngQuickActionsCompute(localPath, mime, applicationsMime));
     }
     return *it;
 }
@@ -1775,7 +1776,7 @@ QString ngApplyListSettings(QList<NgQuickAction> &list, const QString &kind)
 }
 } // namespace
 
-static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime)
+static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime, const QString &appMime)
 {
     QList<NgQuickAction> actions;
     if (localPath.isEmpty() || mime.isEmpty()) {
@@ -1934,12 +1935,13 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
     }
     // then the application that opens this type after the default one (a click on the card already opens the
     // default), "open with", and cut / copy (the runner,
-    // DolphinView, launches them: "@app" + storage id, "@openwith" = the whole menu). Asked once per type.
+    // DolphinView, launches them: "@app" + storage id, "@openwith" = the whole menu). Asked once per KDE type: the
+    // applications are those of the type KDE knows, never of a display-only content type.
     static QHash<QString, QList<NgQuickAction>> appsForMime;
-    auto apps = appsForMime.constFind(mime);
+    auto apps = appsForMime.constFind(appMime);
     if (apps == appsForMime.constEnd()) {
         QList<NgQuickAction> list;
-        const KService::List services = KApplicationTrader::queryByMimeType(mime);
+        const KService::List services = KApplicationTrader::queryByMimeType(appMime);
         QSet<QString> seenIcons; // two launchers of the same program (same icon) would read as a duplicate
         if (!services.isEmpty()) {
             seenIcons.insert(services.constFirst()->icon());
@@ -1976,7 +1978,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         copy.icon = QStringLiteral("edit-copy");
         list.append(copy);
         list.append(ngPinAction());
-        apps = appsForMime.insert(mime, list);
+        apps = appsForMime.insert(appMime, list);
     }
     // what every file has, with the user's actions for every file before cut and copy
     QList<NgQuickAction> general = *apps;

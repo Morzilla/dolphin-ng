@@ -4629,6 +4629,9 @@ void DolphinMainWindow::setupDockWidgets()
     infoPanel->ngSetPinnedQuery([this](const KFileItemList &items) {
         return m_activeViewContainer && m_activeViewContainer->view()->ngAllPinned(items);
     });
+    infoPanel->ngSetMimeQuery([this](const KFileItem &item) {
+        return m_activeViewContainer ? m_activeViewContainer->view()->ngDisplayMime(item) : QString();
+    });
     infoDock->setWidget(infoPanel);
 
     createPanelAction(QIcon::fromTheme(QStringLiteral("documentinfo")), Qt::Key_F11, infoDock, QStringLiteral("show_information_panel"));

@@ -484,7 +484,7 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent)
             }
         } else if (action >= 10) {
             const KFileItem item = m_model->fileItem(index);
-            const QList<NgQuickAction> actions = item.isNull() ? QList<NgQuickAction>() : ngQuickActionsFor(item.localPath(), ngDisplayMime(item));
+            const QList<NgQuickAction> actions = item.isNull() ? QList<NgQuickAction>() : ngQuickActionsFor(item.localPath(), ngDisplayMime(item), item.mimetype());
             if (action - 10 < actions.count()) {
                 QString tip = actions.at(action - 10).label;
                 if (actions.at(action - 10).program == QLatin1String("@pin")) {
@@ -3087,7 +3087,7 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
         return;
     }
     const QString displayMime = ngDisplayMime(item);
-    const QList<NgQuickAction> actions = ngQuickActionsFor(item.localPath(), displayMime);
+    const QList<NgQuickAction> actions = ngQuickActionsFor(item.localPath(), displayMime, item.mimetype());
     if (number < 0 || number >= actions.count()) {
         return;
     }
@@ -3144,7 +3144,8 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
             job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
             job->start();
         };
-        const KService::List services = KApplicationTrader::queryByMimeType(displayMime.isEmpty() ? item.mimetype() : displayMime);
+        // dolphin-ng: Open With lists the applications KDE knows for the item's own type, not the display-only one
+        const KService::List services = KApplicationTrader::queryByMimeType(item.mimetype());
         for (const KService::Ptr &service : services) {
             menu.addAction(QIcon::fromTheme(service->icon()), service->name(), this, [launch, service] {
                 launch(service);
