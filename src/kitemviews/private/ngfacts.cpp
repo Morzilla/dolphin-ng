@@ -352,12 +352,17 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     }
 
     const QString name = QFileInfo(path).fileName();
-    const NgKind kind = ngKindFor(name, false);
+    const NgKind kind = ngKindFor(name, false, mime);
+    // dolphin-ng: a text type says only that the file is text, and every text type maps to a document: which kind of
+    // text it is (code, a log, a document) is what the name tells, so the contents are read by that. A type that is
+    // not text keeps its say (a PDF named .log is still read as a document).
+    const NgKind nameKind = ngKindFor(name, false);
+    const NgKind &howRead = mime.startsWith(QLatin1String("text/")) ? nameKind : kind;
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));
-    const bool document = !image && !video && !audio && (kind.category == NgKind::Document || kind.category == NgKind::Sheet);
-    const bool text = !document && (mime.startsWith(QLatin1String("text/")) || kind.category == NgKind::Data);
+    const bool document = !image && !video && !audio && (howRead.category == NgKind::Document || howRead.category == NgKind::Sheet);
+    const bool text = !document && (mime.startsWith(QLatin1String("text/")) || howRead.category == NgKind::Data);
     auto add = [&out](const QString &value, const QString &word) {
         if (!value.isEmpty() && out.facts.count() < 3) {
             out.facts.append({value, word});

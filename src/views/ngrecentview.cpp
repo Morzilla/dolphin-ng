@@ -257,9 +257,9 @@ int NgRecentView::kindFilter() const
 }
 
 // the kind of a line: a file's by its name; things done in one go count as a folder
-static int kindBit(const QString &name, bool folder)
+static int kindBit(const QString &name, bool folder, const QString &mime)
 {
-    return 1 << int(ngKindFor(name, folder).category);
+    return 1 << int(ngKindFor(name, folder, mime).category);
 }
 
 void NgRecentView::applyKinds()
@@ -269,7 +269,7 @@ void NgRecentView::applyKinds()
     // read: until then it is there, and goes if it has none)
     m_entries.clear();
     for (const Entry &entry : std::as_const(m_listed)) {
-        if (m_kinds == 0 || entry.group || (m_kinds & kindBit(entry.name, entry.folder))) {
+        if (m_kinds == 0 || entry.group || (m_kinds & kindBit(entry.name, entry.folder, entry.mime))) {
             m_entries.append(entry);
         }
     }
@@ -289,7 +289,7 @@ void NgRecentView::applyKinds()
         entry.loaded = true;
         entry.children.clear();
         for (const Entry &child : *members) {
-            if (m_kinds == 0 || (m_kinds & kindBit(child.name, false))) {
+            if (m_kinds == 0 || (m_kinds & kindBit(child.name, false, child.mime))) {
                 entry.children.append(child);
             }
         }
@@ -476,12 +476,12 @@ QList<int> NgRecentView::kindCounts() const
     QList<int> counts(int(NgKind::CategoryCount), 0);
     for (const Entry &entry : std::as_const(m_listed)) {
         if (!entry.group) {
-            ++counts[int(ngKindFor(entry.name, entry.folder).category)];
+            ++counts[int(ngKindFor(entry.name, entry.folder, entry.mime).category)];
         }
     }
     for (const QList<Entry> &members : std::as_const(m_members)) {
         for (const Entry &child : members) {
-            ++counts[int(ngKindFor(child.name, false).category)];
+            ++counts[int(ngKindFor(child.name, false, child.mime).category)];
         }
     }
     return counts;

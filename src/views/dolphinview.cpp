@@ -484,7 +484,7 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent)
             }
         } else if (action >= 10) {
             const KFileItem item = m_model->fileItem(index);
-            const QList<NgQuickAction> actions = item.isNull() ? QList<NgQuickAction>() : ngQuickActionsFor(item.localPath(), item.mimetype());
+            const QList<NgQuickAction> actions = item.isNull() ? QList<NgQuickAction>() : ngQuickActionsFor(item.localPath(), ngDisplayMime(item));
             if (action - 10 < actions.count()) {
                 QString tip = actions.at(action - 10).label;
                 if (actions.at(action - 10).program == QLatin1String("@pin")) {
@@ -754,6 +754,26 @@ int DolphinView::itemsCount() const
     return m_model->count();
 }
 
+QString DolphinView::ngDisplayMime(const KFileItem &item) const
+{
+    if (item.isNull()) {
+        return QString();
+    }
+    const QString mime = ngDisplayMime(item.url());
+    if (!mime.isEmpty()) {
+        return mime;
+    }
+    // the bar and the quick actions used the item's raw type before the display type existed; keep that fallback
+    // for an item whose name type is not known (application/octet-stream still makes ngKindFor fall back to the name)
+    return item.mimetype();
+}
+
+QString DolphinView::ngDisplayMime(const QUrl &url) const
+{
+    const int index = m_model->index(url);
+    return index >= 0 ? m_model->ngDisplayMime(index) : QString();
+}
+
 KFileItemList DolphinView::selectedItems() const
 {
     const KItemListSelectionManager *selectionManager = m_container->controller()->selectionManager();
@@ -1006,6 +1026,11 @@ void DolphinView::setMimeTypeFilters(const QStringList &filters)
 QStringList DolphinView::mimeTypeFilters() const
 {
     return m_model->mimeTypeFilters();
+}
+
+void DolphinView::ngReapplyMimeTypeFilters()
+{
+    m_model->ngReapplyFilters();
 }
 
 void DolphinView::setFilterMode(KFileItemModelFilter::FilterMode mode)
@@ -3061,7 +3086,8 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
     if (item.isNull() || !item.isLocalFile()) {
         return;
     }
-    const QList<NgQuickAction> actions = ngQuickActionsFor(item.localPath(), item.mimetype());
+    const QString displayMime = ngDisplayMime(item);
+    const QList<NgQuickAction> actions = ngQuickActionsFor(item.localPath(), displayMime);
     if (number < 0 || number >= actions.count()) {
         return;
     }
@@ -3118,7 +3144,7 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
             job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
             job->start();
         };
-        const KService::List services = KApplicationTrader::queryByMimeType(item.mimetype());
+        const KService::List services = KApplicationTrader::queryByMimeType(displayMime.isEmpty() ? item.mimetype() : displayMime);
         for (const KService::Ptr &service : services) {
             menu.addAction(QIcon::fromTheme(service->icon()), service->name(), this, [launch, service] {
                 launch(service);

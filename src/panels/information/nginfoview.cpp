@@ -2459,10 +2459,10 @@ void NgInfoView::showOne()
         item.determineMimeType();
     }
     const QString mime = item.mimetype();
-    const NgKind kind = ngKindFor(item.text(), item.isDir());
+    const NgKind kind = ngKindFor(item.text(), item.isDir(), mime);
 
     // ---- the preview
-    m_hero->setIcon(item.iconName(), kind.tint);
+    m_hero->setIcon(mime.isEmpty() ? item.iconName() : ngMimeIconName(mime), kind.tint);
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
@@ -2498,12 +2498,12 @@ void NgInfoView::showOne()
     // ---- name, kind, size, pinned
     m_name->setText(ngBreakable(item.text()));
     m_copyName->show();
-    m_kind->setText(kind.sigla.isEmpty() ? item.mimeComment() : kind.sigla);
+    m_kind->setText(kind.sigla.isEmpty() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : kind.sigla);
     m_kind->hide(); // (told over the preview, see updateOverlay)
     m_overlayTint = kind.tint;
     m_overlayFacts.clear();
     m_kind->setStyleSheet(QStringLiteral("QLabel { color: white; background: %1; border-radius: 9px; padding: 1px 8px; font-weight: bold; font-size: 9pt; }").arg(kind.tint.name()));
-    m_size->setText(item.isDir() ? item.mimeComment() : KIO::convertSize(item.size()));
+    m_size->setText(item.isDir() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : KIO::convertSize(item.size()));
     if (item.isDir() && item.isLocalFile()) {
         // a folder: its first items as the preview, read in the background (a folder's count is stopped at 9999: a large
         // tree is not walked for a number in a list)
@@ -2860,7 +2860,9 @@ void NgInfoView::showMany()
         } else {
             total += item.size();
         }
-        ++kinds[int(ngKindFor(item.text(), item.isDir()).category)];
+        // (the display type when the name is known; nothing is read here)
+        const QString mime = item.isMimeTypeKnown() ? item.mimetype() : QString();
+        ++kinds[int(ngKindFor(item.text(), item.isDir(), mime).category)];
     }
     m_name->setText(ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count()));
     m_copyName->hide();

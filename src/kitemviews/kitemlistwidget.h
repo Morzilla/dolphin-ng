@@ -450,11 +450,17 @@ struct NgKind {
     QColor tint;
     Category category;
 };
-DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir);
+DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir, const QString &mime = QString());
+// dolphin-ng: whether a type read from a file's contents says more than the one its name told
+DOLPHIN_EXPORT bool ngContentTypeWins(const QString &nameMime, const QString &contentMime);
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
 /** dolphin-ng: the colour of a kind's pill, full and close to its program's own (PDF red, Word blue, Excel green...),
  * deep enough for white writing on it (4.5:1 at least) */
 DOLPHIN_EXPORT QColor ngKindPillColour(const NgKind &kind);
+// dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
+// the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
+DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
+DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
 class KItemListView;
 class QPropertyAnimation;
 
