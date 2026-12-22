@@ -4630,7 +4630,9 @@ void DolphinMainWindow::setupDockWidgets()
         return m_activeViewContainer && m_activeViewContainer->view()->ngAllPinned(items);
     });
     infoPanel->ngSetMimeQuery([this](const KFileItem &item) {
-        return m_activeViewContainer ? m_activeViewContainer->view()->ngDisplayMime(item) : QString();
+        // (the URL overload only reads the model: selecting many items must not resolve their types one by one;
+        // the panel falls back to a known item type, or to the name, when the model has none yet)
+        return m_activeViewContainer ? m_activeViewContainer->view()->ngDisplayMime(item.url()) : QString();
     });
     infoDock->setWidget(infoPanel);
 

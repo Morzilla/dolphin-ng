@@ -1877,8 +1877,14 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
         const bool newItemMatchesFilter = m_filter.matches(newItem);
         if (indexForItem >= 0) {
             ItemData *const itemData = m_itemData.at(indexForItem);
+            const bool hadContentOverride = !itemData->ngContentMime.isEmpty() && itemData->ngContentMime != oldItem.mimetype();
             itemData->item = newItem;
             itemData->ngContentMime.clear(); // dolphin-ng: the type read for the old version goes
+            if (hadContentOverride) {
+                // dolphin-ng: the description cached for the content type goes with it (retrieveData below puts
+                // the name type's back when the Type role is requested)
+                itemData->values.remove("type");
+            }
 
             // Keep old values as long as possible if they could not retrieved synchronously yet.
             // The update of the values will be done asynchronously by KFileItemModelRolesUpdater.

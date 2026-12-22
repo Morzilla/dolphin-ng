@@ -2271,9 +2271,15 @@ void NgInfoView::refresh()
 void NgInfoView::showItem(const KFileItem &item)
 {
     // the same file again (the pointer back on it, the selection told again): what is shown stays, its preview and
-    // its player are not loaded anew; only what may have changed is looked at
+    // its player are not loaded anew; only what may have changed is looked at. A new display type (the model read
+    // the contents) is a change: the kind, the preview and the actions are built again.
+    const QString queryMime = !item.isNull() && m_mimeQuery ? m_mimeQuery(item) : QString();
+    const QString itemMime = item.isMimeTypeKnown() ? item.mimetype() : QString();
+    // (an item whose type is not known yet keeps the type it was shown with, rather than forcing a resolution)
+    const QString displayMime = !queryMime.isEmpty() ? queryMime : (itemMime.isEmpty() ? m_shownMime : itemMime);
     if (m_items.isEmpty() && !item.isNull() && !m_item.isNull() && item.url() == m_item.url()
-        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size()) {
+        && item.time(KFileItem::ModificationTime) == m_item.time(KFileItem::ModificationTime) && item.size() == m_item.size()
+        && displayMime == m_shownMime) {
         m_item = item;
         showActivity();
         return;
@@ -2469,6 +2475,7 @@ void NgInfoView::showOne()
     m_media->hide();
     m_facts->setFacts({});
     m_mix->setParts({});
+    m_shownMime.clear();
     if (item.isNull()) {
         return;
     }
@@ -2476,10 +2483,15 @@ void NgInfoView::showOne()
         item.determineMimeType();
     }
     const QString mime = mimeOf(item);
+    m_shownMime = mime;
     const NgKind kind = ngKindFor(item.text(), item.isDir(), mime);
 
     // ---- the preview
-    m_hero->setIcon(mime.isEmpty() ? item.iconName() : ngMimeIconName(mime), kind.tint);
+    // dolphin-ng: the type icon is the content type's only when one won over the item's own type; a desktop file
+    // (or anything else with an icon of its own) keeps its icon when there is no content override
+    const QString contentMime = m_mimeQuery ? m_mimeQuery(item) : QString();
+    const QString kdeMime = item.isMimeTypeKnown() ? item.mimetype() : QString();
+    m_hero->setIcon(!contentMime.isEmpty() && contentMime != kdeMime ? ngMimeIconName(contentMime) : item.iconName(), kind.tint);
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
@@ -2856,6 +2868,7 @@ void NgInfoView::showActivity()
 
 void NgInfoView::showMany()
 {
+    m_shownMime.clear();
     m_hero->clear();
     m_media->clearUrl();
     m_media->hide();

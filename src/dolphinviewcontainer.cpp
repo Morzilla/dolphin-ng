@@ -3585,6 +3585,15 @@ private:
         return !mime.isEmpty() ? mime : (item.isMimeTypeKnown() ? item.mimetype() : QString());
     }
 
+    // dolphin-ng: the type icon is the content type's only when the model stored one that won; otherwise the item
+    // keeps its own icon (a desktop file, a folder without a local path)
+    QString typeIconName(const KFileItem &item) const
+    {
+        const QString contentMime = m_view ? m_view->ngDisplayMime(item.url()) : QString();
+        const QString kdeMime = item.isMimeTypeKnown() ? item.mimetype() : QString();
+        return !contentMime.isEmpty() && contentMime != kdeMime ? ngMimeIconName(contentMime) : item.iconName();
+    }
+
     Kind kindOf(const KFileItem &item) const
     {
         const QString mime = mimeOf(item);
@@ -3796,6 +3805,7 @@ private:
         const QString base = info.completeBaseName();
         const QString suffix = info.suffix();
         const QString mime = mimeOf(m_item);
+        const QString kdeMime = m_item.isMimeTypeKnown() ? m_item.mimetype() : QString();
         const bool isImage = mime.startsWith(QLatin1String("image/")) && !mime.contains(QLatin1String("svg"));
         static const QSet<QString> archives{QStringLiteral("application/zip"),
                                             QStringLiteral("application/x-tar"),
@@ -3810,6 +3820,18 @@ private:
                                             QStringLiteral("application/x-bzip"),
                                             QStringLiteral("application/x-xz"),
                                             QStringLiteral("application/zstd")};
+        // dolphin-ng: extraction is an archive operation, so it follows the KDE type (not a display content type)
+        if (archives.contains(kdeMime)) {
+            addTypeButton(ngTr("Extract here into a subfolder", "Estrai qui in sottocartella"), [this, path] {
+                if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
+                    run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
+                } else {
+                    const QString folder = QFileInfo(path).completeBaseName();
+                    QDir(QFileInfo(path).absolutePath()).mkdir(folder);
+                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), folder});
+                }
+            });
+        }
         if (isImage) {
             addTypeMenu(ngTr("Resize…", "Ridimensiona…"),
                         QStringLiteral("magick"),
@@ -3831,16 +3853,6 @@ private:
                     run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
                 });
             }
-        } else if (archives.contains(mime)) {
-            addTypeButton(ngTr("Extract here into a subfolder", "Estrai qui in sottocartella"), [this, path] {
-                if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
-                    run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
-                } else {
-                    const QString folder = QFileInfo(path).completeBaseName();
-                    QDir(QFileInfo(path).absolutePath()).mkdir(folder);
-                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), folder});
-                }
-            });
         } else if (mime == QLatin1String("application/pdf")) {
             addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path, base] {
                 run(QStringLiteral("pdftotext"), {QStringLiteral("-layout"), path, QStringLiteral("%1.txt").arg(base)});
@@ -3994,7 +4006,7 @@ private:
 
         if ((m_kind == Video || m_kind == Audio) && !path.isEmpty()) {
             m_stack->setCurrentWidget(m_image);
-            const QString iconName = !mimeOf(m_item).isEmpty() ? ngMimeIconName(mimeOf(m_item)) : m_item.iconName();
+            const QString iconName = typeIconName(m_item);
             m_image->setPlainPixmap(m_kind == Audio ? QIcon::fromTheme(iconName).pixmap(40, 40) : QPixmap());
             m_player->setSource(QUrl::fromLocalFile(path));
             m_player->play();
@@ -4011,7 +4023,7 @@ private:
             QPixmap canvas(640, 420);
             canvas.fill(Qt::transparent);
             QPainter iconPainter(&canvas);
-            const QString iconName = !mimeOf(m_item).isEmpty() ? ngMimeIconName(mimeOf(m_item)) : m_item.iconName();
+            const QString iconName = typeIconName(m_item);
             QIcon::fromTheme(iconName).paint(&iconPainter, QRect((canvas.width() - 144) / 2, (canvas.height() - 144) / 2, 144, 144));
             iconPainter.end();
             m_image->setPlainPixmap(canvas);

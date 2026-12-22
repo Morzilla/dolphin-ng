@@ -3012,12 +3012,19 @@ void KFileItemModelTest::testNgDisplayMimeType()
     m_model->setMimeTypeFilters({});
     QCOMPARE(m_model->count(), 1);
 
-    // refreshing the file forgets the old content type and goes back to the name's
+    // the roles updater caches the content type's description in "type" even without a Type column
+    const QString contentDescription = QStringLiteral("PDF document");
+    QVERIFY(m_model->setData(0, {{"type", contentDescription}}));
+    QCOMPARE(m_model->data(0).value("type").toString(), contentDescription);
+
+    // refreshing the file forgets the old content type and goes back to the name's, and its cached description goes
+    // with it (no PDF description left on a file shown as text/plain)
     QSignalSpy fileItemsChangedSpy(m_model, &KFileItemModel::fileItemsChanged);
     QVERIFY(fileItemsChangedSpy.isValid());
     KFileItem changed = before;
     m_model->slotRefreshItems({qMakePair(before, changed)});
     QCOMPARE(m_model->ngDisplayMime(0), nameMime);
+    QVERIFY(m_model->data(0).value("type").toString() != contentDescription);
     QVERIFY(m_model->isConsistent());
 }
 

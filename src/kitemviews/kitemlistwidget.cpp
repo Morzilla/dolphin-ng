@@ -1811,6 +1811,16 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         action.arguments = arguments;
         actions.append(action);
     };
+    // dolphin-ng: extraction is an archive operation, so it follows the KDE type (the appMime) and not a
+    // display-only content type: a content override cannot offer it for a non-archive, nor hide it for an archive
+    if (archives.contains(appMime)) {
+        static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
+        if (hasArk) {
+            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath});
+        } else {
+            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("bsdtar"), {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)});
+        }
+    }
     if (isImage) {
         NgQuickAction resize;
         resize.label = ngTr("Resize", "Ridimensiona");
@@ -1826,13 +1836,6 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         actions.append(resize);
         if (mime == QLatin1String("image/gif")) {
             simple(ngTr("To MP4", "In MP4"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
-        }
-    } else if (archives.contains(mime)) {
-        static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
-        if (hasArk) {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath});
-        } else {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("bsdtar"), {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)});
         }
     } else if (mime == QLatin1String("application/pdf")) {
         simple(ngTr("To PNG", "In PNG"), QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), localPath, base});
@@ -1876,7 +1879,12 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
                                                {ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("camera-photo")},
                                                {ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("split")},
                                                {ngTr("Transcribe", "Trascrivi"), QStringLiteral("text-x-generic")}};
-    const QString kind = ngActionKindOf(mime);
+    QString kind = ngActionKindOf(mime);
+    if (archives.contains(appMime)) {
+        kind = QStringLiteral("archive"); // archives keep KDE's type, whatever the display type says
+    } else if (kind == QLatin1String("archive")) {
+        kind.clear();
+    }
     static const QHash<QString, QString> ids{{ngTr("Resize", "Ridimensiona"), QStringLiteral("resize")},
                                              {ngTr("Extract here", "Estrai qui"), QStringLiteral("extract")},
                                              {ngTr("To PNG", "In PNG"), QStringLiteral("pdf-png")},

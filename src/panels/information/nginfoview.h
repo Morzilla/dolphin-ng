@@ -101,6 +101,7 @@ private:
 
     KFileItem m_item;
     KFileItemList m_items;
+    QString m_shownMime; // dolphin-ng: the display MIME the current presentation was built for
     std::function<QString(const KFileItem &)> m_mimeQuery; // dolphin-ng: asks the active view for the display MIME
     std::function<bool(const KFileItemList &)> m_pinnedQuery;
     QPointer<KIO::PreviewJob> m_previewJob;

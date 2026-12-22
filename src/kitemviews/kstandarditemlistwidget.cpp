@@ -4650,7 +4650,8 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 } else {
                     kindWords = fileItem.mimeComment();
                 }
-                cardMime = fileItem.isDir() ? QString() : displayMime;
+                // the program icon follows the KDE association (what Open launches), not the display type
+                cardMime = fileItem.isDir() ? QString() : fileItem.mimetype();
                 m_ngTagsPath = fileItem.isLocalFile() ? fileItem.localPath() : QString();
                 if (look != NgCardStyle::Dossier) {
                     // drawn over the picture (see paintNgCardTags), not as a line of their own: they add to what the card

@@ -26,6 +26,7 @@ private Q_SLOTS:
     void specialColours();
     void mimeFamilies();
     void contentTypeWins();
+    void archiveQuickActionsFollowKdeType();
 };
 
 void NgKindTest::extensionOnly()
@@ -210,6 +211,26 @@ void NgKindTest::contentTypeWins()
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/json"), QStringLiteral("application/schema+json")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-font-pcf"), QStringLiteral("application/gzip")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-troff-man"), QStringLiteral("text/troff")));
+}
+
+void NgKindTest::archiveQuickActionsFollowKdeType()
+{
+    auto offersExtraction = [](const QList<NgQuickAction> &actions) {
+        for (const NgQuickAction &action : actions) {
+            if (action.program == QLatin1String("ark") || action.program == QLatin1String("bsdtar")) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // a display-only archive type does not offer extraction for a file KDE does not call an archive
+    QVERIFY(!offersExtraction(ngQuickActionsFor(QStringLiteral("/tmp/ng-qa-display-zip.txt"),
+                                                QStringLiteral("application/zip"), QStringLiteral("text/plain"))));
+
+    // a non-archive display type does not take the extraction away from a KDE archive
+    QVERIFY(offersExtraction(ngQuickActionsFor(QStringLiteral("/tmp/ng-qa-kde-zip.txt"),
+                                               QStringLiteral("text/plain"), QStringLiteral("application/zip"))));
 }
 
 QTEST_GUILESS_MAIN(NgKindTest)
