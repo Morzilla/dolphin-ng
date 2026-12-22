@@ -3969,6 +3969,8 @@ private:
 
     void fillPreview()
     {
+        // every rebuild is a new generation: a render started for an older type (or item) must not land here
+        const int generation = ++m_previewGeneration;
         m_kind = kindOf(m_item);
         m_stack->setCurrentWidget(m_preview);
         m_preview->setPixmap(QPixmap());
@@ -4046,8 +4048,8 @@ private:
         }
         KIO::PreviewJob *job = KIO::filePreview(KFileItemList{m_item}, QSize(1024, 640));
         job->setIgnoreMaximumSize(m_item.isLocalFile());
-        connect(job, &KIO::PreviewJob::gotPreview, this, [this, url](const KFileItem &, const QPixmap &pixmap) {
-            if (isVisible() && m_item.url() == url && !pixmap.isNull() && !m_fullPicture) {
+        connect(job, &KIO::PreviewJob::gotPreview, this, [this, url, generation](const KFileItem &, const QPixmap &pixmap) {
+            if (isVisible() && m_item.url() == url && generation == m_previewGeneration && !pixmap.isNull() && !m_fullPicture) {
                 m_image->setPixmap(pixmap);
             }
         });
@@ -4059,8 +4061,8 @@ private:
                 auto *dir = new QTemporaryDir();
                 auto *process = new QProcess(this);
                 const QString base = dir->filePath(QStringLiteral("page"));
-                connect(process, &QProcess::finished, this, [this, url, process, dir, base](int exitCode) {
-                    if (exitCode == 0 && isVisible() && m_item.url() == url) {
+                connect(process, &QProcess::finished, this, [this, url, process, dir, base, generation](int exitCode) {
+                    if (exitCode == 0 && isVisible() && m_item.url() == url && generation == m_previewGeneration) {
                         const QPixmap page(base + QStringLiteral(".png"));
                         if (!page.isNull()) {
                             m_fullPicture = true;
@@ -4074,8 +4076,8 @@ private:
             }
         }
         if (m_kind == Picture && !path.isEmpty() && m_item.size() < 80 * 1024 * 1024) {
-            QTimer::singleShot(150, this, [this, url, path] {
-                if (!isVisible() || m_item.url() != url) {
+            QTimer::singleShot(150, this, [this, url, path, generation] {
+                if (!isVisible() || m_item.url() != url || generation != m_previewGeneration) {
                     return;
                 }
                 QImageReader reader(path);
@@ -4097,6 +4099,7 @@ private:
     KFileItem m_item;
     QRect m_rowRect;
     Kind m_kind = Other;
+    int m_previewGeneration = 0; // grows with each fillPreview(): older renders are stale
     QSize m_mediaSize;
     QWidget *m_art;
     QLabel *m_preview;

@@ -6,6 +6,9 @@
 
 #include "kitemviews/kitemlistwidget.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+#include <QTemporaryDir>
 #include <QTest>
 
 /**
@@ -19,6 +22,7 @@ class NgKindTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void extensionOnly();
     void mimeWins();
     void octetStreamFallsBack();
@@ -27,7 +31,17 @@ private Q_SLOTS:
     void mimeFamilies();
     void contentTypeWins();
     void archiveQuickActionsFollowKdeType();
+    void quickActionSettingsFollowEachKind();
+
+private:
+    QTemporaryDir m_configDir;
 };
+
+void NgKindTest::initTestCase()
+{
+    QVERIFY(m_configDir.isValid());
+    qputenv("XDG_CONFIG_HOME", m_configDir.path().toUtf8());
+}
 
 void NgKindTest::extensionOnly()
 {
@@ -231,6 +245,31 @@ void NgKindTest::archiveQuickActionsFollowKdeType()
     // a non-archive display type does not take the extraction away from a KDE archive
     QVERIFY(offersExtraction(ngQuickActionsFor(QStringLiteral("/tmp/ng-qa-kde-zip.txt"),
                                                QStringLiteral("text/plain"), QStringLiteral("application/zip"))));
+}
+
+void NgKindTest::quickActionSettingsFollowEachKind()
+{
+    // a KDE archive whose display type is an image gets both extraction and image actions; the image settings
+    // still govern the image actions (and the archive settings the extraction)
+    KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("DolphinNG QuickActions"));
+    group.writeEntry(QStringLiteral("Off_image"), QStringList{QStringLiteral("resize")});
+    group.writeEntry(QStringLiteral("Off_archive"), QStringList{QStringLiteral("extract")});
+    group.sync();
+
+    const QList<NgQuickAction> actions = ngQuickActionsFor(QStringLiteral("/tmp/ng-qa-settings-archive.png"),
+                                                           QStringLiteral("image/png"), QStringLiteral("application/zip"));
+    bool hasExtract = false;
+    bool hasResize = false;
+    for (const NgQuickAction &action : actions) {
+        hasExtract = hasExtract || action.id == QLatin1String("extract");
+        hasResize = hasResize || action.id == QLatin1String("resize");
+    }
+    QVERIFY(!hasExtract);
+    QVERIFY(!hasResize);
+
+    group.deleteEntry(QStringLiteral("Off_image"));
+    group.deleteEntry(QStringLiteral("Off_archive"));
+    group.sync();
 }
 
 QTEST_GUILESS_MAIN(NgKindTest)

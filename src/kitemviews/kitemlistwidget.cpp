@@ -1779,6 +1779,7 @@ QString ngApplyListSettings(QList<NgQuickAction> &list, const QString &kind)
 static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime, const QString &appMime)
 {
     QList<NgQuickAction> actions;
+    QList<NgQuickAction> archiveActions;
     if (localPath.isEmpty() || mime.isEmpty()) {
         return actions;
     }
@@ -1812,14 +1813,23 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         actions.append(action);
     };
     // dolphin-ng: extraction is an archive operation, so it follows the KDE type (the appMime) and not a
-    // display-only content type: a content override cannot offer it for a non-archive, nor hide it for an archive
-    if (archives.contains(appMime)) {
+    // display-only content type: a content override cannot offer it for a non-archive, nor hide it for an archive.
+    // Its own kind and settings stay separate from the content actions (see below).
+    const bool archiveGroup = archives.contains(appMime);
+    if (archiveGroup) {
+        NgQuickAction extract;
+        extract.id = QStringLiteral("extract");
+        extract.label = ngTr("Extract here", "Estrai qui");
+        extract.icon = QStringLiteral("folder-download");
         static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
         if (hasArk) {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath});
+            extract.program = QStringLiteral("ark");
+            extract.arguments = {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath};
         } else {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("bsdtar"), {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)});
+            extract.program = QStringLiteral("bsdtar");
+            extract.arguments = {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)};
         }
+        archiveActions.append(extract);
     }
     if (isImage) {
         NgQuickAction resize;
@@ -1879,11 +1889,9 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
                                                {ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("camera-photo")},
                                                {ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("split")},
                                                {ngTr("Transcribe", "Trascrivi"), QStringLiteral("text-x-generic")}};
-    QString kind = ngActionKindOf(mime);
-    if (archives.contains(appMime)) {
-        kind = QStringLiteral("archive"); // archives keep KDE's type, whatever the display type says
-    } else if (kind == QLatin1String("archive")) {
-        kind.clear();
+    QString contentKind = ngActionKindOf(mime);
+    if (contentKind == QLatin1String("archive")) {
+        contentKind.clear(); // archive actions follow the KDE type (archiveActions, above)
     }
     static const QHash<QString, QString> ids{{ngTr("Resize", "Ridimensiona"), QStringLiteral("resize")},
                                              {ngTr("Extract here", "Estrai qui"), QStringLiteral("extract")},
@@ -1897,20 +1905,34 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
                                              {ngTr("Transcribe", "Trascrivi"), QStringLiteral("transcribe")}};
     for (NgQuickAction &action : actions) {
         action.icon = icons.value(action.label, QStringLiteral("system-run"));
-        action.id = action.label == ngTr("To MP4", "In MP4") ? (kind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
+        action.id = action.label == ngTr("To MP4", "In MP4") ? (contentKind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
                                                               : ids.value(action.label);
     }
-    // the user's own: those of the kind join its list; those of a pattern follow, in a list of their own
+    // the user's own: those of the kind join its list; those of a pattern follow, in a list of their own. The
+    // content actions and the archive actions each keep the settings of their own kind.
     const QString fileName = QFileInfo(localPath).fileName();
     const QList<NgActionInfo> custom = ngCustomActions();
     QString main;
-    if (!kind.isEmpty()) {
+    if (!contentKind.isEmpty()) {
         for (const NgActionInfo &info : custom) {
-            if (info.kind == kind) {
+            if (info.kind == contentKind) {
                 actions.append(ngQuickActionFromCustom(info, localPath));
             }
         }
-        main = ngApplyListSettings(actions, kind);
+        main = ngApplyListSettings(actions, contentKind);
+    }
+    if (archiveGroup) {
+        for (const NgActionInfo &info : custom) {
+            if (info.kind == QLatin1String("archive")) {
+                archiveActions.append(ngQuickActionFromCustom(info, localPath));
+            }
+        }
+        const QString archiveMain = ngApplyListSettings(archiveActions, QStringLiteral("archive"));
+        if (!archiveMain.isEmpty()) {
+            main = archiveMain;
+        }
+        archiveActions += actions;
+        actions = archiveActions;
     }
     QStringList patterns;
     for (const NgActionInfo &info : custom) {
@@ -1926,7 +1948,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
             }
         }
         const QString patternMain = ngApplyListSettings(own, pattern);
-        if (main.isEmpty() && kind.isEmpty()) {
+        if (main.isEmpty() && contentKind.isEmpty() && !archiveGroup) {
             main = patternMain;
         }
         actions.append(own);
