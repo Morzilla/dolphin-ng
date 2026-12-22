@@ -66,6 +66,25 @@
 >
 > <img src="https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/screenshots/installer-parts.png" width="420" alt="The graphical installer: the parts to install, as tiles">
 >
+> ## Contributors
+>
+> Dolphin NG is made by [Morzilla](https://github.com/Morzilla) with Claude (Anthropic), on KDE's Dolphin. Thanks to
+> the people who brought their own work to it:
+>
+> - [@code-warlord-dev](https://github.com/code-warlord-dev): the title bar on niri and Hyprland
+>   ([#32](https://github.com/Morzilla/dolphin-ng/pull/32)), the + button after the last tab
+>   ([#33](https://github.com/Morzilla/dolphin-ng/pull/33)), the split view button as one toggle
+>   ([#36](https://github.com/Morzilla/dolphin-ng/pull/36)), a new window started with the program that is running
+>   ([#37](https://github.com/Morzilla/dolphin-ng/pull/37))
+> - [@vasaan2k](https://github.com/vasaan2k): a crash at start in the zoom slider
+>   ([#22](https://github.com/Morzilla/dolphin-ng/pull/22))
+>
+> Dolphin's own authors, many over many years, are in this repository's history and on
+> [KDE Invent](https://invent.kde.org/system/dolphin).
+>
+> **Want to help?** Code, testing on your distribution, translations and design are all welcome: open an issue or a
+> pull request.
+>
 > Like Dolphin, dolphin-ng is free software under the GNU General Public License, version 2 or (at your option) any
 > later version (GPL-2.0-or-later): see [LICENSE](LICENSE), [COPYING](COPYING) and [LICENSES/](LICENSES/). The rest of
 > this file is Dolphin's own README.
