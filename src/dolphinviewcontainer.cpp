@@ -5344,11 +5344,19 @@ public:
         m_close->setCursor(Qt::PointingHandCursor);
         m_close->setStyleSheet(QStringLiteral("QToolButton { color: white; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 16px; font-size: 15px; } QToolButton:hover { background: rgba(255, 255, 255, 0.24); }"));
         connect(m_close, &QToolButton::clicked, this, &QWidget::close);
+        // dolphin-ng: a tab closed while its lightbox is open closes the lightbox too (its view is gone)
+        connect(view, &QObject::destroyed, this, [this] {
+            close();
+        });
         window()->installEventFilter(this);
     }
 
     void open(const KFileItem &item)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         m_pictures.clear();
         m_pictureMimes.clear();
         const KFileItemList items = m_view->items();
@@ -5407,6 +5415,10 @@ protected:
     }
     void step(int by)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         if (m_pictures.count() > 1) {
             m_current = (m_current + by + m_pictures.count()) % m_pictures.count();
             load();
@@ -5453,7 +5465,7 @@ protected:
     }
 
 private:
-    DolphinView *m_view;
+    QPointer<DolphinView> m_view;
     NgZoomImage *m_image;
     QLabel *m_caption;
     QToolButton *m_close;
