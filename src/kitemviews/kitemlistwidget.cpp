@@ -2314,6 +2314,8 @@ const char *ngExtensionFamily(const QString &ext)
         {QStringLiteral("tbz"), "BZ2"},
         {QStringLiteral("tzst"), "ZST"},
         {QStringLiteral("opus"), "OGG"},
+        {QStringLiteral("yml"), "YAML"},
+        {QStringLiteral("mjs"), "JS"},
     };
     const auto it = families.constFind(ext);
     return it != families.constEnd() ? it.value() : nullptr;
@@ -2417,6 +2419,17 @@ QString ngMimeComment(const QString &mime)
 // family Dolphin NG knows are compared: a specific type it does not know (a font, a scripting language, a library) is
 // trusted, because a content scan finds a hundred true types in a system directory and is right about almost none of
 // the specific ones. A type inside another (a .docx is a zip) keeps its own name; the name is the more precise one.
+// dolphin-ng: formats that are ZIP containers but whose own type shared-mime-info may no longer declare as
+// inheriting application/zip (e.g. ODT in shared-mime-info 2.5.1): a content scan seeing ZIP must not replace them.
+static bool ngIsZipContainerMime(const QString &mime)
+{
+    if (mime == QLatin1String("application/epub+zip") || mime == QLatin1String("application/java-archive")) {
+        return true;
+    }
+    return mime.startsWith(QLatin1String("application/vnd.oasis.opendocument."))
+        || mime.startsWith(QLatin1String("application/vnd.openxmlformats-officedocument."));
+}
+
 bool ngContentTypeWins(const QString &nameMime, const QString &contentMime)
 {
     if (contentMime.isEmpty() || contentMime == nameMime) {
@@ -2429,6 +2442,9 @@ bool ngContentTypeWins(const QString &nameMime, const QString &contentMime)
     const QMimeType byName = database.mimeTypeForName(nameMime);
     if (byName.isValid() && byName.inherits(contentMime)) {
         return false;
+    }
+    if ((contentMime == QLatin1String("application/zip") || contentMime == QLatin1String("application/x-zip-compressed")) && ngIsZipContainerMime(nameMime)) {
+        return false; // the name says which ZIP-based document/package it is
     }
     // a text type is only a guess: a README.md beginning with <h1> is not an HTML page, a .js beginning with a comment
     // is not C. The name tells the text types apart; a PDF named .txt is not text at all, and is still caught below.
@@ -2488,7 +2504,7 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
             static const QSet<QString> archives{"zip", "gz", "tgz", "xz", "bz2", "7z", "rar", "tar", "zst"};
             static const QSet<QString> medias{"mp3", "flac", "ogg", "wav", "m4a", "opus", "mp4", "mkv", "webm", "avi", "mov"};
             static const QSet<QString>
-                datas{"json", "xml", "yaml", "yml", "toml", "ini", "conf", "html", "css", "js", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql", "log"};
+                datas{"json", "xml", "yaml", "yml", "toml", "ini", "conf", "html", "css", "js", "mjs", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql", "log"};
             static const QSet<QString> packages{"rpm", "deb", "exe", "msi", "iso", "img", "apk", "jar"};
             byName = images.contains(ext) ? NgKind::Image
                 : documents.contains(ext) ? NgKind::Document
@@ -2508,6 +2524,7 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
         const NgKind::Category byMime = ngMimeCategory(mime);
         if (byMime != NgKind::Other) {
             bool honest = false;
+            NgKind::Category category = byMime;
             if (!sigla.isEmpty()) {
                 const char *label = ngMimeTableLabel(mime);
                 if (label && sigla == QLatin1String(label)) {
@@ -2524,15 +2541,24 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
                     // Text types look alike inside: the name is what tells a .rb from a .go, a .log from a .txt. A
                     // document whose name is known and whose type is plain text is not what its name says any more.
                     honest = byName == NgKind::Data || byName == NgKind::Sheet || ((byName == NgKind::Other || byName == NgKind::Document) && !label);
+                    if (mime == QLatin1String("text/plain")) {
+                        // "text/plain" is too weak to overrule a known data/sheet extension (a .conf or .csv is still
+                        // Data/Sheet), and an unknown extension keeps its own label instead of becoming TXT
+                        if (byName == NgKind::Data || byName == NgKind::Sheet) {
+                            category = byName;
+                        } else if (byName == NgKind::Other && !sigla.isEmpty()) {
+                            honest = true;
+                        }
+                    }
                 } else {
                     // Outside the writing kinds the category says it: a picture named .doc is not a document — and
                     // where the type names a format of its own, the name must be that format (a .jpg that is a PNG
-                    // is one no more). An extension the type does not know (.cr2) is more precise than the family.
-                    const bool written = byMime == NgKind::Document || byMime == NgKind::Data || byMime == NgKind::Sheet;
-                    honest = (byName == NgKind::Other && !label) || (byName == byMime && !written && ngExtensionAgrees(ext, sigla, mime));
+                    // is one no more). An extension the type does not know (.cr2) is more precise than the family;
+                    // known aliases (.yml -> YAML, .jpeg -> JPG) keep the extension as the label.
+                    honest = (byName == NgKind::Other && !label) || (byName == byMime && ngExtensionAgrees(ext, sigla, mime));
                 }
             }
-            return kind(honest ? sigla : ngMimeSigla(mime), byMime);
+            return kind(honest ? sigla : ngMimeSigla(mime), category);
         }
     }
     if (sigla.isEmpty()) {

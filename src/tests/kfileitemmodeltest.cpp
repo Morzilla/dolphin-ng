@@ -3013,7 +3013,7 @@ void KFileItemModelTest::testNgDisplayMimeType()
     QCOMPARE(m_model->count(), 1);
 
     // the roles updater caches the content type's description in "type" even without a Type column
-    const QString contentDescription = QStringLiteral("PDF document");
+    const QString contentDescription = QStringLiteral("Made-up PDF description for the test");
     QVERIFY(m_model->setData(0, {{"type", contentDescription}}));
     QCOMPARE(m_model->data(0).value("type").toString(), contentDescription);
 

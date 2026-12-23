@@ -30,6 +30,7 @@ private Q_SLOTS:
     void specialColours();
     void mimeFamilies();
     void contentTypeWins();
+    void plainTextExtensions();
     void archiveQuickActionsFollowKdeType();
     void quickActionSettingsFollowEachKind();
 
@@ -76,9 +77,9 @@ void NgKindTest::mimeWins()
     QCOMPARE(picture.category, NgKind::Image);
     QCOMPARE(picture.sigla, QStringLiteral("PNG"));
 
-    // The extension keeps giving the label where it is honest, even when the type gives the category.
+    // The extension keeps giving the category and label where the type is only text/plain.
     const NgKind log = ngKindFor(QStringLiteral("build.log"), false, QStringLiteral("text/plain"));
-    QCOMPARE(log.category, NgKind::Document);
+    QCOMPARE(log.category, NgKind::Data);
     QCOMPARE(log.sigla, QStringLiteral("LOG"));
 
     // A name that lies is overruled by the type, label included: the badge tells what the file holds.
@@ -209,6 +210,9 @@ void NgKindTest::contentTypeWins()
     // a type inside another keeps the name it was given (a .docx is a zip: the name says more)
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), QStringLiteral("application/zip")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.oasis.opendocument.text"), QStringLiteral("application/zip")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.oasis.opendocument.spreadsheet"), QStringLiteral("application/zip")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/vnd.oasis.opendocument.presentation"), QStringLiteral("application/zip")));
+    QVERIFY(!ngContentTypeWins(QStringLiteral("application/epub+zip"), QStringLiteral("application/zip")));
 
     // a text type is only a guess of what a head scan sees: the name tells a README.md from an HTML page, a .js from a
     // .c — the maintainer found 891 of 60,000 honest files changing type without this
@@ -225,6 +229,41 @@ void NgKindTest::contentTypeWins()
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/json"), QStringLiteral("application/schema+json")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-font-pcf"), QStringLiteral("application/gzip")));
     QVERIFY(!ngContentTypeWins(QStringLiteral("application/x-troff-man"), QStringLiteral("text/troff")));
+}
+
+void NgKindTest::plainTextExtensions()
+{
+    // text/plain is too weak to move a known data/sheet extension to Document
+    for (const char *ext : {"conf", "ini", "log", "json", "xml", "yaml", "yml", "toml", "html", "css", "js", "mjs", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql"}) {
+        const QString suffix = QString::fromLatin1(ext);
+        const NgKind kind = ngKindFor(QStringLiteral("file.") + suffix, false, QStringLiteral("text/plain"));
+        QCOMPARE(kind.category, NgKind::Data);
+        QCOMPARE(kind.sigla, suffix.toUpper());
+    }
+    for (const char *ext : {"csv", "tsv"}) {
+        const QString suffix = QString::fromLatin1(ext);
+        const NgKind kind = ngKindFor(QStringLiteral("file.") + suffix, false, QStringLiteral("text/plain"));
+        QCOMPARE(kind.category, NgKind::Sheet);
+        QCOMPARE(kind.sigla, suffix.toUpper());
+    }
+
+    // unknown text extensions keep their own label instead of becoming TXT; Document is fine
+    for (const char *ext : {"adoc", "env", "lock", "cfg", "repo", "qrc", "zsh"}) {
+        const QString suffix = QString::fromLatin1(ext);
+        const NgKind kind = ngKindFor(QStringLiteral("file.") + suffix, false, QStringLiteral("text/plain"));
+        QCOMPARE(kind.category, NgKind::Document);
+        QCOMPARE(kind.sigla, suffix.toUpper());
+    }
+
+    // aliases of a known format keep the extension as the label too
+    const NgKind yml = ngKindFor(QStringLiteral("config.yml"), false, QStringLiteral("application/yaml"));
+    QCOMPARE(yml.category, NgKind::Data);
+    QCOMPARE(yml.sigla, QStringLiteral("YML"));
+    const NgKind mjs = ngKindFor(QStringLiteral("module.mjs"), false, QStringLiteral("text/javascript"));
+    QCOMPARE(mjs.category, NgKind::Data);
+    QCOMPARE(mjs.sigla, QStringLiteral("MJS"));
+    QCOMPARE(ngKindFor(QStringLiteral("module.mjs"), false, QStringLiteral("application/javascript")).sigla, QStringLiteral("MJS"));
+    QCOMPARE(ngKindFor(QStringLiteral("photo.jpeg"), false, QStringLiteral("image/jpeg")).sigla, QStringLiteral("JPEG"));
 }
 
 void NgKindTest::archiveQuickActionsFollowKdeType()
