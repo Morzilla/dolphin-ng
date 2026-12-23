@@ -464,6 +464,9 @@ DOLPHIN_EXPORT QColor ngKindPillColour(const NgKind &kind);
 // the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
 DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
 DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
+class KFileItem;
+// dolphin-ng: the modification time of an item in milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET when the listing has it)
+DOLPHIN_EXPORT qint64 ngModifiedMs(const KFileItem &item);
 class KItemListView;
 class QPropertyAnimation;
 

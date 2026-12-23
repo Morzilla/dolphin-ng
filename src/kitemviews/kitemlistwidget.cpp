@@ -21,6 +21,7 @@
 #include "private/kitemlistselectiontoggle.h"
 
 #include <KConfigGroup>
+#include <KIO/UDSEntry>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
@@ -2414,6 +2415,20 @@ QString ngMimeComment(const QString &mime)
     }
     const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
     return type.isValid() ? type.comment() : QString();
+}
+
+qint64 ngModifiedMs(const KFileItem &item)
+{
+    const KIO::UDSEntry entry = item.entry();
+    const qint64 secs = entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+    if (secs >= 0 && entry.contains(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET)) {
+        return secs * 1000LL + entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET, 0) / 1000000LL;
+    }
+    const QDateTime when = item.time(KFileItem::ModificationTime);
+    if (when.isValid()) {
+        return when.toMSecsSinceEpoch();
+    }
+    return secs >= 0 ? secs * 1000LL : 0;
 }
 
 // dolphin-ng: whether the type read from a file's contents says more than the one its name told. Only types whose

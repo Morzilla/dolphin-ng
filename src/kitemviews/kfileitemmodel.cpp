@@ -13,6 +13,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphindebug.h"
 #include "private/kfileitemmodelsortalgorithm.h"
+#include "private/ngfacts.h" // dolphin-ng: NgContentType/NgFacts (what the contents and the file tell)
 #include "views/draganddrophelper.h"
 
 #include <KDirLister>
@@ -1873,6 +1874,12 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
         const QPair<KFileItem, KFileItem> &itemPair = it.next();
         const KFileItem &oldItem = itemPair.first;
         const KFileItem &newItem = itemPair.second;
+        // dolphin-ng: the type read from the file's contents may be of the version that changed (a save can keep the
+        // size and the second): it is read again when the view asks
+        if (newItem.isLocalFile()) {
+            NgContentType::instance()->forget(newItem.localPath());
+            NgFacts::instance()->forget(newItem.localPath());
+        }
         const int indexForItem = index(oldItem);
         const bool newItemMatchesFilter = m_filter.matches(newItem);
         if (indexForItem >= 0) {

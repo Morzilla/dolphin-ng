@@ -4671,7 +4671,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 }
                 if (look == NgCardStyle::Dossier && fileItem.isLocalFile()) {
                     // what the Dossier tells beyond the dates: read in the background, the card is laid out again then
-                    const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
+                    const qint64 newest = qMax(ngModifiedMs(fileItem), values.value("ngNewest").toLongLong() * 1000LL);
                     m_ngFactsPath = fileItem.localPath();
                     facts = NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, fileItem.isDir(), newest, fileItem.isDir() ? 0 : qint64(fileItem.size()));
                     if (!facts && !m_ngFactsHooked) {
@@ -4688,7 +4688,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     // Scheda: a file made by a quick action says so where its kind stands (the picture's band already
                     // names the kind): "from talk.ogg · Transcribe". From the facts, read in the background (no
                     // attribute is read here: this runs for every card in view, also on a slow mount)
-                    const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
+                    const qint64 newest = qMax(ngModifiedMs(fileItem), values.value("ngNewest").toLongLong() * 1000LL);
                     m_ngFactsPath = fileItem.localPath();
                     const NgFileFacts *made = NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, false, newest, qint64(fileItem.size()));
                     if (!made && !m_ngFactsHooked) {
@@ -4718,7 +4718,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 if (fileItem.isDir() && fileItem.isLocalFile()) {
                     // a folder: the tags of what is inside, as sheets peeking out of it (read in the background with
                     // its other facts; the card is drawn again when they come)
-                    const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
+                    const qint64 newest = qMax(ngModifiedMs(fileItem), values.value("ngNewest").toLongLong() * 1000LL);
                     m_ngFactsPath = fileItem.localPath();
                     const NgFileFacts *inside = facts ? facts : NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, true, newest, 0);
                     if (inside) {

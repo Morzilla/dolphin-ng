@@ -8,7 +8,7 @@
 
 #include "dolphindebug.h"
 #include "kfileitemmodel.h"
-#include "kitemlistwidget.h" // dolphin-ng: ngMimeIconName/ngMimeComment (what the shown type says of a kind)
+#include "kitemlistwidget.h" // dolphin-ng: ngMimeIconName/ngMimeComment/ngContentTypeWins (what the shown type says)
 #include "private/kdirectorycontentscounter.h"
 #include "private/kpixmapmodifier.h"
 #include "private/ngfacts.h"
@@ -135,6 +135,9 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
             setModelData(index, data);
         }
     });
+    // dolphin-ng: the type found in a file's contents (a name can hide it): the item takes it, so that the badge,
+    // the icon, the Type column, the quick actions and the facts all agree with what the file holds
+    connect(NgContentType::instance(), &NgContentType::found, this, &KFileItemModelRolesUpdater::ngContentTypeFound);
 #if HAVE_BALOO
     m_resolvableRoles += KBalooRolesProvider::instance().roles();
 #endif
@@ -1270,7 +1273,21 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
     const KFileItem item = !referenceItem.isNull() && referenceItem.isMimeTypeKnown() ? referenceItem : m_model->fileItem(index);
     const bool resolveAll = (hint == ResolveAll);
     // dolphin-ng: the MIME type shown: the content type when it overruled the name, else the name's
-    const QString contentMime = index >= 0 ? m_model->ngDisplayMime(index) : QString();
+    QString contentMime = index >= 0 ? m_model->ngDisplayMime(index) : QString();
+    bool tookContentType = false;
+    if (index >= 0 && item.isLocalFile() && !item.isDir() && !item.isSlow()) {
+        const qint64 modified = ngModifiedMs(item);
+        const QString told = NgContentType::instance()->known(item.localPath(), modified, item.size());
+        if (told.isEmpty()) {
+            NgContentType::instance()->request(item.localPath(), modified, item.size());
+        } else if (ngContentTypeWins(item.mimetype(), told)) {
+            const QScopedValueRollback<bool> guard(m_applyingChangesToModel, true);
+            tookContentType = m_model->ngSetContentMimeType(index, told);
+            if (tookContentType) {
+                contentMime = told;
+            }
+        }
+    }
     QString displayMime = contentMime;
 
     bool iconChanged = false;
@@ -1321,7 +1338,63 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
         return true;
     }
 
+    if (tookContentType) {
+        QHash<QByteArray, QVariant> data;
+        data.insert("ngMime", displayMime);
+        const bool contentWon = !displayMime.isEmpty() && displayMime != item.mimetype();
+        if (contentWon) {
+            const QString iconName = ngMimeIconName(displayMime);
+            if (!iconName.isEmpty()) {
+                data.insert("iconName", iconName);
+            }
+            data.insert("type", ngMimeComment(displayMime));
+        } else if (wantsType) {
+            data.insert("type", item.mimeComment());
+        }
+        if (m_roles.contains("ngContent")) {
+            ngContentData(item, displayMime, &data);
+        }
+        setModelData(index, data);
+    }
+
     return false;
+}
+
+void KFileItemModelRolesUpdater::ngContentTypeFound(const QString &path)
+{
+    const int index = m_model->index(QUrl::fromLocalFile(path));
+    if (index < 0) {
+        return;
+    }
+    const KFileItem item = m_model->fileItem(index);
+    if (!item.isLocalFile() || item.isDir() || item.isSlow()) {
+        return;
+    }
+    const QString told = NgContentType::instance()->known(item.localPath(), ngModifiedMs(item), item.size());
+    if (!ngContentTypeWins(item.mimetype(), told)) {
+        return;
+    }
+    // the item takes the type for display, and the roles that were made from the old one are made again: the view
+    // draws the badge, the icon and the Type column from them (a changed role lays the row or card out again)
+    {
+        const QScopedValueRollback<bool> guard(m_applyingChangesToModel, true);
+        if (!m_model->ngSetContentMimeType(index, told)) {
+            return;
+        }
+    }
+    QHash<QByteArray, QVariant> data;
+    const QString iconName = ngMimeIconName(told);
+    if (!iconName.isEmpty()) {
+        data.insert("iconName", iconName);
+    }
+    data.insert("ngMime", told);
+    // cached for the layout, even when the Type column is hidden (no QMimeDatabase while painting)
+    data.insert("type", ngMimeComment(told));
+    // what is inside it (pages, duration...) is read by its type: what was read as text is read again now
+    if (m_roles.contains("ngContent")) {
+        ngContentData(item, told, &data);
+    }
+    setModelData(index, data);
 }
 
 void KFileItemModelRolesUpdater::startDirectorySizeCounting(const KFileItem &item, int index)
@@ -1478,7 +1551,7 @@ void KFileItemModelRolesUpdater::ngContentData(const KFileItem &item, const QStr
         item.determineMimeType();
     }
     const NgFileFacts *facts = NgFacts::instance()->facts(item.localPath(), mime.isEmpty() ? item.mimetype() : mime, item.isDir(),
-                                                          item.time(KFileItem::ModificationTime).toSecsSinceEpoch(), item.isDir() ? 0 : qint64(item.size()));
+                                                          ngModifiedMs(item), item.isDir() ? 0 : qint64(item.size()));
     if (!facts) {
         return; // being read: NgFacts::ready brings it here again
     }
