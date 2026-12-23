@@ -2182,6 +2182,7 @@ const QHash<QString, NgMimeKind> &ngMimeKinds()
         {QStringLiteral("application/x-compressed-tar"), {NgKind::Archive, "TGZ"}},
         {QStringLiteral("application/x-tgz"), {NgKind::Archive, "TGZ"}},
         {QStringLiteral("application/x-xz-compressed-tar"), {NgKind::Archive, "TXZ"}},
+        {QStringLiteral("application/x-bzip1-compressed-tar"), {NgKind::Archive, "TBZ"}},
         {QStringLiteral("application/x-bzip2-compressed-tar"), {NgKind::Archive, "TBZ"}},
         {QStringLiteral("application/x-zstd-compressed-tar"), {NgKind::Archive, "TZST"}},
         // packages
@@ -2501,7 +2502,7 @@ NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
             static const QSet<QString> images{"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico", "xcf", "kra"};
             static const QSet<QString> documents{"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "epub", "ppt", "pptx", "odp", "msg", "eml"};
             static const QSet<QString> sheets{"xls", "xlsx", "ods", "csv", "tsv"};
-            static const QSet<QString> archives{"zip", "gz", "tgz", "xz", "bz2", "7z", "rar", "tar", "zst"};
+            static const QSet<QString> archives{"zip", "gz", "tgz", "txz", "tbz", "tzst", "xz", "bz2", "7z", "rar", "tar", "zst"};
             static const QSet<QString> medias{"mp3", "flac", "ogg", "wav", "m4a", "opus", "mp4", "mkv", "webm", "avi", "mov"};
             static const QSet<QString>
                 datas{"json", "xml", "yaml", "yml", "toml", "ini", "conf", "html", "css", "js", "mjs", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql", "log"};

@@ -259,6 +259,9 @@ void NgKindTest::plainTextExtensions()
     const NgKind yml = ngKindFor(QStringLiteral("config.yml"), false, QStringLiteral("application/yaml"));
     QCOMPARE(yml.category, NgKind::Data);
     QCOMPARE(yml.sigla, QStringLiteral("YML"));
+    const NgKind tbz = ngKindFor(QStringLiteral("archive.tbz"), false, QStringLiteral("application/x-bzip1-compressed-tar"));
+    QCOMPARE(tbz.category, NgKind::Archive);
+    QCOMPARE(tbz.sigla, QStringLiteral("TBZ"));
     const NgKind mjs = ngKindFor(QStringLiteral("module.mjs"), false, QStringLiteral("text/javascript"));
     QCOMPARE(mjs.category, NgKind::Data);
     QCOMPARE(mjs.sigla, QStringLiteral("MJS"));
