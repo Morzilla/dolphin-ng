@@ -22,6 +22,11 @@ ecm_add_test(ngcontenttypetest.cpp
 TEST_NAME ngcontenttypetest
 LINK_LIBRARIES dolphinprivate Qt6::Test)
 
+# NgPdfTextTest (safe PDF text extraction: staging, publish, cleanup, cancel/timeout, custom actions)
+ecm_add_test(ngpdftexttest.cpp
+TEST_NAME ngpdftexttest
+LINK_LIBRARIES dolphinprivate Qt6::Test)
+
 # KItemRangeTest
 ecm_add_test(kitemrangetest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
 

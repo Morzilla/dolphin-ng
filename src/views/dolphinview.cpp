@@ -3181,6 +3181,20 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number, const QStr
             != KMessageBox::PrimaryAction) {
         return;
     }
+    if (action.program == QLatin1String("@pdf-text") || action.id == QLatin1String("pdf-text")) {
+        // dolphin-ng: safe extraction through NgActivity (staging, publish on success, cleanup, cancel/timeout);
+        // also wraps copied/custom pdf-text actions so they cannot bypass the guarantee (B1/B2/B7)
+        if (!ngStartPdfTextExtraction(item.localPath(), this, [this](const QString &, const QString &error) {
+                if (!error.isEmpty()) {
+                    KMessageBox::error(window(), error);
+                }
+            })) {
+            KMessageBox::error(window(),
+                               ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.")
+                                   .arg(QStringLiteral("pdftotext")));
+        }
+        return;
+    }
     if (action.choices.isEmpty()) {
         run(action.label, action.program, action.arguments);
         return;

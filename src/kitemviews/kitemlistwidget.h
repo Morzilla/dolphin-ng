@@ -203,6 +203,10 @@ public:
     /** starts \a program on \a url: at once, or (with the setting "one at a time") queued while another quick
      *  action is at work. False if it could not be started. */
     bool start(const QUrl &url, const QString &label, const QString &program, const QStringList &arguments, const QString &folder);
+    /** dolphin-ng: runs safe PDF text extraction on \a url through the same queue/at-work/cancel lifecycle.
+     *  \a context is the operation's lifetime; \a done receives the published path or an error. */
+    bool startPdfTextExtraction(const QUrl &url, const QString &label, const QString &inputPath, const QString &folder, QObject *context,
+                                const std::function<void(const QString &outputPath, const QString &error)> &done);
     struct Job {
         QUrl url;
         QString label;
@@ -240,6 +244,7 @@ private:
         QUrl url;
         QString label, program, folder;
         QStringList arguments;
+        std::function<bool()> customLaunch; // dolphin-ng: in-process job (safe PDF text extraction) instead of program
     };
     QList<Waiting> m_queue;
     QHash<QString, QString> m_programs; // key -> the program at work on it
@@ -445,6 +450,14 @@ DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the ca
  *  (defaults to @p mime), so Open With and application shortcuts follow KDE's type while content actions follow the
  *  display type. */
 DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime = QString());
+/** dolphin-ng: a fresh destination path for extracted PDF text next to @p inputPath that is not the input itself and
+ *  does not overwrite an existing file or symlink. */
+DOLPHIN_EXPORT QString ngPdfTextOutputPath(const QString &inputPath);
+/** dolphin-ng: runs safe pdftotext -layout extraction (staging outside the source folder, publish only on success,
+ *  cleanup on every exit path) through NgActivity's queue/at-work/cancel lifecycle. Returns false if it cannot start
+ *  at all (missing pdftotext / invalid input); @p done runs only while @p context is alive. */
+DOLPHIN_EXPORT bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context,
+                                             std::function<void(const QString &outputPath, const QString &error)> done);
 /** dolphin-ng: stable identity of a quick action (id + program/storage id + arguments/choices), fixed on press. */
 DOLPHIN_EXPORT QString ngQuickActionIdentity(const NgQuickAction &action);
 
