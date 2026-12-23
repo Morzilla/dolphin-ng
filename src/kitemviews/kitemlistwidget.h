@@ -195,8 +195,9 @@ public:
     void clearCanceller(const QUrl &url, quint64 token);
     /** removes \a url's activity entry only when no process/canceller/queued job is using it, then wakes the queue */
     void clearIfIdle(const QUrl &url);
-    /** stops the work on \a url; \a queued: only takes off the queue an action still waiting on it */
-    void cancel(const QUrl &url, bool queued = false);
+    /** stops the work on \a url; \a queued: only takes off the queue an action still waiting on it;
+     *  \a jobId: when queued, remove that exact queued request instead of the first for the URL */
+    void cancel(const QUrl &url, bool queued = false, quint64 jobId = 0);
     /** the colour of a family's bubble: the colour of its parent's card, told by the parent when it paints */
     void setFamilyColour(const QString &family, const QColor &colour);
     QColor familyColour(const QString &family) const;
@@ -211,7 +212,8 @@ public:
     /** dolphin-ng: runs safe PDF text extraction on \a url through the same queue/at-work/cancel lifecycle.
      *  \a context is the operation's lifetime; \a done receives the published path or an error. */
     bool startPdfTextExtraction(const QUrl &url, const QString &label, const QString &inputPath, const QString &folder, QObject *context,
-                                const std::function<void(const QString &outputPath, const QString &error)> &done);
+                                const std::function<void(const QString &outputPath, const QString &error)> &done,
+                                const QString &programPath = QString());
     struct Job {
         QUrl url;
         QString label;
@@ -219,6 +221,7 @@ public:
         qint64 startedAt = 0;
         bool queued = false;
         bool canStop = false;
+        quint64 id = 0; // queued request identity (0 for legacy rows)
     };
     /** the work of quick actions, of every Dolphin NG: what runs first, then what waits */
     QList<Job> jobs() const;
@@ -259,7 +262,7 @@ private:
     bool launch(const Waiting &job);
     void startWaiting();
     void processEnded(const QString &k, qint64 pid);
-    void remember(const QString &k, qint64 pid, const QString &taskId = QString());
+    void remember(const QString &k, qint64 pid, const QString &taskId = QString(), const QString &extraResult = QString());
     void cancelPdfRequest(quint64 requestId);
     static QString key(const QUrl &url);
     void tick();
@@ -276,6 +279,12 @@ private:
     quint64 m_cancellerSeq = 0;
     quint64 m_requestSeq = 0;
     QHash<quint64, std::function<void()>> m_taskCancellers; // active PDF task id -> stop it
+    QHash<QString, quint64> m_activePdfTasks; // URL key -> active PDF request id
+    QHash<QString, quint64> m_activeProcessIds; // URL key -> request id of the detached quick action at work
+    QHash<QString, qint64> m_taskPids; // local in-process PDF task pid, published to the cross-process registry
+    QHash<QString, qint64> m_remotePdfOwners; // URL key -> Dolphin process that owns a PDF extraction elsewhere
+    QHash<QString, qint64> m_remotePdfWorkerPids; // URL key -> pdftotext pid of a PDF extraction elsewhere
+    QHash<QString, QUrl> m_remotePdfUrls; // URL key -> URL of a PDF extraction elsewhere
     QString m_hoveredStop;
     QHash<QString, QColor> m_familyColours;
     QHash<QString, qint64> m_fadingSince; // family (parent key) -> when its bubble began to fade out
@@ -423,6 +432,7 @@ struct NgQuickAction {
     QString id; // stable: "to-mp3", "cut"... or "custom:<file>" for the user's own (see ngActionsFolder())
     QString label;
     QString program;
+    QString pdfProgram; // for "@pdf-text": the executable the user's action selected (empty: pdftotext from PATH)
     QStringList arguments; // used when there are no choices
     QString icon; // theme icon name (for "@app": the icon of the application)
     bool main = false; // the typical action of this kind of file: shown first, with its label
@@ -468,7 +478,7 @@ DOLPHIN_EXPORT QString ngPdfTextOutputPath(const QString &inputPath);
  *  at all (missing pdftotext / invalid input); @p done runs only while @p context is alive. */
 DOLPHIN_EXPORT bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context,
                                              std::function<void(const QString &outputPath, const QString &error)> done,
-                                             QString *startupError = nullptr);
+                                             QString *startupError = nullptr, const QString &programPath = QString());
 /** dolphin-ng: stable identity of a quick action (id + program/storage id + arguments/choices), fixed on press. */
 DOLPHIN_EXPORT QString ngQuickActionIdentity(const NgQuickAction &action);
 

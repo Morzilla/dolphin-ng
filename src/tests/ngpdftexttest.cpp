@@ -6,9 +6,13 @@
 
 #include "kitemviews/kitemlistwidget.h"
 
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -50,6 +54,14 @@ private Q_SLOTS:
     void contextDestroyedQueuedTaskLeavesActiveRunning();
     void quotedPdftotextCustomActionIsWrapped();
     void customCopiedPdfActionIsWrapped();
+    void stagesOutsideSourceDirectoryInTempRoot();
+    void queuedFailedStartIsRecordedInHistory();
+    void publicationRecordsOutputWithoutAttributingStranger();
+    void selectiveStopLeavesKioOnSameUrl();
+    void queuedStopRemovesExactRequest();
+    void publishesPdfTaskToCrossProcessRegistry();
+    void loadsRemotePdfRecordWithoutHistory();
+    void customQuotedPdftotextProgramPathIsUsed();
 
 private:
     void makeFakePdftotext(const QByteArray &script);
@@ -104,6 +116,10 @@ void NgPdfTextTest::cleanup()
         QFile::remove(actions.filePath(name));
     }
     ngQuickActionsChanged();
+    const QDir temp(QDir::tempPath());
+    for (const QString &name : temp.entryList({QStringLiteral("ng-pdf-temp-root-*")}, QDir::Files)) {
+        QFile::remove(temp.filePath(name));
+    }
 }
 
 void NgPdfTextTest::makeFakePdftotext(const QByteArray &script)
@@ -699,7 +715,8 @@ void NgPdfTextTest::quotedPdftotextCustomActionIsWrapped()
     bool found = false;
     for (const NgQuickAction &action : actions) {
         if (action.id == QLatin1String("custom:quoted-pdf")) {
-            found = action.program == QLatin1String("@pdf-text") && action.arguments.isEmpty();
+            found = action.program == QLatin1String("@pdf-text") && action.arguments.isEmpty()
+                && action.pdfProgram == QStringLiteral("/opt/my tools/pdftotext");
         }
     }
     QVERIFY(found);
@@ -727,11 +744,413 @@ void NgPdfTextTest::customCopiedPdfActionIsWrapped()
             foundBuiltin = action.program == QLatin1String("@pdf-text") && action.arguments.isEmpty();
         }
         if (action.id == QLatin1String("custom:copied-pdf")) {
-            foundCustom = action.program == QLatin1String("@pdf-text") && action.arguments.isEmpty();
+            foundCustom = action.program == QLatin1String("@pdf-text") && action.arguments.isEmpty() && action.pdfProgram.isEmpty();
         }
     }
     QVERIFY(foundBuiltin);
     QVERIFY(foundCustom); // copied template is routed through the safe extraction worker, not a shell command
+}
+
+void NgPdfTextTest::stagesOutsideSourceDirectoryInTempRoot()
+{
+    const QString name = QStringLiteral("ng-pdf-temp-root-%1").arg(QCoreApplication::applicationPid());
+    const QString input = QDir(QDir::tempPath()).filePath(name + QStringLiteral(".pdf"));
+    const QString expectedOutput = QDir(QDir::tempPath()).filePath(name + QStringLiteral(".txt"));
+    QFile::remove(expectedOutput);
+    QFile file(input);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    QCOMPARE(file.write("%PDF-1.4\n"), qint64(9));
+    file.close();
+    const QDir temp(QDir::tempPath());
+    const QStringList before = temp.entryList({QStringLiteral("dolphin-ng-pdftotext-*")}, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    makeFakePdftotext("#!/bin/sh\n"
+                      "if [ \"$(dirname \"$3\")\" = \"$(dirname \"$2\")\" ]; then exit 9; fi\n"
+                      "printf 'Extracted text\\n' > \"$3\"\n"
+                      "exit 0\n");
+    useFakePath(true);
+
+    bool called = false;
+    QString output, error;
+    QObject context;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &out, const QString &err) {
+        called = true;
+        output = out;
+        error = err;
+    }));
+    QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(output, expectedOutput);
+    QCOMPARE(readAll(output), QByteArray("Extracted text\n"));
+    const QStringList after = temp.entryList({QStringLiteral("dolphin-ng-pdftotext-*")}, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    QCOMPARE(after, before); // the private staging subdirectory is gone
+    QFile::remove(output);
+    QFile::remove(input);
+}
+
+void NgPdfTextTest::queuedFailedStartIsRecordedInHistory()
+{
+    NgActivity::self()->clearHistory();
+    const QString input = writeFile(QStringLiteral("queued-fail.pdf"), "%PDF-1.4\n");
+    QVERIFY(!input.isEmpty());
+    const QString marker = m_dir.filePath(QStringLiteral("first-started.marker"));
+    makeFakePdftotext(QByteArray("#!/bin/sh\ntouch \"") + QFile::encodeName(marker) + "\"\nsleep 0.3\nprintf 'Extracted text\\n' > \"$3\"\nexit 0\n");
+    useFakePath(true);
+
+    bool firstCalled = false, secondCalled = false;
+    QString firstOutput, firstError, secondOutput, secondError;
+    QObject firstContext, secondContext;
+    QVERIFY(ngStartPdfTextExtraction(input, &firstContext, [&](const QString &out, const QString &err) {
+        firstCalled = true;
+        firstOutput = out;
+        firstError = err;
+    }));
+    const QUrl url = QUrl::fromLocalFile(input);
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(marker), 3000);
+    QVERIFY(ngStartPdfTextExtraction(input, &secondContext, [&](const QString &out, const QString &err) {
+        secondCalled = true;
+        secondOutput = out;
+        secondError = err;
+    }));
+    bool queued = false;
+    for (const NgActivity::Job &job : NgActivity::self()->jobs()) {
+        queued = queued || (job.queued && job.url == url);
+    }
+    QVERIFY(queued);
+    // the queued launch finds no executable pdftotext anymore
+    QVERIFY(QFile::setPermissions(m_binDir.filePath(QStringLiteral("pdftotext")),
+                                  QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+    qputenv("PATH", m_emptyDir.path().toLatin1());
+    QTRY_VERIFY_WITH_TIMEOUT(firstCalled, 5000);
+    QVERIFY2(firstError.isEmpty(), qPrintable(firstError));
+    QTRY_VERIFY_WITH_TIMEOUT(secondCalled, 5000);
+    QVERIFY(!secondError.isEmpty());
+    QVERIFY(secondOutput.isEmpty());
+    bool failedLine = false;
+    for (const NgActivity::Done &done : NgActivity::self()->history(20)) {
+        if (done.url == url && done.id.startsWith(QLatin1String("no-")) && done.stopped && done.results.isEmpty()) {
+            failedLine = true;
+        }
+    }
+    QVERIFY(failedLine);
+}
+
+void NgPdfTextTest::publicationRecordsOutputWithoutAttributingStranger()
+{
+    NgActivity::self()->clearHistory();
+    const QString input = writeFile(QStringLiteral("report.pdf"), "%PDF-1.4\n");
+    QVERIFY(!input.isEmpty());
+    const QString stray = m_dir.filePath(QStringLiteral("report.txt"));
+    makeFakePdftotext("#!/bin/sh\nsleep 0.3\nprintf 'Extracted text\\n' > \"$3\"\nexit 0\n");
+    useFakePath(true);
+
+    bool called = false;
+    QString output, error;
+    QObject context;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &out, const QString &err) {
+        called = true;
+        output = out;
+        error = err;
+    }));
+    const QUrl url = QUrl::fromLocalFile(input);
+    QTRY_VERIFY_WITH_TIMEOUT(NgActivity::self()->contains(url), 2000);
+    const QString strayText = QStringLiteral("stranger");
+    QFile strayFile(stray);
+    QVERIFY(strayFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    QCOMPARE(strayFile.write(strayText.toUtf8()), qint64(strayText.toUtf8().size()));
+    strayFile.close();
+    NgActivity::self()->offerNewFile(QUrl::fromLocalFile(stray));
+    QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(QFileInfo(output).fileName(), QStringLiteral("report (text).txt"));
+    QCOMPARE(readAll(stray), strayText.toUtf8());
+    QVERIFY(ngFileMadeFrom(stray).isEmpty());
+    QVERIFY(ngFileMadeFrom(output).isEmpty());
+    for (const auto &link : NgActivity::self()->links()) {
+        QVERIFY(link.first != QUrl::fromLocalFile(stray));
+        QVERIFY(link.first != QUrl::fromLocalFile(output));
+    }
+    bool foundOutput = false, foundStray = false;
+    for (const NgActivity::Done &done : NgActivity::self()->history(20)) {
+        if (done.url == url) {
+            foundOutput = foundOutput || done.results.contains(QFileInfo(output).fileName());
+            foundStray = foundStray || done.results.contains(QFileInfo(stray).fileName());
+        }
+    }
+    QVERIFY(foundOutput);
+    QVERIFY(!foundStray);
+}
+
+void NgPdfTextTest::selectiveStopLeavesKioOnSameUrl()
+{
+    const QString input = writeFile(QStringLiteral("stop-shared.pdf"), "%PDF-1.4\n");
+    QVERIFY(!input.isEmpty());
+    makeFakePdftotext("#!/bin/sh\nsleep 5\nprintf late > \"$3\"\nexit 0\n");
+    useFakePath(true);
+    bool called = false;
+    QObject context;
+    QString error;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &, const QString &err) {
+        called = true;
+        error = err;
+    }));
+    const QUrl url = QUrl::fromLocalFile(input);
+    QTRY_VERIFY_WITH_TIMEOUT(NgActivity::self()->contains(url), 2000);
+    bool kioStopped = false;
+    const quint64 kioToken = NgActivity::self()->setCanceller(url, [&] {
+        kioStopped = true;
+    });
+    NgActivity::self()->cancel(url); // the file row's stop button
+    QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+    QVERIFY(error.isEmpty());
+    QVERIFY(!kioStopped);
+    QVERIFY(!QFileInfo::exists(m_dir.filePath(QStringLiteral("stop-shared (text).txt"))));
+    QVERIFY(NgActivity::self()->canCancel(url)); // the KIO canceller is still registered
+    NgActivity::self()->clearCanceller(url, kioToken);
+    NgActivity::self()->clearIfIdle(url);
+    QVERIFY(!NgActivity::self()->contains(url));
+}
+
+void NgPdfTextTest::queuedStopRemovesExactRequest()
+{
+    NgActivity::self()->clearHistory();
+    const QString input = writeFile(QStringLiteral("order.pdf"), "%PDF-1.4\n");
+    QVERIFY(!input.isEmpty());
+    makeFakePdftotext("#!/bin/sh\nsleep 0.35\nprintf 'Extracted text\\n' > \"$3\"\nexit 0\n");
+    useFakePath(true);
+    const QUrl url = QUrl::fromLocalFile(input);
+    bool firstCalled = false, secondCalled = false, thirdCalled = false;
+    QString firstError, secondError, secondOutput, thirdError;
+    QObject context;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &, const QString &err) {
+        firstCalled = true;
+        firstError = err;
+    }));
+    QVERIFY(NgActivity::self()->contains(url));
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &out, const QString &err) {
+        secondCalled = true;
+        secondOutput = out;
+        secondError = err;
+    }));
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &, const QString &err) {
+        thirdCalled = true;
+        thirdError = err;
+    }));
+    QList<quint64> queuedIds;
+    for (const NgActivity::Job &job : NgActivity::self()->jobs()) {
+        if (job.queued && job.url == url) {
+            queuedIds.append(job.id);
+        }
+    }
+    QCOMPARE(queuedIds.size(), 2);
+    QVERIFY(queuedIds.at(0) != 0 && queuedIds.at(1) != 0 && queuedIds.at(0) != queuedIds.at(1));
+    NgActivity::self()->cancel(url, true, queuedIds.at(1)); // remove only the third request
+    QList<quint64> remainingQueued;
+    for (const NgActivity::Job &job : NgActivity::self()->jobs()) {
+        if (job.queued && job.url == url) {
+            remainingQueued.append(job.id);
+        }
+    }
+    QCOMPARE(remainingQueued, QList<quint64>{queuedIds.at(0)});
+    QTRY_VERIFY_WITH_TIMEOUT(secondCalled, 5000);
+    QVERIFY(firstCalled);
+    QVERIFY2(firstError.isEmpty(), qPrintable(firstError));
+    QVERIFY2(secondError.isEmpty(), qPrintable(secondError));
+    QVERIFY(!secondOutput.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!NgActivity::self()->contains(url), 5000);
+    QVERIFY(!QFileInfo::exists(m_dir.filePath(QStringLiteral("order (text 2).txt"))));
+    QVERIFY(!thirdCalled);
+    QVERIFY(thirdError.isEmpty());
+}
+
+void NgPdfTextTest::publishesPdfTaskToCrossProcessRegistry()
+{
+    const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    QVERIFY(QDir().mkpath(runtime));
+    const QString input = writeFile(QStringLiteral("cross-publish.pdf"), "%PDF-1.4\n");
+    QVERIFY(!input.isEmpty());
+    makeFakePdftotext("#!/bin/sh\nsleep 0.6\nprintf 'Extracted text\\n' > \"$3\"\nexit 0\n");
+    useFakePath(true);
+    bool called = false;
+    QString output, error;
+    QObject context;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &out, const QString &err) {
+        called = true;
+        output = out;
+        error = err;
+    }));
+    const QUrl url = QUrl::fromLocalFile(input);
+    const QString stateFile = runtime + QStringLiteral("/dolphin-ng-activity-%1").arg(QCoreApplication::applicationPid());
+    auto ownPdfRecord = [&]() -> QString {
+        QFile file(stateFile);
+        if (!file.open(QIODevice::ReadOnly)) {
+            return QString();
+        }
+        for (const QString &line : QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList f = line.split(QLatin1Char('\t'));
+            if (f.size() >= 8 && f.at(0) == QLatin1String("pdf") && f.at(4) == url.toString()) {
+                return line;
+            }
+        }
+        return QString();
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(!ownPdfRecord().isEmpty(), 3000);
+    const QStringList fields = ownPdfRecord().split(QLatin1Char('\t'));
+    QCOMPARE(fields.at(1).toLongLong(), QCoreApplication::applicationPid());
+    QVERIFY(fields.at(2).toLongLong() > 0);
+    QVERIFY(fields.at(3).startsWith(QStringLiteral("pdf-%1-").arg(QCoreApplication::applicationPid())));
+    QCOMPARE(fields.at(6), QStringLiteral("pdftotext"));
+    QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(!output.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(ownPdfRecord().isEmpty(), 3000);
+}
+
+void NgPdfTextTest::loadsRemotePdfRecordWithoutHistory()
+{
+    NgActivity::self()->clearHistory();
+    const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    QVERIFY(QDir().mkpath(runtime));
+    QProcess owner;
+    owner.start(QStringLiteral("sleep"), {QStringLiteral("20")});
+    QVERIFY(owner.waitForStarted(2000));
+    const qint64 ownerPid = owner.processId();
+    QVERIFY(ownerPid > 0 && ownerPid != QCoreApplication::applicationPid());
+    QProcess worker;
+    worker.start(QStringLiteral("sleep"), {QStringLiteral("20")});
+    QVERIFY(worker.waitForStarted(2000));
+    const qint64 workerPid = worker.processId();
+    QVERIFY(workerPid > 0);
+    const QUrl url = QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("remote.pdf")));
+    const qint64 started = QDateTime::currentMSecsSinceEpoch() - 1000;
+    const QString stateFile = runtime + QStringLiteral("/dolphin-ng-activity-%1").arg(ownerPid);
+    QFile file(stateFile);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    const QStringList fields{QStringLiteral("pdf"),
+                             QString::number(ownerPid),
+                             QString::number(workerPid),
+                             QStringLiteral("pdf-%1-77").arg(ownerPid),
+                             url.toString(),
+                             QStringLiteral("Extract the text…"),
+                             QStringLiteral("pdftotext"),
+                             QString::number(started)};
+    const QByteArray line = fields.join(QLatin1Char('\t')).toUtf8() + '\n';
+    QCOMPARE(file.write(line), line.size());
+    file.close();
+
+    QTRY_VERIFY_WITH_TIMEOUT(NgActivity::self()->contains(url), 4000);
+    QCOMPARE(NgActivity::self()->entry(url).startedAt, started);
+    QVERIFY(NgActivity::self()->canCancel(url));
+    bool inJobs = false;
+    for (const NgActivity::Job &job : NgActivity::self()->jobs()) {
+        inJobs = inJobs || (job.url == url && !job.queued);
+    }
+    QVERIFY(inJobs);
+
+    // cross-process JOBS_SERIES counts the remote extraction: a new extraction waits behind it
+    const QString localInput = writeFile(QStringLiteral("local-queued.pdf"), "%PDF-1.4\n");
+    QVERIFY(!localInput.isEmpty());
+    makeFakePdftotext("#!/bin/sh\nprintf 'Local text\\n' > \"$3\"\nexit 0\n");
+    useFakePath(true);
+    qputenv("DOLPHIN_NG_JOBS_SERIES", "1");
+    ngSettingsInvalidate();
+    bool localCalled = false;
+    QString localOutput, localError;
+    QObject localContext;
+    QVERIFY(ngStartPdfTextExtraction(localInput, &localContext, [&](const QString &out, const QString &err) {
+        localCalled = true;
+        localOutput = out;
+        localError = err;
+    }));
+    QVERIFY(!localCalled);
+    const QUrl localUrl = QUrl::fromLocalFile(localInput);
+    bool localQueued = false;
+    for (const NgActivity::Job &job : NgActivity::self()->jobs()) {
+        localQueued = localQueued || (job.url == localUrl && job.queued);
+    }
+    QVERIFY(localQueued);
+
+    // stopping it stops the worker, but the record stays until its owner finishes: no history written here
+    NgActivity::self()->cancel(url);
+    QTRY_VERIFY_WITH_TIMEOUT(worker.state() == QProcess::NotRunning, 3000);
+    QVERIFY(NgActivity::self()->contains(url));
+    QVERIFY(!localCalled);
+    QVERIFY(NgActivity::self()->history(10).isEmpty());
+    QVERIFY(QFile::remove(stateFile));
+    QTRY_VERIFY_WITH_TIMEOUT(!NgActivity::self()->contains(url), 4000);
+    QTRY_VERIFY_WITH_TIMEOUT(localCalled, 5000);
+    QVERIFY2(localError.isEmpty(), qPrintable(localError));
+    QVERIFY(!localOutput.isEmpty());
+    bool remoteHistory = false;
+    for (const NgActivity::Done &done : NgActivity::self()->history(20)) {
+        remoteHistory = remoteHistory || done.url == url;
+    }
+    QVERIFY(!remoteHistory);
+    QVERIFY(!NgActivity::self()->contains(localUrl));
+    owner.terminate();
+    if (!owner.waitForFinished(2000)) {
+        owner.kill();
+        owner.waitForFinished(1000);
+    }
+}
+
+void NgPdfTextTest::customQuotedPdftotextProgramPathIsUsed()
+{
+    const QString tools = m_binDir.filePath(QStringLiteral("my tools"));
+    QVERIFY(QDir().mkpath(tools));
+    const QString program = tools + QStringLiteral("/pdftotext");
+    QFile script(program);
+    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    const QByteArray body = "#!/bin/sh\nprintf 'chosen binary\\n' > \"$3\"\nexit 0\n";
+    QCOMPARE(script.write(body), body.size());
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("PATH", m_emptyDir.path().toLatin1());
+
+    const QString folder = ngActionsFolder();
+    QVERIFY(QDir().mkpath(folder));
+    auto writeAction = [&](const QString &name, const QString &command) {
+        QFile file(folder + QLatin1Char('/') + name + QStringLiteral(".desktop"));
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write("[Desktop Entry]\nType=Service\nName=" + name.toUtf8() + "\nIcon=text-plain\nX-NG-Kind=pdf\nX-NG-Command=" + command.toUtf8()
+                   + "\n");
+        file.close();
+    };
+    writeAction(QStringLiteral("quoted-path"), QStringLiteral("\"%1\" -layout {file} {name}.txt").arg(program));
+    writeAction(QStringLiteral("unquoted-path"), QStringLiteral("%1 -layout {file} {name}.txt").arg(program));
+    ngQuickActionsChanged();
+
+    const QString input = writeFile(QStringLiteral("custom-path.pdf"), "%PDF-1.4\n");
+    const QList<NgQuickAction> actions = ngQuickActionsFor(input, QStringLiteral("application/pdf"));
+    NgQuickAction quoted, unquoted;
+    bool foundQuoted = false, foundUnquoted = false;
+    for (const NgQuickAction &action : actions) {
+        if (action.id == QLatin1String("custom:quoted-path")) {
+            quoted = action;
+            foundQuoted = true;
+        } else if (action.id == QLatin1String("custom:unquoted-path")) {
+            unquoted = action;
+            foundUnquoted = true;
+        }
+    }
+    QVERIFY(foundQuoted);
+    QVERIFY(foundUnquoted);
+    QCOMPARE(quoted.program, QStringLiteral("@pdf-text"));
+    QCOMPARE(quoted.pdfProgram, program);
+    QVERIFY(unquoted.program != QLatin1String("@pdf-text")); // an unquoted path with spaces is the shell's old command
+
+    bool called = false;
+    QString output, error, startupError;
+    QObject context;
+    QVERIFY(ngStartPdfTextExtraction(input, &context, [&](const QString &out, const QString &err) {
+        called = true;
+        output = out;
+        error = err;
+    }, &startupError, quoted.pdfProgram));
+    QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+    QVERIFY2(startupError.isEmpty(), qPrintable(startupError));
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(!output.isEmpty());
+    QCOMPARE(readAll(output), QByteArray("chosen binary\n"));
 }
 
 QTEST_GUILESS_MAIN(NgPdfTextTest)

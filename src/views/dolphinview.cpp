@@ -3217,7 +3217,7 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number, const QStr
                 if (!error.isEmpty()) {
                     KMessageBox::error(window(), error);
                 }
-            }, &startupError)) {
+            }, &startupError, action.pdfProgram)) {
             KMessageBox::error(window(), startupError);
         }
         return;
