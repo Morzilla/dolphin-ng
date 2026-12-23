@@ -45,6 +45,9 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <signal.h>
+#if defined(Q_OS_UNIX)
+#include <sys/stat.h>
+#endif
 #include <tuple>
 #include <cmath>
 #include <algorithm>
@@ -729,6 +732,8 @@ void NgActivity::clear(const QUrl &url)
         parentDone(k);
         Q_EMIT changed();
     }
+    // releasing a blocker may unblock queued work (PDF extraction or an ordinary quick action)
+    QTimer::singleShot(0, this, &NgActivity::startWaiting);
 }
 
 void NgActivity::watchForChildren(const QUrl &parent)
@@ -1076,7 +1081,7 @@ static QString ngHistoryFile()
     return dir + QStringLiteral("/ng-history.tsv");
 }
 
-void NgActivity::remember(const QString &k, qint64 pid)
+void NgActivity::remember(const QString &k, qint64 pid, const QString &taskId)
 {
     // one line for each ended work: id, started, ended, stopped, label, url, results. Every Dolphin NG sees the work
     // end: the id (the process and when it started) keeps it to one line
@@ -1091,7 +1096,7 @@ void NgActivity::remember(const QString &k, qint64 pid)
             results.append(it->first.fileName());
         }
     }
-    const QString id = QStringLiteral("%1-%2").arg(pid).arg(entry.startedAt / 1000);
+    const QString id = !taskId.isEmpty() ? taskId : QStringLiteral("%1-%2").arg(pid).arg(entry.startedAt / 1000);
     QFile file(ngHistoryFile());
     if (file.open(QIODevice::ReadOnly)) {
         const QByteArray known = file.readAll();
@@ -1283,11 +1288,62 @@ bool NgActivity::launch(const Waiting &job)
 
 namespace
 {
+struct NgPdfSourceIdentity {
+    bool valid = false;
+#if defined(Q_OS_UNIX)
+    dev_t fileDev = 0;
+    ino_t fileIno = 0;
+    dev_t dirDev = 0;
+    ino_t dirIno = 0;
+#else
+    QString canonicalFile;
+    QString canonicalDir;
+#endif
+};
+
+NgPdfSourceIdentity captureSourceIdentity(const QString &inputPath, const QString &folder)
+{
+    NgPdfSourceIdentity identity;
+#if defined(Q_OS_UNIX)
+    struct stat fileStatus, dirStatus;
+    if (::stat(QFile::encodeName(inputPath).constData(), &fileStatus) == 0 && ::stat(QFile::encodeName(folder).constData(), &dirStatus) == 0) {
+        identity.valid = true;
+        identity.fileDev = fileStatus.st_dev;
+        identity.fileIno = fileStatus.st_ino;
+        identity.dirDev = dirStatus.st_dev;
+        identity.dirIno = dirStatus.st_ino;
+    }
+#else
+    identity.canonicalFile = QFileInfo(inputPath).canonicalFilePath();
+    identity.canonicalDir = QFileInfo(folder).canonicalFilePath();
+    identity.valid = !identity.canonicalFile.isEmpty() && !identity.canonicalDir.isEmpty();
+#endif
+    return identity;
+}
+
+bool sourceIdentityMatches(const QString &inputPath, const QString &folder, const NgPdfSourceIdentity &identity)
+{
+    if (!identity.valid) {
+        return false;
+    }
+#if defined(Q_OS_UNIX)
+    struct stat fileStatus, dirStatus;
+    return ::stat(QFile::encodeName(inputPath).constData(), &fileStatus) == 0 && ::stat(QFile::encodeName(folder).constData(), &dirStatus) == 0
+        && fileStatus.st_dev == identity.fileDev && fileStatus.st_ino == identity.fileIno && dirStatus.st_dev == identity.dirDev && dirStatus.st_ino == identity.dirIno;
+#else
+    return QFileInfo(inputPath).canonicalFilePath() == identity.canonicalFile && QFileInfo(folder).canonicalFilePath() == identity.canonicalDir;
+#endif
+}
+
 struct NgPdfTaskState {
     QUrl url;
     QString label;
     QString inputPath;
+    QString folder;
     QString tempPath;
+    quint64 requestId = 0;
+    quint64 cancelToken = 0;
+    NgPdfSourceIdentity sourceIdentity;
     QPointer<QProcess> process;
     QPointer<QObject> context;
     QMetaObject::Connection contextConnection;
@@ -1340,6 +1396,9 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
     task->url = url;
     task->label = label;
     task->inputPath = inputPath;
+    task->folder = folder;
+    task->requestId = ++m_requestSeq;
+    task->sourceIdentity = captureSourceIdentity(inputPath, folder);
     task->context = context;
     task->done = done;
     auto finish = [this](const std::shared_ptr<NgPdfTaskState> &t, const QString &outputPath, const QString &error, bool stopped) {
@@ -1347,6 +1406,7 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
             return;
         }
         t->finished = true;
+        m_taskCancellers.remove(t->requestId);
         if (t->contextConnection) {
             QObject::disconnect(t->contextConnection);
             t->contextConnection = {};
@@ -1372,25 +1432,34 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
             if (stopped) {
                 m_stopped.insert(k);
             }
-            remember(k, QCoreApplication::applicationPid());
+            remember(k, 0, QStringLiteral("pdf-%1-%2").arg(QCoreApplication::applicationPid()).arg(t->requestId));
         } else if (stopped) {
             m_stopped.remove(k);
         }
+        if (t->cancelToken) {
+            clearCanceller(t->url, t->cancelToken);
+            t->cancelToken = 0;
+        }
         m_programs.remove(k);
         m_labels.remove(k);
-        m_cancellers.remove(k);
-        m_entries.remove(k);
         parentDone(k);
+        clearIfIdle(t->url);
         const auto callback = t->done;
         t->done = {};
         Q_EMIT changed();
-        startWaiting();
+        // deferred: cancellation cleanup in cancel() must finish before a replacement action is launched
+        QTimer::singleShot(0, this, &NgActivity::startWaiting);
         if (t->context && !t->context.isNull() && callback) {
             callback(outputPath, error);
         }
     };
     auto launch = [this, finish](const std::shared_ptr<NgPdfTaskState> &t) -> bool {
         if (!t || t->finished) {
+            return true;
+        }
+        if (!t->context || t->context.isNull()) {
+            // the operation's context was destroyed while queued: never launch or publish
+            finish(t, QString(), QString(), true);
             return true;
         }
         const QString program = QStandardPaths::findExecutable(QStringLiteral("pdftotext"));
@@ -1422,13 +1491,15 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         t->process = process;
         process->setProgram(program);
         process->setArguments({QStringLiteral("-layout"), t->inputPath, t->tempPath});
-        process->setWorkingDirectory(QFileInfo(t->inputPath).absolutePath());
-        setCanceller(t->url, [this, t, finish] {
+        process->setWorkingDirectory(t->folder);
+        auto stopTask = [this, t, finish] {
             if (!t->finished) {
                 m_stopped.insert(key(t->url));
                 finish(t, QString(), QString(), true);
             }
-        });
+        };
+        t->cancelToken = setCanceller(t->url, stopTask);
+        m_taskCancellers.insert(t->requestId, stopTask);
         QObject::connect(process, &QProcess::errorOccurred, this, [t, finish](QProcess::ProcessError error) {
             if (error == QProcess::FailedToStart && !t->finished) {
                 finish(t,
@@ -1449,6 +1520,16 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
                                  finish(t,
                                         QString(),
                                         ngTr("The text could not be extracted from the PDF.", "Impossibile estrarre il testo dal PDF."),
+                                        false);
+                                 return;
+                             }
+                             // publication must stay next to the object that was actually parsed: a parent folder
+                             // renamed and replaced during extraction must not receive the extracted text
+                             if (!sourceIdentityMatches(t->inputPath, t->folder, t->sourceIdentity)) {
+                                 finish(t,
+                                        QString(),
+                                        ngTr("The PDF moved or was replaced while its text was being extracted.",
+                                             "Il PDF è stato spostato o sostituito durante l'estrazione del testo."),
                                         false);
                                  return;
                              }
@@ -1483,7 +1564,7 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
     task->contextConnection = QObject::connect(context, &QObject::destroyed, this, [this, weakTask] {
         if (auto locked = weakTask.lock(); locked && !locked->finished) {
             locked->context = nullptr; // do not call back into an object being destroyed
-            cancel(locked->url);
+            cancelPdfRequest(locked->requestId);
         }
     });
     Waiting job;
@@ -1491,6 +1572,7 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
     job.label = label;
     job.program = QStringLiteral("pdftotext");
     job.folder = folder;
+    job.requestId = task->requestId;
     job.customLaunch = [launch, task]() {
         return launch(task);
     };
@@ -1506,17 +1588,28 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
     return launch(task);
 }
 
-bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::function<void(const QString &outputPath, const QString &error)> done)
+bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::function<void(const QString &outputPath, const QString &error)> done,
+                              QString *startupError)
 {
-    if (!context || inputPath.isEmpty()) {
+    auto fail = [startupError](const QString &message) {
+        if (startupError) {
+            *startupError = message;
+        }
         return false;
+    };
+    if (startupError) {
+        startupError->clear();
+    }
+    if (!context || inputPath.isEmpty()) {
+        return fail(ngTr("The PDF cannot be extracted: the file is not available.", "Impossibile estrarre il testo: il file non è disponibile."));
     }
     const QFileInfo input(inputPath);
     if (!input.isFile() || !input.isReadable()) {
-        return false;
+        return fail(ngTr("The PDF cannot be extracted: the file is not readable or no longer exists.",
+                         "Impossibile estrarre il testo: il file non è leggibile o non esiste più."));
     }
     if (QStandardPaths::findExecutable(QStringLiteral("pdftotext")).isEmpty()) {
-        return false;
+        return fail(ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.").arg(QStringLiteral("pdftotext")));
     }
     const QUrl url = QUrl::fromLocalFile(input.absoluteFilePath());
     return NgActivity::self()->startPdfTextExtraction(url,
@@ -1527,9 +1620,68 @@ bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::f
                                                       done);
 }
 
-void NgActivity::setCanceller(const QUrl &url, const std::function<void()> &cancel)
+quint64 NgActivity::setCanceller(const QUrl &url, const std::function<void()> &cancel)
 {
-    m_cancellers.insert(key(url), cancel);
+    const quint64 token = ++m_cancellerSeq;
+    m_cancellers[key(url)].append({token, cancel});
+    return token;
+}
+
+void NgActivity::clearCanceller(const QUrl &url, quint64 token)
+{
+    const QString k = key(url);
+    auto it = m_cancellers.find(k);
+    if (it != m_cancellers.end()) {
+        auto &list = it.value();
+        for (int i = 0; i < list.size(); ++i) {
+            if (list.at(i).first == token) {
+                list.removeAt(i);
+                break;
+            }
+        }
+        if (list.isEmpty()) {
+            m_cancellers.erase(it);
+        }
+    }
+    // cleanup of this canceller is done: wake work queued behind it (deferred so the caller finishes first)
+    QTimer::singleShot(0, this, &NgActivity::startWaiting);
+}
+
+void NgActivity::clearIfIdle(const QUrl &url)
+{
+    const QString k = key(url);
+    if (m_pids.contains(k) || m_cancellers.contains(k)) {
+        return;
+    }
+    for (const Waiting &job : std::as_const(m_queue)) {
+        if (key(job.url) == k) {
+            return;
+        }
+    }
+    if (m_entries.remove(k)) {
+        parentDone(k);
+        Q_EMIT changed();
+    }
+}
+
+void NgActivity::cancelPdfRequest(quint64 requestId)
+{
+    if (auto it = m_taskCancellers.find(requestId); it != m_taskCancellers.end()) {
+        const auto cancelTask = it.value();
+        m_taskCancellers.erase(it);
+        cancelTask();
+        return;
+    }
+    // queued PDF request owned by the destroyed context: remove only that request, leave an active task on the URL
+    for (int i = 0; i < m_queue.size(); ++i) {
+        if (m_queue.at(i).requestId == requestId) {
+            const QUrl url = m_queue.at(i).url;
+            m_queue.removeAt(i);
+            clearIfIdle(url);
+            Q_EMIT changed();
+            return;
+        }
+    }
 }
 
 void NgActivity::cancel(const QUrl &url, bool queued)
@@ -1542,7 +1694,7 @@ void NgActivity::cancel(const QUrl &url, bool queued)
         if (key(m_queue.at(i).url) == k) {
             m_queue.removeAt(i);
             if (!atWork) {
-                m_entries.remove(k);
+                clearIfIdle(url);
             }
             Q_EMIT changed();
             return;
@@ -1551,16 +1703,23 @@ void NgActivity::cancel(const QUrl &url, bool queued)
     if (queued) {
         return;
     }
+    bool triggered = false;
     if (m_pids.contains(k)) {
         m_stopped.insert(k);
         // a quick action runs in its own session (detached): stop the whole group, the programs it started too
         const pid_t pid = static_cast<pid_t>(m_pids.value(k));
         ::kill(-pid, SIGTERM);
         ::kill(pid, SIGTERM);
-    } else if (m_cancellers.contains(k)) {
-        const auto cancelIt = m_cancellers.take(k);
-        cancelIt();
-    } else {
+        triggered = true;
+    }
+    if (m_cancellers.contains(k)) {
+        const auto cancellers = m_cancellers.take(k);
+        for (const auto &canceller : cancellers) {
+            canceller.second();
+        }
+        triggered = true;
+    }
+    if (!triggered) {
         return;
     }
     // what it was making is not coming: untie it now
@@ -1584,6 +1743,8 @@ void NgActivity::cancel(const QUrl &url, bool queued)
         Q_EMIT linksChanged();
     }
     Q_EMIT changed();
+    // dispatch replacement work only after this cancellation cleanup has returned
+    QTimer::singleShot(0, this, &NgActivity::startWaiting);
 }
 
 qreal NgActivity::growth(const QUrl &url) const
@@ -1965,7 +2126,7 @@ NgQuickAction ngQuickActionFromCustom(const NgActionInfo &info, const QString &l
     // dolphin-ng: a copied/custom PDF text action cannot bypass safe extraction (B2). The copied built-in template
     // (or any custom command whose program is pdftotext) is routed through the same safe staging/publish worker;
     // arbitrary shell actions remain the user's own (out of scope of the PDF safety guarantee).
-    static const QRegularExpression pdftotextCommand(QStringLiteral("^\\s*[\"']?(?:[^\\s\"']*/)?pdftotext[\"']?(?:\\s|$)"));
+    static const QRegularExpression pdftotextCommand(QStringLiteral("^\\s*(?:\"(?:[^\"]*/)?pdftotext\"|'(?:[^']*/)?pdftotext'|(?:[^\\s\"']*/)?pdftotext)(?:\\s|$)"));
     if (pdftotextCommand.match(info.command).hasMatch()) {
         NgQuickAction action;
         action.id = info.id;
