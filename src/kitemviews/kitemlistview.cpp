@@ -447,6 +447,12 @@ int KItemListView::ngActionAt(int index, const QPointF &pos) const
     return widget ? widget->ngActionAt(widget->mapFromItem(this, pos)) : 0;
 }
 
+QString KItemListView::ngActionIdAt(int index, const QPointF &pos) const
+{
+    const KItemListWidget *widget = m_visibleItems.value(index);
+    return widget ? widget->ngActionIdAt(widget->mapFromItem(this, pos)) : QString();
+}
+
 bool KItemListView::isAboveSelectionToggle(int index, const QPointF &pos) const
 {
     if (!m_enabledSelectionToggles) {

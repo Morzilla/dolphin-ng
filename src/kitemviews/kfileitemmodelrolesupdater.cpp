@@ -138,6 +138,9 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
     // dolphin-ng: the type found in a file's contents (a name can hide it): the item takes it, so that the badge,
     // the icon, the Type column, the quick actions and the facts all agree with what the file holds
     connect(NgContentType::instance(), &NgContentType::found, this, &KFileItemModelRolesUpdater::ngContentTypeFound);
+    // invalidation/dropped/failed requests reach every interested model after the current turn, so a refresh in a
+    // filtered-out view cannot silently leave another view's item on its name-based type
+    connect(NgContentType::instance(), &NgContentType::retry, this, &KFileItemModelRolesUpdater::ngContentTypeRetry, Qt::QueuedConnection);
 #if HAVE_BALOO
     m_resolvableRoles += KBalooRolesProvider::instance().roles();
 #endif
@@ -1358,6 +1361,23 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
     }
 
     return false;
+}
+
+void KFileItemModelRolesUpdater::ngContentTypeRetry(const QString &path)
+{
+    const int index = m_model->index(QUrl::fromLocalFile(path));
+    if (index < 0) {
+        return; // filtered out or gone; another model showing the path gets its own retry signal
+    }
+    const KFileItem item = m_model->fileItem(index);
+    if (!item.isLocalFile() || item.isDir() || item.isSlow()) {
+        return;
+    }
+    // the item was marked finished after its earlier resolution: let the normal changed-items path resolve it again,
+    // so applyResolvedRoles() asks NgContentType once more (after its negative-cache/backoff delay)
+    m_finishedItems.remove(item);
+    m_changedItems.insert(item);
+    updateChangedItems();
 }
 
 void KFileItemModelRolesUpdater::ngContentTypeFound(const QString &path)

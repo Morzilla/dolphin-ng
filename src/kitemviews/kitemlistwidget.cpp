@@ -1437,6 +1437,15 @@ void NgActivity::tick()
 
 static int s_ngActionsGeneration = 0; // dolphin-ng: grows when the quick actions editor applied
 
+QString ngQuickActionIdentity(const NgQuickAction &action)
+{
+    QString identity = action.id + QChar(0x1f) + action.program + QChar(0x1f) + action.arguments.join(QChar(0x1f));
+    for (const auto &choice : action.choices) {
+        identity += QChar(0x1e) + choice.first + QChar(0x1f) + choice.second.join(QChar(0x1f));
+    }
+    return identity;
+}
+
 QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime)
 {
     static QHash<QString, QList<NgQuickAction>> cache;
@@ -2656,6 +2665,12 @@ int KItemListWidget::ngActionAt(const QPointF &pos) const
 {
     Q_UNUSED(pos)
     return 0;
+}
+
+QString KItemListWidget::ngActionIdAt(const QPointF &pos) const
+{
+    Q_UNUSED(pos)
+    return QString();
 }
 
 static bool s_ngAurora = false;

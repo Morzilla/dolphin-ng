@@ -445,6 +445,8 @@ DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the ca
  *  (defaults to @p mime), so Open With and application shortcuts follow KDE's type while content actions follow the
  *  display type. */
 DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime = QString());
+/** dolphin-ng: stable identity of a quick action (id + program/storage id + arguments/choices), fixed on press. */
+DOLPHIN_EXPORT QString ngQuickActionIdentity(const NgQuickAction &action);
 
 /** dolphin-ng: what replaces the icon — a short type abbreviation, the colour and the category of the file. */
 struct NgKind {
@@ -636,6 +638,8 @@ public:
      * 0 none, 1 open, 2 menu. The controller handles the click, like for the selection toggle.
      */
     virtual int ngActionAt(const QPointF &pos) const;
+    /** dolphin-ng: stable identity of the quick action at \a pos (empty for non-quick-action areas). */
+    virtual QString ngActionIdAt(const QPointF &pos) const;
     /** dolphin-ng: the NG settings changed; drop whatever layout was derived from them. */
     virtual void ngSettingsChanged();
 

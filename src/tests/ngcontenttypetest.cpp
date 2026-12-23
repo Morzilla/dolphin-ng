@@ -41,11 +41,14 @@ private Q_SLOTS:
     void forgottenWhenTheDateStays();
     void readAgainWhenOnlyTheMillisecondChanges();
     void staleResultDroppedOnNewVersion();
+    void wrongVersionNotPublished();
     void forgetCancelsPendingRead();
+    void forgetRequestsRetry();
     void symlinkToRegularFileIsRead();
     void nonRegularDoesNotBlockThePool();
     void factsForgottenForReRead();
     void factsForgetCancelsPendingRead();
+    void factsAttributesChangedCancelsRead();
     void factsCachedPerMime();
 
 private:
@@ -247,6 +250,26 @@ void NgContentTypeTest::staleResultDroppedOnNewVersion()
     QCOMPARE(contentType(second), QStringLiteral("text/plain"));
 }
 
+void NgContentTypeTest::wrongVersionNotPublished()
+{
+    const QString path = makeFile(QStringLiteral("wrong-version.txt"), "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    QVERIFY(!path.isEmpty());
+    const QFileInfo file(path);
+    const qint64 wrongModified = file.lastModified().toMSecsSinceEpoch() + 1;
+    QSignalSpy foundSpy(NgContentType::instance(), &NgContentType::found);
+    QVERIFY(foundSpy.isValid());
+    NgContentType::instance()->request(path, wrongModified, file.size());
+    QTRY_VERIFY_WITH_TIMEOUT(foundSpy.count() >= 1 && foundSpy.last().at(0).toString() == path, 5000);
+
+    // the opened object no longer matches the requested version: the result must not be published under either label
+    QVERIFY(contentType(file).isEmpty());
+    QVERIFY(NgContentType::instance()->known(path, wrongModified, file.size()).isEmpty());
+
+    // the current version still reads normally afterwards
+    waitFor(path, file);
+    QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
+}
+
 void NgContentTypeTest::forgetCancelsPendingRead()
 {
     const QString path = makeFile(QStringLiteral("forget-pending.txt"), "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
@@ -262,6 +285,19 @@ void NgContentTypeTest::forgetCancelsPendingRead()
     QVERIFY(contentType(file).isEmpty());
     waitFor(path, file);
     QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
+}
+
+void NgContentTypeTest::forgetRequestsRetry()
+{
+    const QString path = makeFile(QStringLiteral("forget-retry.txt"), "%PDF-1.4\n");
+    QVERIFY(!path.isEmpty());
+    const QFileInfo file(path);
+    QSignalSpy retrySpy(NgContentType::instance(), &NgContentType::retry);
+    QVERIFY(retrySpy.isValid());
+    NgContentType::instance()->request(path, file.lastModified().toMSecsSinceEpoch(), file.size());
+    NgContentType::instance()->forget(path);
+    QCOMPARE(retrySpy.count(), 1);
+    QCOMPARE(retrySpy.first().at(0).toString(), path);
 }
 
 void NgContentTypeTest::symlinkToRegularFileIsRead()
@@ -339,6 +375,24 @@ void NgContentTypeTest::factsForgetCancelsPendingRead()
     QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
     // the file changed before the read finished: the old answer is cancelled and a new read serves the next ask
     NgFacts::instance()->forget(path);
+    readySpy.clear();
+    QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+    QTRY_VERIFY_WITH_TIMEOUT(readySpy.count() >= 1 && readySpy.last().at(0).toString() == path, 5000);
+    QVERIFY(NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+}
+
+void NgContentTypeTest::factsAttributesChangedCancelsRead()
+{
+    const QString path = makeFile(QStringLiteral("facts-attrs.txt"), "some words\n");
+    QVERIFY(!path.isEmpty());
+    const QFileInfo file(path);
+    const qint64 modified = file.lastModified().toMSecsSinceEpoch();
+    QSignalSpy readySpy(NgFacts::instance(), &NgFacts::ready);
+    QVERIFY(readySpy.isValid());
+
+    QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
+    // attributes changed while a read may be in flight: every variant is cancelled and the next ask reads again
+    NgFacts::instance()->attributesChanged(path);
     readySpy.clear();
     QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, modified, file.size()));
     QTRY_VERIFY_WITH_TIMEOUT(readySpy.count() >= 1 && readySpy.last().at(0).toString() == path, 5000);

@@ -437,8 +437,8 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent)
     connect(controller, &KItemListController::ngPreviewRequested, this, [this](int index, const QRect &rowRect) {
         Q_EMIT ngPreviewRequested(m_model->fileItem(index), rowRect); // dolphin-ng
     });
-    connect(controller, &KItemListController::ngQuickActionRequested, this, [this](int index, int action) {
-        ngRunQuickAction(m_model->fileItem(index), action); // dolphin-ng
+    connect(controller, &KItemListController::ngQuickActionRequested, this, [this](int index, int action, const QString &actionId) {
+        ngRunQuickAction(m_model->fileItem(index), action, actionId); // dolphin-ng
     });
     connect(controller, &KItemListController::viewContextMenuRequested, this, &DolphinView::slotViewContextMenuRequested);
     connect(controller, &KItemListController::headerContextMenuRequested, this, &DolphinView::slotHeaderContextMenuRequested);
@@ -3077,7 +3077,7 @@ bool DolphinView::ngAllPinned(const KFileItemList &items) const
     return true;
 }
 
-void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
+void DolphinView::ngRunQuickAction(const KFileItem &item, int number, const QString &actionId)
 {
     if (number == -1 && !item.isNull()) {
         NgActivity::self()->cancel(item.url()); // the stop button on the file at work
@@ -3088,6 +3088,18 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
     }
     const QString displayMime = ngDisplayMime(item);
     const QList<NgQuickAction> actions = ngQuickActionsFor(item.localPath(), displayMime, item.mimetype());
+    if (!actionId.isEmpty()) {
+        // dolphin-ng: run the action whose identity was fixed on press; if the list changed since (a content MIME
+        // arrived, settings changed, the action disappeared), cancel safely instead of running whatever now sits in
+        // the same slot
+        number = -1;
+        for (int i = 0; i < actions.count(); ++i) {
+            if (ngQuickActionIdentity(actions.at(i)) == actionId) {
+                number = i;
+                break;
+            }
+        }
+    }
     if (number < 0 || number >= actions.count()) {
         return;
     }

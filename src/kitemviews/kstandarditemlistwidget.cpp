@@ -1642,6 +1642,37 @@ QRectF KStandardItemListWidget::textFocusRect() const
     return m_textRect;
 }
 
+QString KStandardItemListWidget::ngActionIdAt(const QPointF &pos) const
+{
+    if (NgActivity::self()->contains(data().value("url").toUrl())) {
+        return QString();
+    }
+    if (m_ngCardHoverPill && NgModifiers::selecting()) {
+        return QString();
+    }
+    if (m_layout == DetailsLayout && ngTwoLineList(this) && m_ngCardActionsPill.contains(pos)) {
+        for (int i = 0; i < m_ngCardActions.count(); ++i) {
+            if (m_ngCardActions.at(i).rect.contains(pos)) {
+                return m_ngCardActionIds.value(i);
+            }
+        }
+        return QString();
+    }
+    if (m_layout == CardsLayout) {
+        const_cast<KStandardItemListWidget *>(this)->triggerCacheRefreshing();
+        for (int i = 0; i < m_ngCardActions.count(); ++i) {
+            const QRectF &rect = m_ngCardActions.at(i).rect;
+            if (m_ngCardHoverPill && !isHovered() && !m_ngCardFab.contains(rect.center())) {
+                continue;
+            }
+            if (rect.contains(pos)) {
+                return m_ngCardActionIds.value(i);
+            }
+        }
+    }
+    return QString();
+}
+
 int KStandardItemListWidget::ngActionAt(const QPointF &pos) const
 {
     // 6: the stop button on a file at work
@@ -3132,6 +3163,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         // ---- the quick actions of the file, as on the cards: one pill at the end of the text column, before the dates
         m_ngCardActions.clear();
         m_ngCardActionIndex.clear();
+        m_ngCardActionIds.clear();
         m_ngCardFab = QRectF();
         m_ngCardHoverPill = m_ngObjectRow || columns; // drawn rows and Details: the actions come with the pointer, as on the cards
         m_ngCardActionIcons.clear();
@@ -4354,6 +4386,7 @@ qreal KStandardItemListWidget::ngLayoutActionPill(const QList<NgQuickAction> &qu
         chip.tinted = action.main || (action.program == QLatin1String("@pin") && data().value("ngPinned").toBool()); // a pinned item: its pin lit
         m_ngCardActions.append(chip);
         m_ngCardActionIndex.append(origin.isEmpty() ? item.index : origin.value(item.index, item.index)); // a part of the list keeps its numbering
+        m_ngCardActionIds.append(ngQuickActionIdentity(action));
         // rendered once per icon and kept: this runs for every card at every layout
         static QHash<QString, QPixmap> iconCache;
         const QColor glyphColor = option.palette.color(QPalette::Text);
@@ -4508,6 +4541,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     m_ngCardMenu = QRectF();
     m_ngCardActions.clear();
     m_ngCardActionIndex.clear();
+    m_ngCardActionIds.clear();
     m_ngCardFab = QRectF();
     m_ngCardHoverPill = false;
     m_ngCardActionIcons.clear();

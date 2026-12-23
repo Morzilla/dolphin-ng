@@ -577,7 +577,7 @@ Q_SIGNALS:
     void ngPreviewRequested(const KFileItem &item, const QRect &rowRect);
 
 private:
-    void ngRunQuickAction(const KFileItem &item, int action); // dolphin-ng: a quick action chip of a card
+    void ngRunQuickAction(const KFileItem &item, int action, const QString &actionId = QString()); // dolphin-ng: a quick action chip of a card
 
 Q_SIGNALS:
     /** dolphin-ng: the mouse rested on \a item for PREVIEW_HOVER milliseconds / left it (or the view). */

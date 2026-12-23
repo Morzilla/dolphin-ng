@@ -17,6 +17,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QScroller>
+#include <QUrl>
 
 class QTimer;
 class KItemModelBase;
@@ -138,8 +139,9 @@ Q_SIGNALS:
     void ngPreviewRequested(int index, const QRect &rowRect);
     /** dolphin-ng: the inline row action under the pointer changed (0: none; 1 open, 2 menu, 3 preview). */
     void ngActionHovered(int index, int action);
-    /** dolphin-ng: the quick action number \a action (see ngQuickActionsFor()) of the item was clicked on its card. */
-    void ngQuickActionRequested(int index, int action);
+    /** dolphin-ng: the quick action \a action of the item was clicked on its card; \a actionId is the stable
+     *  identity fixed on press (empty for the stop button), so the dispatcher runs exactly the armed action. */
+    void ngQuickActionRequested(int index, int action, const QString &actionId);
 
     /**
      * Emitted if a context-menu is requested for the KItemListView.
@@ -353,6 +355,8 @@ private:
     bool m_ngGroupPressed = false; // dolphin-ng: the press selected a group (on its title)
     bool m_ngOverGroupTitle = false; // dolphin-ng: the pointer is over a group's title (it is a hand there)
     int m_ngActionPressed = 0; // dolphin-ng: inline row action under the last press (1 open, 2 menu)
+    QString m_ngActionId; // dolphin-ng: stable identity of the quick action armed on press
+    QUrl m_ngActionUrl; // dolphin-ng: item URL the armed quick action belongs to
     int m_ngActionHovered = 0; // dolphin-ng: inline row action under the pointer
     int m_ngActionHoveredIndex = -1;
     bool m_clearSelectionIfItemsAreNotDragged;

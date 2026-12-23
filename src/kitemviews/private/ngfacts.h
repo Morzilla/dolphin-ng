@@ -118,6 +118,7 @@ private:
         quint64 stamp = 0;
         std::shared_ptr<std::atomic_bool> token;
     };
+    int m_doneCount = 0; // completed entries (evict() can skip its scan while there are none)
     struct Queued {
         QString path;
         QString mime;
@@ -160,18 +161,25 @@ public:
 Q_SIGNALS:
     /** The type of the file at @p path was read: known() now answers for the version that was asked. */
     void found(const QString &path);
+    /**
+     * A request for @p path was dropped, failed or invalidated: known() is empty and an interested view may ask
+     * again (after the negative-cache/backoff delay). Views clear their finished mark so the retry can reach them.
+     */
+    void retry(const QString &path);
 
 private:
     explicit NgContentType(QObject *parent = nullptr);
     void store(const QString &path, qint64 modified, qint64 size, const QString &mime, const std::shared_ptr<std::atomic_bool> &token);
     void schedule();
     void evict();
+    void scheduleRetry(const QString &path, int delayMs);
 
     struct Entry {
         qint64 modified = 0;
         qint64 size = 0;
         bool pending = true;
         QString mime;
+        qint64 retryAfter = 0; // failed/empty read: next request is allowed after this time (ms since epoch)
         mutable quint64 stamp = 0;
         std::shared_ptr<std::atomic_bool> token;
     };
@@ -183,6 +191,7 @@ private:
     };
     QHash<QString, Entry> m_cache;
     int m_cacheSize = 0;
+    int m_doneCount = 0; // completed entries (evict() can skip its scan while there are none)
     mutable quint64 m_stamp = 0;
     QList<Queued> m_queue;
     int m_running = 0;

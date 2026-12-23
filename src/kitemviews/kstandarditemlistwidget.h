@@ -117,6 +117,7 @@ public:
     QRectF expansionToggleRect() const override;
     QRectF selectionToggleRect() const override;
     int ngActionAt(const QPointF &pos) const override;
+    QString ngActionIdAt(const QPointF &pos) const override;
     void ngSettingsChanged() override;
     QPixmap createDragPixmap(const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
     /** @see KItemListWidget::startActivateSoonAnimation() */
@@ -427,6 +428,7 @@ private:
     bool m_ngCardEyeInPill = false; // Tessera: the preview eye is the last button of the pill
     bool m_ngCardHoverPill = false; // Tessera: the pill (everything but the main action) shows only while hovered
     QList<int> m_ngCardActionIndex; // one per entry of m_ngCardActions: which quick action of the file it is
+    QStringList m_ngCardActionIds; // one per entry of m_ngCardActions: stable identity fixed on press
     QRectF m_ngRowThumb; // two-line rows: where the small preview is drawn (empty: the type mark is shown)
     bool m_ngObjectRow = false; // two-line rows drawn like the cards (MARK=object, the default)
     bool m_ngDetailsRow = false; // dolphin-ng: the Details view (columns, the small tile)
