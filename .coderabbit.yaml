@@ -8,6 +8,8 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # one automatic review for each pull request; the next ones only when asked for ("@coderabbitai review")
+    auto_incremental_review: false
     # (stacked pull requests too: a branch on top of another one is reviewed like one on the main branch)
     base_branches:
       - ".*"
