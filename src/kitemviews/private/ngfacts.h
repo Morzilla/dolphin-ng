@@ -180,6 +180,7 @@ private:
         bool pending = true;
         QString mime;
         qint64 retryAfter = 0; // failed/empty read: next request is allowed after this time (ms since epoch)
+        int failures = 0; // consecutive failed/empty reads for this version (drives bounded backoff)
         mutable quint64 stamp = 0;
         std::shared_ptr<std::atomic_bool> token;
     };

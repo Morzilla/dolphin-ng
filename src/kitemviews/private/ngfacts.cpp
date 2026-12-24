@@ -1052,7 +1052,9 @@ void NgFacts::store(const QString &path,
 
 static constexpr qint64 NgContentHeadBytes = 64 * 1024;
 static constexpr int NgContentReadTimeoutMs = 5000;
-static constexpr int NgContentRetryDelayMs = 30 * 1000; // backoff for a dropped/failed read and negative cache lifetime
+static constexpr int NgContentRetryDelayMs = 30 * 1000; // base backoff for a dropped/failed read
+static constexpr int NgContentRetryMaxMs = 30 * 60 * 1000; // cap for a failed read
+static constexpr int NgContentMaxAutoRetries = 5; // automatic retries of an unreadable version; an explicit request still works
 
 static bool ngContentCancelled(const std::shared_ptr<std::atomic_bool> &token)
 {
@@ -1303,6 +1305,7 @@ void NgContentType::request(const QString &path, qint64 modified, qint64 size)
         it->pending = true;
         it->mime.clear();
         it->retryAfter = 0;
+        it->failures = 0;
         it->stamp = ++m_stamp;
         it->token = token;
     } else {
@@ -1330,7 +1333,8 @@ void NgContentType::request(const QString &path, qint64 modified, qint64 size)
         }
         m_cache.erase(queuedIt);
         --m_cacheSize;
-        scheduleRetry(queued.path, NgContentRetryDelayMs);
+        scheduleRetry(queued.path, NgContentRetryDelayMs + int(qHash(queued.path) % 5000)); // spread the herd
+        
     }
     schedule();
 }
@@ -1351,14 +1355,22 @@ void NgContentType::store(const QString &path, qint64 modified, qint64 size, con
     it->token.reset();
     ++m_doneCount;
     if (mime.isEmpty()) {
-        // A failed/unreadable/version-mismatched read is a bounded negative cache entry: keep the result for a short
-        // while, then hand a retry to interested views instead of poisoning this version forever.
-        it->retryAfter = QDateTime::currentMSecsSinceEpoch() + NgContentRetryDelayMs;
+        // A failed/unreadable/version-mismatched read is a bounded negative cache entry: exponential backoff with
+        // jitter, and a bounded number of automatic retries (a refresh/forget or an explicit request starts over).
+        ++it->failures;
         Q_EMIT found(path);
-        scheduleRetry(path, NgContentRetryDelayMs);
+        if (it->failures <= NgContentMaxAutoRetries) {
+            const int shift = qMin(it->failures - 1, 4);
+            const int delay = qMin(NgContentRetryDelayMs * (1 << shift) + int(qHash(path) % 1000), NgContentRetryMaxMs);
+            it->retryAfter = QDateTime::currentMSecsSinceEpoch() + delay;
+            scheduleRetry(path, delay);
+        } else {
+            it->retryAfter = 0; // no automatic retry; an explicit request/refresh may still try again
+        }
         return;
     }
     it->retryAfter = 0;
+    it->failures = 0;
     Q_EMIT found(path);
 }
 

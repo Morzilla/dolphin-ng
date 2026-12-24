@@ -16,6 +16,7 @@
 #include <KIO/SimpleJob>
 
 #include "kitemviews/kfileitemmodel.h"
+#include "kitemviews/private/ngfacts.h"
 #include "testdir.h"
 
 void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QString &msg)
@@ -102,6 +103,7 @@ private Q_SLOTS:
     // dolphin-ng: the content MIME type is display-only (the KFileItem keeps the type the name gives)
     void testNgDisplayMimeType();
     void testNgDisplayMimeFilterReclassification();
+    void testNgContentTypeForgottenOnRename();
 
 private:
     [[nodiscard]] QStringList itemsInModel() const;
@@ -3053,6 +3055,31 @@ void KFileItemModelTest::testNgDisplayMimeFilterReclassification()
     QCOMPARE(m_model->count(), 1);
     m_model->setMimeTypeFilters({});
     QCOMPARE(m_model->count(), 1);
+    QVERIFY(m_model->isConsistent());
+}
+
+// dolphin-ng: a rename forgets the content type of the old path too, so a later file reusing that path with the same
+// size and modification time cannot inherit the old answer without being read
+void KFileItemModelTest::testNgContentTypeForgottenOnRename()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    QVERIFY(itemsInsertedSpy.isValid());
+    m_testDir->createFile("renamed-old.txt");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(m_model->count(), 1);
+    const KFileItem oldItem = m_model->fileItem(0);
+    const QFileInfo oldInfo(oldItem.localPath());
+    QSignalSpy foundSpy(NgContentType::instance(), &NgContentType::found);
+    QVERIFY(foundSpy.isValid());
+    NgContentType::instance()->request(oldInfo.absoluteFilePath(), oldInfo.lastModified().toMSecsSinceEpoch(), oldInfo.size());
+    QTRY_VERIFY_WITH_TIMEOUT(!NgContentType::instance()->known(oldInfo.absoluteFilePath(), oldInfo.lastModified().toMSecsSinceEpoch(), oldInfo.size()).isEmpty(), 5000);
+
+    m_testDir->createFile("renamed-new.txt");
+    const KFileItem newItem(subDir(m_testDir->url(), "renamed-new.txt"), QString(), KFileItem::Unknown);
+    m_model->slotRefreshItems({qMakePair(oldItem, newItem)});
+
+    QVERIFY(NgContentType::instance()->known(oldInfo.absoluteFilePath(), oldInfo.lastModified().toMSecsSinceEpoch(), oldInfo.size()).isEmpty());
     QVERIFY(m_model->isConsistent());
 }
 
