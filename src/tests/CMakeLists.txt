@@ -12,6 +12,11 @@ include(FindGem)  # For servicemenutest, see bottom of this file
 # KItemSetTest
 ecm_add_test(kitemsettest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
 
+# NgKindTest (issue #7: the kind of a file from its MIME type, with the name as fallback)
+ecm_add_test(ngkindtest.cpp
+TEST_NAME ngkindtest
+LINK_LIBRARIES dolphinprivate Qt6::Test)
+
 # KItemRangeTest
 ecm_add_test(kitemrangetest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
 

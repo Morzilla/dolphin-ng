@@ -107,7 +107,7 @@ bool KFileItemModelFilter::hasSetFilters() const
     return (!m_pattern.isEmpty() || !m_mimeTypes.isEmpty() || !m_excludeMimeTypes.isEmpty());
 }
 
-bool KFileItemModelFilter::matches(const KFileItem &item) const
+bool KFileItemModelFilter::matches(const KFileItem &item, const QString &displayMime) const
 {
     const bool hasPatternFilter = !m_pattern.isEmpty();
     const bool hasMimeTypesFilter = !m_mimeTypes.isEmpty() || !m_excludeMimeTypes.isEmpty();
@@ -119,7 +119,7 @@ bool KFileItemModelFilter::matches(const KFileItem &item) const
 
     // If both filters are set, return true when both filters are matched
     if (hasPatternFilter && hasMimeTypesFilter) {
-        return (matchesPattern(item) && matchesType(item));
+        return (matchesPattern(item) && matchesType(item, displayMime));
     }
 
     // If only one filter is set, return true when that filter is matched
@@ -127,7 +127,7 @@ bool KFileItemModelFilter::matches(const KFileItem &item) const
         return matchesPattern(item);
     }
 
-    return matchesType(item);
+    return matchesType(item, displayMime);
 }
 
 bool KFileItemModelFilter::matchesPattern(const KFileItem &item) const
@@ -141,23 +141,34 @@ bool KFileItemModelFilter::matchesPattern(const KFileItem &item) const
     }
 }
 
-bool KFileItemModelFilter::matchesType(const KFileItem &item) const
+bool KFileItemModelFilter::matchesType(const KFileItem &item, const QString &displayMime) const
 {
-    bool excluded = std::any_of(m_excludeMimeTypes.constBegin(), m_excludeMimeTypes.constEnd(), [item](const QString &excludeMimetype) {
-        // Currently only really used for "temporary" files which are all idenfied by glob.
-        // If you use the filter for anything else, this must be revisited.
-        return item.currentMimeType().name() == excludeMimetype;
-    });
-    if (excluded) {
+    // dolphin-ng: the temporary-file filter is the one exclusion that looks at the item's own type and must not
+    // resolve an unknown MIME while a directory is loaded; check it first, without asking for the type
+    static const QString temporaryMime = QStringLiteral("application/x-trash");
+    if (m_excludeMimeTypes.contains(temporaryMime) && item.currentMimeType().name() == temporaryMime) {
         return false;
     }
 
-    bool included = std::any_of(m_mimeTypes.constBegin(), m_mimeTypes.constEnd(), [item](const QString &mimeType) {
-        return item.mimetype() == mimeType;
-    });
-    if (included) {
-        return true;
+    // the effective type is resolved lazily: only a remaining exclusion or an inclusion list needs it
+    QString effectiveMime;
+    bool resolved = false;
+    const auto effective = [&]() -> const QString & {
+        if (!resolved) {
+            effectiveMime = displayMime.isEmpty() ? item.mimetype() : displayMime;
+            resolved = true;
+        }
+        return effectiveMime;
+    };
+
+    for (const QString &excludeMimetype : m_excludeMimeTypes) {
+        if (excludeMimetype != temporaryMime && effective() == excludeMimetype) {
+            return false;
+        }
     }
 
-    return m_mimeTypes.isEmpty();
+    if (m_mimeTypes.isEmpty()) {
+        return true;
+    }
+    return m_mimeTypes.contains(effective());
 }

@@ -492,6 +492,9 @@ void InformationPanel::init()
         if (m_ngPinnedQuery) {
             m_ngView->setPinnedQuery(m_ngPinnedQuery);
         }
+        if (m_ngMimeQuery) {
+            m_ngView->setMimeQuery(m_ngMimeQuery);
+        }
         layout->addWidget(m_ngView);
         m_ngRecent = new NgRecentOverview(this);
         m_ngRecent->hide();
@@ -517,6 +520,14 @@ void InformationPanel::ngSetPinnedQuery(std::function<bool(const KFileItemList &
     m_ngPinnedQuery = std::move(query);
     if (m_ngView) {
         m_ngView->setPinnedQuery(m_ngPinnedQuery);
+    }
+}
+
+void InformationPanel::ngSetMimeQuery(std::function<QString(const KFileItem &)> query)
+{
+    m_ngMimeQuery = std::move(query);
+    if (m_ngView) {
+        m_ngView->setMimeQuery(m_ngMimeQuery);
     }
 }
 

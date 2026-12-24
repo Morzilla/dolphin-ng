@@ -454,7 +454,7 @@ bool ngCardsStretch()
     return ngSetting("CARDS_FIT").toLower() == QLatin1String("stretch");
 }
 
-static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime);
+static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime, const QString &appMime);
 
 NgModifiers *NgModifiers::self()
 {
@@ -1436,7 +1436,7 @@ void NgActivity::tick()
 
 static int s_ngActionsGeneration = 0; // dolphin-ng: grows when the quick actions editor applied
 
-QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime)
+QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime)
 {
     static QHash<QString, QList<NgQuickAction>> cache;
     static int generation = 0;
@@ -1444,13 +1444,14 @@ QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &
         generation = s_ngActionsGeneration;
         cache.clear();
     }
-    const QString key = localPath + QLatin1Char('|') + mime;
+    const QString applicationsMime = appMime.isEmpty() ? mime : appMime;
+    const QString key = localPath + QLatin1Char('|') + mime + QLatin1Char('|') + applicationsMime;
     auto it = cache.constFind(key);
     if (it == cache.constEnd()) {
         if (cache.size() > 4000) {
             cache.clear();
         }
-        it = cache.insert(key, ngQuickActionsCompute(localPath, mime));
+        it = cache.insert(key, ngQuickActionsCompute(localPath, mime, applicationsMime));
     }
     return *it;
 }
@@ -1775,9 +1776,10 @@ QString ngApplyListSettings(QList<NgQuickAction> &list, const QString &kind)
 }
 } // namespace
 
-static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime)
+static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, const QString &mime, const QString &appMime)
 {
     QList<NgQuickAction> actions;
+    QList<NgQuickAction> archiveActions;
     if (localPath.isEmpty() || mime.isEmpty()) {
         return actions;
     }
@@ -1810,6 +1812,25 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         action.arguments = arguments;
         actions.append(action);
     };
+    // dolphin-ng: extraction is an archive operation, so it follows the KDE type (the appMime) and not a
+    // display-only content type: a content override cannot offer it for a non-archive, nor hide it for an archive.
+    // Its own kind and settings stay separate from the content actions (see below).
+    const bool archiveGroup = archives.contains(appMime);
+    if (archiveGroup) {
+        NgQuickAction extract;
+        extract.id = QStringLiteral("extract");
+        extract.label = ngTr("Extract here", "Estrai qui");
+        extract.icon = QStringLiteral("folder-download");
+        static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
+        if (hasArk) {
+            extract.program = QStringLiteral("ark");
+            extract.arguments = {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath};
+        } else {
+            extract.program = QStringLiteral("bsdtar");
+            extract.arguments = {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)};
+        }
+        archiveActions.append(extract);
+    }
     if (isImage) {
         NgQuickAction resize;
         resize.label = ngTr("Resize", "Ridimensiona");
@@ -1825,13 +1846,6 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         actions.append(resize);
         if (mime == QLatin1String("image/gif")) {
             simple(ngTr("To MP4", "In MP4"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
-        }
-    } else if (archives.contains(mime)) {
-        static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
-        if (hasArk) {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath});
-        } else {
-            simple(ngTr("Extract here", "Estrai qui"), QStringLiteral("bsdtar"), {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)});
         }
     } else if (mime == QLatin1String("application/pdf")) {
         simple(ngTr("To PNG", "In PNG"), QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), localPath, base});
@@ -1875,7 +1889,10 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
                                                {ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("camera-photo")},
                                                {ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("split")},
                                                {ngTr("Transcribe", "Trascrivi"), QStringLiteral("text-x-generic")}};
-    const QString kind = ngActionKindOf(mime);
+    QString contentKind = ngActionKindOf(mime);
+    if (contentKind == QLatin1String("archive")) {
+        contentKind.clear(); // archive actions follow the KDE type (archiveActions, above)
+    }
     static const QHash<QString, QString> ids{{ngTr("Resize", "Ridimensiona"), QStringLiteral("resize")},
                                              {ngTr("Extract here", "Estrai qui"), QStringLiteral("extract")},
                                              {ngTr("To PNG", "In PNG"), QStringLiteral("pdf-png")},
@@ -1888,20 +1905,34 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
                                              {ngTr("Transcribe", "Trascrivi"), QStringLiteral("transcribe")}};
     for (NgQuickAction &action : actions) {
         action.icon = icons.value(action.label, QStringLiteral("system-run"));
-        action.id = action.label == ngTr("To MP4", "In MP4") ? (kind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
+        action.id = action.label == ngTr("To MP4", "In MP4") ? (contentKind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
                                                               : ids.value(action.label);
     }
-    // the user's own: those of the kind join its list; those of a pattern follow, in a list of their own
+    // the user's own: those of the kind join its list; those of a pattern follow, in a list of their own. The
+    // content actions and the archive actions each keep the settings of their own kind.
     const QString fileName = QFileInfo(localPath).fileName();
     const QList<NgActionInfo> custom = ngCustomActions();
     QString main;
-    if (!kind.isEmpty()) {
+    if (!contentKind.isEmpty()) {
         for (const NgActionInfo &info : custom) {
-            if (info.kind == kind) {
+            if (info.kind == contentKind) {
                 actions.append(ngQuickActionFromCustom(info, localPath));
             }
         }
-        main = ngApplyListSettings(actions, kind);
+        main = ngApplyListSettings(actions, contentKind);
+    }
+    if (archiveGroup) {
+        for (const NgActionInfo &info : custom) {
+            if (info.kind == QLatin1String("archive")) {
+                archiveActions.append(ngQuickActionFromCustom(info, localPath));
+            }
+        }
+        const QString archiveMain = ngApplyListSettings(archiveActions, QStringLiteral("archive"));
+        if (!archiveMain.isEmpty()) {
+            main = archiveMain;
+        }
+        archiveActions += actions;
+        actions = archiveActions;
     }
     QStringList patterns;
     for (const NgActionInfo &info : custom) {
@@ -1917,7 +1948,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
             }
         }
         const QString patternMain = ngApplyListSettings(own, pattern);
-        if (main.isEmpty() && kind.isEmpty()) {
+        if (main.isEmpty() && contentKind.isEmpty() && !archiveGroup) {
             main = patternMain;
         }
         actions.append(own);
@@ -1934,12 +1965,13 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
     }
     // then the application that opens this type after the default one (a click on the card already opens the
     // default), "open with", and cut / copy (the runner,
-    // DolphinView, launches them: "@app" + storage id, "@openwith" = the whole menu). Asked once per type.
+    // DolphinView, launches them: "@app" + storage id, "@openwith" = the whole menu). Asked once per KDE type: the
+    // applications are those of the type KDE knows, never of a display-only content type.
     static QHash<QString, QList<NgQuickAction>> appsForMime;
-    auto apps = appsForMime.constFind(mime);
+    auto apps = appsForMime.constFind(appMime);
     if (apps == appsForMime.constEnd()) {
         QList<NgQuickAction> list;
-        const KService::List services = KApplicationTrader::queryByMimeType(mime);
+        const KService::List services = KApplicationTrader::queryByMimeType(appMime);
         QSet<QString> seenIcons; // two launchers of the same program (same icon) would read as a duplicate
         if (!services.isEmpty()) {
             seenIcons.insert(services.constFirst()->icon());
@@ -1976,7 +2008,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         copy.icon = QStringLiteral("edit-copy");
         list.append(copy);
         list.append(ngPinAction());
-        apps = appsForMime.insert(mime, list);
+        apps = appsForMime.insert(appMime, list);
     }
     // what every file has, with the user's actions for every file before cut and copy
     QList<NgQuickAction> general = *apps;
@@ -2093,7 +2125,342 @@ QColor ngKindPillColour(const NgKind &kind)
     }
 }
 
-NgKind ngKindFor(const QString &name, bool isDir)
+namespace
+{
+// dolphin-ng: what a MIME type says of a file's kind, and the short label to write on it when the name has no
+// extension of its own. A plain table, read while painting: nothing here may read a file or build a QMimeDatabase,
+// and a lookup costs one hash of the string.
+struct NgMimeKind {
+    NgKind::Category category;
+    const char *sigla;
+};
+
+const QHash<QString, NgMimeKind> &ngMimeKinds()
+{
+    // Only the types that say more than their family does; image/, video/, audio/ and text/ are read from the name
+    // of the type below the table. The label is what the file gets when it has no extension: the usual abbreviation,
+    // so that the badges stay familiar.
+    static const QHash<QString, NgMimeKind> kinds{
+        // documents
+        {QStringLiteral("application/pdf"), {NgKind::Document, "PDF"}},
+        {QStringLiteral("application/msword"), {NgKind::Document, "DOC"}},
+        {QStringLiteral("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), {NgKind::Document, "DOCX"}},
+        {QStringLiteral("application/vnd.openxmlformats-officedocument.wordprocessingml.template"), {NgKind::Document, "DOTX"}},
+        {QStringLiteral("application/vnd.oasis.opendocument.text"), {NgKind::Document, "ODT"}},
+        {QStringLiteral("application/vnd.oasis.opendocument.text-template"), {NgKind::Document, "OTT"}},
+        {QStringLiteral("application/rtf"), {NgKind::Document, "RTF"}},
+        {QStringLiteral("text/rtf"), {NgKind::Document, "RTF"}},
+        {QStringLiteral("application/epub+zip"), {NgKind::Document, "EPUB"}},
+        {QStringLiteral("application/vnd.ms-powerpoint"), {NgKind::Document, "PPT"}},
+        {QStringLiteral("application/vnd.openxmlformats-officedocument.presentationml.presentation"), {NgKind::Document, "PPTX"}},
+        {QStringLiteral("application/vnd.oasis.opendocument.presentation"), {NgKind::Document, "ODP"}},
+        {QStringLiteral("application/vnd.ms-outlook"), {NgKind::Document, "MSG"}},
+        {QStringLiteral("message/rfc822"), {NgKind::Document, "EML"}},
+        // (plain text and Markdown count as documents, as their extensions do)
+        {QStringLiteral("text/plain"), {NgKind::Document, "TXT"}},
+        {QStringLiteral("text/markdown"), {NgKind::Document, "MD"}},
+        {QStringLiteral("text/x-markdown"), {NgKind::Document, "MD"}},
+        // sheets
+        {QStringLiteral("application/vnd.ms-excel"), {NgKind::Sheet, "XLS"}},
+        {QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), {NgKind::Sheet, "XLSX"}},
+        {QStringLiteral("application/vnd.oasis.opendocument.spreadsheet"), {NgKind::Sheet, "ODS"}},
+        {QStringLiteral("text/csv"), {NgKind::Sheet, "CSV"}},
+        {QStringLiteral("text/tab-separated-values"), {NgKind::Sheet, "TSV"}},
+        // archives
+        {QStringLiteral("application/zip"), {NgKind::Archive, "ZIP"}},
+        {QStringLiteral("application/x-tar"), {NgKind::Archive, "TAR"}},
+        {QStringLiteral("application/x-7z-compressed"), {NgKind::Archive, "7Z"}},
+        {QStringLiteral("application/vnd.rar"), {NgKind::Archive, "RAR"}},
+        {QStringLiteral("application/x-rar"), {NgKind::Archive, "RAR"}},
+        {QStringLiteral("application/x-rar-compressed"), {NgKind::Archive, "RAR"}},
+        {QStringLiteral("application/gzip"), {NgKind::Archive, "GZ"}},
+        {QStringLiteral("application/x-gzip"), {NgKind::Archive, "GZ"}},
+        {QStringLiteral("application/x-bzip2"), {NgKind::Archive, "BZ2"}},
+        {QStringLiteral("application/x-xz"), {NgKind::Archive, "XZ"}},
+        {QStringLiteral("application/zstd"), {NgKind::Archive, "ZST"}},
+        {QStringLiteral("application/x-zstd"), {NgKind::Archive, "ZST"}},
+        {QStringLiteral("application/x-compressed-tar"), {NgKind::Archive, "TGZ"}},
+        {QStringLiteral("application/x-tgz"), {NgKind::Archive, "TGZ"}},
+        {QStringLiteral("application/x-xz-compressed-tar"), {NgKind::Archive, "TXZ"}},
+        {QStringLiteral("application/x-bzip1-compressed-tar"), {NgKind::Archive, "TBZ"}},
+        {QStringLiteral("application/x-bzip2-compressed-tar"), {NgKind::Archive, "TBZ"}},
+        {QStringLiteral("application/x-zstd-compressed-tar"), {NgKind::Archive, "TZST"}},
+        // packages
+        {QStringLiteral("application/x-rpm"), {NgKind::Package, "RPM"}},
+        {QStringLiteral("application/vnd.debian.binary-package"), {NgKind::Package, "DEB"}},
+        {QStringLiteral("application/x-iso9660-image"), {NgKind::Package, "ISO"}},
+        {QStringLiteral("application/x-msdownload"), {NgKind::Package, "EXE"}},
+        {QStringLiteral("application/x-msi"), {NgKind::Package, "MSI"}},
+        {QStringLiteral("application/vnd.android.package-archive"), {NgKind::Package, "APK"}},
+        {QStringLiteral("application/java-archive"), {NgKind::Package, "JAR"}},
+        {QStringLiteral("application/x-apple-diskimage"), {NgKind::Package, "DMG"}},
+        // programs: the ones a name can hide (an ELF binary called .pdf, a library called .png)
+        {QStringLiteral("application/x-executable"), {NgKind::Package, "ELF"}},
+        {QStringLiteral("application/x-pie-executable"), {NgKind::Package, "ELF"}},
+        {QStringLiteral("application/x-sharedlib"), {NgKind::Package, "SO"}},
+        {QStringLiteral("application/x-object"), {NgKind::Package, "O"}},
+        // data
+        {QStringLiteral("application/json"), {NgKind::Data, "JSON"}},
+        {QStringLiteral("application/xml"), {NgKind::Data, "XML"}},
+        {QStringLiteral("text/xml"), {NgKind::Data, "XML"}},
+        {QStringLiteral("application/x-yaml"), {NgKind::Data, "YAML"}},
+        {QStringLiteral("application/yaml"), {NgKind::Data, "YAML"}},
+        {QStringLiteral("text/yaml"), {NgKind::Data, "YAML"}},
+        {QStringLiteral("application/toml"), {NgKind::Data, "TOML"}},
+        {QStringLiteral("text/html"), {NgKind::Data, "HTML"}},
+        {QStringLiteral("text/css"), {NgKind::Data, "CSS"}},
+        {QStringLiteral("text/javascript"), {NgKind::Data, "JS"}},
+        {QStringLiteral("application/javascript"), {NgKind::Data, "JS"}},
+        {QStringLiteral("application/x-sh"), {NgKind::Data, "SH"}},
+        {QStringLiteral("application/x-shellscript"), {NgKind::Data, "SH"}},
+        {QStringLiteral("application/sql"), {NgKind::Data, "SQL"}},
+        {QStringLiteral("text/x-sql"), {NgKind::Data, "SQL"}},
+        {QStringLiteral("text/x-python"), {NgKind::Data, "PY"}},
+        {QStringLiteral("text/x-csrc"), {NgKind::Data, "C"}},
+        {QStringLiteral("text/x-c++src"), {NgKind::Data, "CPP"}},
+        {QStringLiteral("text/x-rust"), {NgKind::Data, "RS"}},
+        {QStringLiteral("text/x-java"), {NgKind::Data, "JAVA"}},
+        {QStringLiteral("text/x-php"), {NgKind::Data, "PHP"}},
+        {QStringLiteral("application/x-php"), {NgKind::Data, "PHP"}},
+        {QStringLiteral("text/x-log"), {NgKind::Data, "LOG"}},
+        {QStringLiteral("text/x-makefile"), {NgKind::Data, "MAKE"}},
+        // media whose type name alone would not read as a label
+        {QStringLiteral("application/ogg"), {NgKind::Media, "OGG"}},
+        {QStringLiteral("audio/ogg"), {NgKind::Media, "OGG"}},
+        {QStringLiteral("audio/mpeg"), {NgKind::Media, "MP3"}},
+        {QStringLiteral("audio/vnd.wave"), {NgKind::Media, "WAV"}},
+        {QStringLiteral("audio/x-wav"), {NgKind::Media, "WAV"}},
+        {QStringLiteral("video/x-matroska"), {NgKind::Media, "MKV"}},
+        {QStringLiteral("video/quicktime"), {NgKind::Media, "MOV"}},
+        {QStringLiteral("video/x-msvideo"), {NgKind::Media, "AVI"}},
+    };
+    return kinds;
+}
+
+// dolphin-ng: the label a type in the table above gives, or nullptr when it is not there (its family then names it).
+const char *ngMimeTableLabel(const QString &mime)
+{
+    const QHash<QString, NgMimeKind> &kinds = ngMimeKinds();
+    const auto it = kinds.constFind(mime);
+    return it != kinds.constEnd() ? it->sigla : nullptr;
+}
+
+// dolphin-ng: the family a type belongs to, as its usual extensions name it, so that a photo.jpg that is really a PNG
+// (or a source.tar.gz that is really a ZIP) does not keep a label that lies. Types not named here say nothing more
+// than their category, and are trusted.
+const char *ngMimeFamily(const QString &mime)
+{
+    // the formats whose usual extension says the family better than the type's name does; the rest take the label
+    // of the table above (a PDF is a PDF, a text is TXT)
+    static const QHash<QString, const char *> families{
+        {QStringLiteral("image/jpeg"), "JPG"},
+        {QStringLiteral("image/png"), "PNG"},
+        {QStringLiteral("image/gif"), "GIF"},
+        {QStringLiteral("image/webp"), "WEBP"},
+        {QStringLiteral("image/bmp"), "BMP"},
+        {QStringLiteral("image/tiff"), "TIF"},
+        {QStringLiteral("image/svg+xml"), "SVG"},
+        {QStringLiteral("image/avif"), "AVIF"},
+        {QStringLiteral("image/heic"), "HEIC"},
+        {QStringLiteral("image/x-icon"), "ICO"},
+        {QStringLiteral("image/vnd.microsoft.icon"), "ICO"},
+        {QStringLiteral("image/x-xcf"), "XCF"},
+        {QStringLiteral("image/x-krita"), "KRA"},
+        {QStringLiteral("audio/mpeg"), "MP3"},
+        {QStringLiteral("audio/flac"), "FLAC"},
+        {QStringLiteral("audio/ogg"), "OGG"},
+        {QStringLiteral("audio/vnd.wave"), "WAV"},
+        {QStringLiteral("audio/x-wav"), "WAV"},
+        {QStringLiteral("audio/mp4"), "M4A"},
+        {QStringLiteral("audio/x-m4a"), "M4A"},
+        {QStringLiteral("video/mp4"), "MP4"},
+        {QStringLiteral("video/webm"), "WEBM"},
+        {QStringLiteral("video/x-matroska"), "MKV"},
+        {QStringLiteral("video/quicktime"), "MOV"},
+        {QStringLiteral("video/x-msvideo"), "AVI"},
+        {QStringLiteral("application/zip"), "ZIP"},
+        {QStringLiteral("application/gzip"), "GZ"},
+        {QStringLiteral("application/x-gzip"), "GZ"},
+        {QStringLiteral("application/x-xz"), "XZ"},
+        {QStringLiteral("application/x-bzip2"), "BZ2"},
+        {QStringLiteral("application/zstd"), "ZST"},
+        {QStringLiteral("application/x-zstd"), "ZST"},
+        {QStringLiteral("application/x-tar"), "TAR"},
+        {QStringLiteral("application/x-7z-compressed"), "7Z"},
+        {QStringLiteral("application/vnd.rar"), "RAR"},
+        {QStringLiteral("application/x-rar"), "RAR"},
+        {QStringLiteral("application/x-rar-compressed"), "RAR"},
+        // the programs: a shared library told from an executable is not a change of kind
+        {QStringLiteral("application/x-executable"), "ELF"},
+        {QStringLiteral("application/x-pie-executable"), "ELF"},
+        {QStringLiteral("application/x-sharedlib"), "ELF"},
+        {QStringLiteral("application/x-ms-ne-executable"), "EXE"},
+        {QStringLiteral("application/vnd.microsoft.portable-executable"), "EXE"},
+    };
+    const auto it = families.constFind(mime);
+    if (it != families.constEnd()) {
+        return it.value();
+    }
+    return ngMimeTableLabel(mime);
+}
+
+// the family an extension belongs to when its own letters do not say it ("jpeg" and "jpg" are one, "tgz" and "gz" too)
+const char *ngExtensionFamily(const QString &ext)
+{
+    static const QHash<QString, const char *> families{
+        {QStringLiteral("jpeg"), "JPG"},
+        {QStringLiteral("tif"), "TIF"},
+        {QStringLiteral("tgz"), "GZ"},
+        {QStringLiteral("txz"), "XZ"},
+        {QStringLiteral("tbz"), "BZ2"},
+        {QStringLiteral("tzst"), "ZST"},
+        {QStringLiteral("opus"), "OGG"},
+        {QStringLiteral("yml"), "YAML"},
+        {QStringLiteral("mjs"), "JS"},
+    };
+    const auto it = families.constFind(ext);
+    return it != families.constEnd() ? it.value() : nullptr;
+}
+
+// dolphin-ng: whether the type is the one the name's extension stands for (no family known: the name is trusted)
+bool ngExtensionAgrees(const QString &ext, const QString &sigla, const QString &mime)
+{
+    const char *family = ngMimeFamily(mime);
+    if (!family) {
+        return true;
+    }
+    const char *own = ngExtensionFamily(ext);
+    return own ? qstrcmp(own, family) == 0 : sigla == QLatin1String(family);
+}
+
+// dolphin-ng: the kind a MIME type tells, or Other when it says nothing Dolphin NG knows (the name then decides).
+NgKind::Category ngMimeCategory(const QString &mime)
+{
+    const QHash<QString, NgMimeKind> &kinds = ngMimeKinds();
+    const auto it = kinds.constFind(mime);
+    if (it != kinds.constEnd()) {
+        return it->category;
+    }
+    // the families whose name is enough, for the types not listed one by one (a new picture format, a codec)
+    if (mime.startsWith(QLatin1String("image/"))) {
+        return NgKind::Image;
+    }
+    if (mime.startsWith(QLatin1String("video/")) || mime.startsWith(QLatin1String("audio/"))) {
+        return NgKind::Media;
+    }
+    if (mime.startsWith(QLatin1String("text/"))) {
+        return NgKind::Data;
+    }
+    return NgKind::Other;
+}
+
+// dolphin-ng: the label of a file whose name has no extension that fits, from its MIME type: the table above, or the
+// type's own name where it reads as one ("image/png" gives PNG, "audio/x-flac" FLAC).
+QString ngMimeSigla(const QString &mime)
+{
+    const QHash<QString, NgMimeKind> &kinds = ngMimeKinds();
+    const auto it = kinds.constFind(mime);
+    if (it != kinds.constEnd()) {
+        return QString::fromLatin1(it->sigla);
+    }
+    QString label = mime.mid(mime.indexOf(QLatin1Char('/')) + 1);
+    const int plus = label.indexOf(QLatin1Char('+')); // "svg+xml" says no more than "svg"
+    if (plus > 0) {
+        label.truncate(plus);
+    }
+    // a text/x-* type Dolphin NG has no label for is not a format whose subtype makes a badge: a "MAKEF" cut from
+    // "makefile" says nothing (and an explicit entry can still name one, see text/x-makefile above)
+    if (mime.startsWith(QLatin1String("text/x-"))) {
+        return QStringLiteral("FILE");
+    }
+    if (label.startsWith(QLatin1String("x-"))) {
+        label.remove(0, 2);
+    } else if (label.startsWith(QLatin1String("vnd."))) {
+        label.remove(0, 4);
+    }
+    QString letters;
+    for (const QChar c : std::as_const(label)) {
+        if (c.isLetterOrNumber()) {
+            letters.append(c.toUpper());
+            if (letters.size() == 5) {
+                break;
+            }
+        }
+    }
+    return letters.isEmpty() ? QStringLiteral("FILE") : letters;
+}
+} // namespace
+
+QString ngMimeIconName(const QString &mime)
+{
+    if (mime.isEmpty()) {
+        return QString();
+    }
+    const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
+    if (!type.isValid()) {
+        return QString();
+    }
+    QString icon = type.iconName();
+    if (!QIcon::hasThemeIcon(icon)) {
+        icon = type.genericIconName();
+    }
+    return icon;
+}
+
+QString ngMimeComment(const QString &mime)
+{
+    if (mime.isEmpty()) {
+        return QString();
+    }
+    const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
+    return type.isValid() ? type.comment() : QString();
+}
+
+// dolphin-ng: whether the type read from a file's contents says more than the one its name told. Only types whose
+// family Dolphin NG knows are compared: a specific type it does not know (a font, a scripting language, a library) is
+// trusted, because a content scan finds a hundred true types in a system directory and is right about almost none of
+// the specific ones. A type inside another (a .docx is a zip) keeps its own name; the name is the more precise one.
+// dolphin-ng: formats that are ZIP containers but whose own type shared-mime-info may no longer declare as
+// inheriting application/zip (e.g. ODT in shared-mime-info 2.5.1): a content scan seeing ZIP must not replace them.
+static bool ngIsZipContainerMime(const QString &mime)
+{
+    if (mime == QLatin1String("application/epub+zip") || mime == QLatin1String("application/java-archive")) {
+        return true;
+    }
+    return mime.startsWith(QLatin1String("application/vnd.oasis.opendocument."))
+        || mime.startsWith(QLatin1String("application/vnd.openxmlformats-officedocument."));
+}
+
+bool ngContentTypeWins(const QString &nameMime, const QString &contentMime)
+{
+    if (contentMime.isEmpty() || contentMime == nameMime) {
+        return false;
+    }
+    if (contentMime == QLatin1String("application/octet-stream") || contentMime == QLatin1String("application/x-zerosize")) {
+        return false; // it says that nothing is known, not what the file is
+    }
+    static QMimeDatabase database;
+    const QMimeType byName = database.mimeTypeForName(nameMime);
+    if (byName.isValid() && byName.inherits(contentMime)) {
+        return false;
+    }
+    if ((contentMime == QLatin1String("application/zip") || contentMime == QLatin1String("application/x-zip-compressed")) && ngIsZipContainerMime(nameMime)) {
+        return false; // the name says which ZIP-based document/package it is
+    }
+    // a text type is only a guess: a README.md beginning with <h1> is not an HTML page, a .js beginning with a comment
+    // is not C. The name tells the text types apart; a PDF named .txt is not text at all, and is still caught below.
+    if (byName.inherits(QStringLiteral("text/plain")) && database.mimeTypeForName(contentMime).inherits(QStringLiteral("text/plain"))) {
+        return false;
+    }
+    if (nameMime.isEmpty() || nameMime == QLatin1String("application/octet-stream")) {
+        return true; // the name told nothing: whatever the contents say is more
+    }
+    const char *nameFamily = ngMimeFamily(nameMime);
+    const char *contentFamily = ngMimeFamily(contentMime);
+    return nameFamily && contentFamily && qstrcmp(nameFamily, contentFamily) != 0;
+}
+
+NgKind ngKindFor(const QString &name, bool isDir, const QString &mime)
 {
     auto kind = [](const QString &sigla, NgKind::Category category) {
         // a few types have a colour everybody knows them by, whatever their category: PDF red, slides orange, RPM crimson
@@ -2113,32 +2480,92 @@ NgKind ngKindFor(const QString &name, bool isDir)
                                                              {QStringLiteral(".tar.xz"), QStringLiteral("TXZ")},
                                                              {QStringLiteral(".tar.bz2"), QStringLiteral("TBZ")},
                                                              {QStringLiteral(".tar.zst"), QStringLiteral("TZST")}};
+    // the name's own label and its category, found once: the MIME type may overrule the category, and the label too
+    // where the name lies about what the file holds
+    QString sigla;
+    QString ext;
+    NgKind::Category byName = NgKind::Other;
+    bool compoundName = false;
     for (const auto &entry : compound) {
         if (lower.endsWith(entry.first)) {
-            return kind(entry.second, NgKind::Archive);
+            sigla = entry.second;
+            byName = NgKind::Archive;
+            compoundName = true;
+            break;
         }
     }
-    const int dot = lower.lastIndexOf(QLatin1Char('.'));
-    const QString ext = (dot > 0 && dot < lower.size() - 1) ? lower.mid(dot + 1) : QString();
-    if (ext.isEmpty() || ext.size() > 5) {
+    if (sigla.isEmpty()) {
+        const int dot = lower.lastIndexOf(QLatin1Char('.'));
+        ext = (dot > 0 && dot < lower.size() - 1) ? lower.mid(dot + 1) : QString();
+        if (!ext.isEmpty() && ext.size() <= 5) {
+            sigla = ext.toUpper();
+            static const QSet<QString> images{"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico", "xcf", "kra"};
+            static const QSet<QString> documents{"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "epub", "ppt", "pptx", "odp", "msg", "eml"};
+            static const QSet<QString> sheets{"xls", "xlsx", "ods", "csv", "tsv"};
+            static const QSet<QString> archives{"zip", "gz", "tgz", "txz", "tbz", "tzst", "xz", "bz2", "7z", "rar", "tar", "zst"};
+            static const QSet<QString> medias{"mp3", "flac", "ogg", "wav", "m4a", "opus", "mp4", "mkv", "webm", "avi", "mov"};
+            static const QSet<QString>
+                datas{"json", "xml", "yaml", "yml", "toml", "ini", "conf", "html", "css", "js", "mjs", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql", "log"};
+            static const QSet<QString> packages{"rpm", "deb", "exe", "msi", "iso", "img", "apk", "jar"};
+            byName = images.contains(ext) ? NgKind::Image
+                : documents.contains(ext) ? NgKind::Document
+                : sheets.contains(ext)    ? NgKind::Sheet
+                : archives.contains(ext)  ? NgKind::Archive
+                : medias.contains(ext)    ? NgKind::Media
+                : datas.contains(ext)     ? NgKind::Data
+                : packages.contains(ext)  ? NgKind::Package
+                                          : NgKind::Other;
+        }
+    }
+    // dolphin-ng: the type the file itself declares decides its kind when it is worth something (a name without an
+    // extension, or with one that lies, is then not "other"). The name gives the label where it does not lie (a .md
+    // stays MD, an archive stays TGZ); where the type says otherwise (a PDF named .txt) the badge tells what the file
+    // holds, not what it is called. "application/octet-stream" says only that nothing better was known.
+    if (!mime.isEmpty() && mime != QLatin1String("application/octet-stream")) {
+        const NgKind::Category byMime = ngMimeCategory(mime);
+        if (byMime != NgKind::Other) {
+            bool honest = false;
+            NgKind::Category category = byMime;
+            if (!sigla.isEmpty()) {
+                const char *label = ngMimeTableLabel(mime);
+                if (label && sigla == QLatin1String(label)) {
+                    honest = true; // the type says exactly what the name says
+                } else if (compoundName) {
+                    // a .tar.gz keeps TGZ only when the file is a tar compressed the way its name says
+                    const char *family = ngMimeFamily(mime);
+                    const char *expected = sigla == QLatin1String("TGZ") ? "GZ"
+                        : sigla == QLatin1String("TXZ")                  ? "XZ"
+                        : sigla == QLatin1String("TBZ")                  ? "BZ2"
+                                                                         : "ZST";
+                    honest = byMime == NgKind::Archive && family && qstrcmp(family, expected) == 0;
+                } else if (mime.startsWith(QLatin1String("text/"))) {
+                    // Text types look alike inside: the name is what tells a .rb from a .go, a .log from a .txt. A
+                    // document whose name is known and whose type is plain text is not what its name says any more.
+                    honest = byName == NgKind::Data || byName == NgKind::Sheet || ((byName == NgKind::Other || byName == NgKind::Document) && !label);
+                    if (mime == QLatin1String("text/plain")) {
+                        // "text/plain" is too weak to overrule a known data/sheet extension (a .conf or .csv is still
+                        // Data/Sheet), and an unknown extension keeps its own label instead of becoming TXT
+                        if (byName == NgKind::Data || byName == NgKind::Sheet) {
+                            category = byName;
+                        } else if (byName == NgKind::Other && !sigla.isEmpty()) {
+                            honest = true;
+                        }
+                    }
+                } else {
+                    // Outside the writing kinds the category says it: a picture named .doc is not a document — and
+                    // where the type names a format of its own, the name must be that format (a .jpg that is a PNG
+                    // is one no more). An extension the type does not know (.cr2) is more precise than the family;
+                    // known aliases (.yml -> YAML, .jpeg -> JPG) keep the extension as the label.
+                    honest = (byName == NgKind::Other && !label) || (byName == byMime && ngExtensionAgrees(ext, sigla, mime));
+                }
+            }
+            return kind(honest ? sigla : ngMimeSigla(mime), category);
+        }
+    }
+    if (sigla.isEmpty()) {
         return kind(QStringLiteral("FILE"), NgKind::Other);
     }
-    static const QSet<QString> images{"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico", "xcf", "kra"};
-    static const QSet<QString> documents{"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "epub", "ppt", "pptx", "odp", "msg", "eml"};
-    static const QSet<QString> sheets{"xls", "xlsx", "ods", "csv", "tsv"};
-    static const QSet<QString> archives{"zip", "gz", "tgz", "xz", "bz2", "7z", "rar", "tar", "zst"};
-    static const QSet<QString> medias{"mp3", "flac", "ogg", "wav", "m4a", "opus", "mp4", "mkv", "webm", "avi", "mov"};
-    static const QSet<QString> datas{"json", "xml", "yaml", "yml", "toml", "ini", "conf", "html", "css", "js", "ts", "py", "rs", "c", "cpp", "h", "sh", "sql", "log"};
-    static const QSet<QString> packages{"rpm", "deb", "exe", "msi", "iso", "img", "apk", "jar"};
-    const NgKind::Category category = images.contains(ext) ? NgKind::Image
-        : documents.contains(ext)                           ? NgKind::Document
-        : sheets.contains(ext)                              ? NgKind::Sheet
-        : archives.contains(ext)                            ? NgKind::Archive
-        : medias.contains(ext)                              ? NgKind::Media
-        : datas.contains(ext)                               ? NgKind::Data
-        : packages.contains(ext)                            ? NgKind::Package
-                                                            : NgKind::Other;
-    return kind(ext.toUpper(), category);
+    return kind(sigla, byName);
 }
 
 // dolphin-ng: "oggi", "ieri", "7 giorni fa", "2 anni fa"

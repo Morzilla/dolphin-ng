@@ -434,7 +434,7 @@ QHash<QByteArray, QVariant> KFileItemModel::data(int index) const
     if (index >= 0 && index < count()) {
         ItemData *data = m_itemData.at(index);
         if (data->values.isEmpty()) {
-            data->values = retrieveData(data->item, data->parent);
+            data->values = retrieveData(data->item, data->parent, data->ngContentMime);
         } else if (data->values.count() <= 2 && data->values.value("isExpanded").toBool()) {
             // Special case dealt by slotRefreshItems(), avoid losing the "isExpanded" and "expandedParentsCount" state when refreshing
             // slotRefreshItems() makes sure folders keep the "isExpanded" and "expandedParentsCount" while clearing the remaining values
@@ -442,7 +442,7 @@ QHash<QByteArray, QVariant> KFileItemModel::data(int index) const
             bool hasExpandedParentsCount = false;
             const int expandedParentsCount = data->values.value("expandedParentsCount").toInt(&hasExpandedParentsCount);
 
-            data->values = retrieveData(data->item, data->parent);
+            data->values = retrieveData(data->item, data->parent, data->ngContentMime);
             data->values.insert("isExpanded", true);
             if (hasExpandedParentsCount) {
                 data->values.insert("expandedParentsCount", expandedParentsCount);
@@ -794,6 +794,77 @@ KFileItem KFileItemModel::fileItem(const QUrl &url) const
     return KFileItem();
 }
 
+bool KFileItemModel::ngSetContentMimeType(int index, const QString &mime)
+{
+    if (index < 0 || index >= count() || mime.isEmpty()) {
+        return false;
+    }
+    ItemData *data = m_itemData.at(index);
+    if (mime == data->ngContentMime) {
+        return false;
+    }
+    // dolphin-ng: display only: the KFileItem keeps the type the listing gave it, so Open, Open With, archives and
+    // drag stay with what KDE knows; what the contents told lives beside it, in the role "ngMime" and the roles
+    // made from it (icon, Type, Content)
+    data->ngContentMime = mime;
+    QSet<QByteArray> changedRoles{sharedValue("ngMime")};
+    if (!data->values.isEmpty()) {
+        data->values.insert(sharedValue("ngMime"), mime);
+    }
+    if (m_sortRole == TypeRole || typeForRole(rawGroupRole()) == TypeRole) {
+        changedRoles.insert(roleForType(TypeRole)); // sorting or grouping by type must move it too
+    }
+    emitItemsChangedAndTriggerResorting(KItemRangeList() << KItemRange(index, 1), changedRoles);
+    if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+        ngScheduleFilterReapply();
+    }
+    // dolphin-ng: the view, the Information panel and the bar hear of the new type once the current turn is over
+    const KFileItem item = data->item;
+    QTimer::singleShot(0, this, [this, item] {
+        Q_EMIT fileItemsChanged({item});
+    });
+    return true;
+}
+
+void KFileItemModel::ngReapplyFilters()
+{
+    dispatchPendingItemsToInsert();
+    applyFilters();
+}
+
+void KFileItemModel::ngScheduleFilterReapply()
+{
+    if (m_ngFilterReapplyScheduled) {
+        return;
+    }
+    m_ngFilterReapplyScheduled = true;
+    // after the turn that changed the type: applyFilters() moves items in and out of the model and must not run
+    // while the roles updater is walking its indexes
+    QTimer::singleShot(0, this, [this] {
+        m_ngFilterReapplyScheduled = false;
+        if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+            ngReapplyFilters();
+        }
+    });
+}
+
+QString KFileItemModel::ngDisplayMime(int index) const
+{
+    if (index < 0 || index >= count()) {
+        return QString();
+    }
+    const ItemData *data = m_itemData.at(index);
+    if (!data->ngContentMime.isEmpty()) {
+        return data->ngContentMime;
+    }
+    return data->item.isMimeTypeKnown() ? data->item.mimetype() : QString();
+}
+
+QString KFileItemModel::ngDisplayMime(const QUrl &url) const
+{
+    return ngDisplayMime(index(url));
+}
+
 int KFileItemModel::index(const KFileItem &item) const
 {
     return index(item.url());
@@ -912,7 +983,7 @@ void KFileItemModel::setRoles(const QSet<QByteArray> &roles)
         // Update m_data with the changed requested roles
         const int maxIndex = count() - 1;
         for (int i = 0; i <= maxIndex; ++i) {
-            m_itemData[i]->values = retrieveData(m_itemData.at(i)->item, m_itemData.at(i)->parent);
+            m_itemData[i]->values = retrieveData(m_itemData.at(i)->item, m_itemData.at(i)->parent, m_itemData.at(i)->ngContentMime);
         }
 
         Q_EMIT itemsChanged(KItemRangeList() << KItemRange(0, count()), changedRoles);
@@ -1191,7 +1262,7 @@ void KFileItemModel::applyFilters()
     for (int index = m_itemData.count() - 1; index >= 0; --index) {
         ItemData *itemData = m_itemData.at(index);
 
-        if (m_filter.matches(itemData->item) || (itemShownBelow && itemShownBelow->parent == itemData)) {
+        if (m_filter.matches(itemData->item, itemData->ngContentMime) || (itemShownBelow && itemShownBelow->parent == itemData)) {
             // We could've entered here for two reasons:
             // 1. This item passes the filter itself
             // 2. This is an expanded folder that doesn't pass the filter but sees a filter-passing child just below
@@ -1221,7 +1292,7 @@ void KFileItemModel::applyFilters()
 
     QHash<KFileItem, ItemData *>::iterator it = m_filteredItems.begin();
     while (it != m_filteredItems.end()) {
-        if (m_filter.matches(it.key())) {
+        if (m_filter.matches(it.value()->item, it.value()->ngContentMime)) {
             newVisibleItems.append(it.value());
 
             // If this is a child of an expanded folder, we must make sure that its whole parental chain will also be shown.
@@ -1640,7 +1711,7 @@ void KFileItemModel::slotItemsAdded(const QUrl &directoryUrl, const KFileItemLis
         // before inserting them into the model and remember
         // the filtered items in m_filteredItems.
         for (ItemData *itemData : itemDataList) {
-            if (m_filter.matches(itemData->item)) {
+            if (m_filter.matches(itemData->item, itemData->ngContentMime)) {
                 m_pendingItemsToInsert.append(itemData);
                 if (itemData->parent) {
                     parentsToEnsureVisible.insert(itemData->parent);
@@ -1678,8 +1749,8 @@ int KFileItemModel::filterChildlessParents(KItemRangeList &removedItemRanges, co
         ItemData *itemAbove = itemRange.index - 1 >= 0 ? m_itemData.at(itemRange.index - 1) : nullptr;
         const ItemData *const itemBelow = itemRange.index + itemRange.count < m_itemData.count() ? m_itemData.at(itemRange.index + itemRange.count) : nullptr;
 
-        if (itemAbove && firstInRange->parent == itemAbove && !m_filter.matches(itemAbove->item) && (!itemBelow || itemBelow->parent != itemAbove)
-            && !parentsToEnsureVisible.contains(itemAbove)) {
+        if (itemAbove && firstInRange->parent == itemAbove && !m_filter.matches(itemAbove->item, itemAbove->ngContentMime)
+            && (!itemBelow || itemBelow->parent != itemAbove) && !parentsToEnsureVisible.contains(itemAbove)) {
             // The item above exists, is the parent, doesn't pass the filter, does not belong to parentsToEnsureVisible
             // and this deleted range covers all of its descendents, so none will be left.
             m_filteredItems.insert(itemAbove->item, itemAbove);
@@ -1805,11 +1876,18 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
         const int indexForItem = index(oldItem);
         const bool newItemMatchesFilter = m_filter.matches(newItem);
         if (indexForItem >= 0) {
-            m_itemData[indexForItem]->item = newItem;
+            ItemData *const itemData = m_itemData.at(indexForItem);
+            const bool hadContentOverride = !itemData->ngContentMime.isEmpty() && itemData->ngContentMime != oldItem.mimetype();
+            itemData->item = newItem;
+            itemData->ngContentMime.clear(); // dolphin-ng: the type read for the old version goes
+            if (hadContentOverride) {
+                // dolphin-ng: the description cached for the content type goes with it (retrieveData below puts
+                // the name type's back when the Type role is requested)
+                itemData->values.remove("type");
+            }
 
             // Keep old values as long as possible if they could not retrieved synchronously yet.
             // The update of the values will be done asynchronously by KFileItemModelRolesUpdater.
-            ItemData *const itemData = m_itemData.at(indexForItem);
             QHashIterator<QByteArray, QVariant> it(retrieveData(newItem, itemData->parent));
             while (it.hasNext()) {
                 it.next();
@@ -1841,6 +1919,7 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
             if (it != m_filteredItems.end()) {
                 ItemData *const itemData = it.value();
                 itemData->item = newItem;
+                itemData->ngContentMime.clear(); // dolphin-ng: the type read for the old version goes
 
                 // The data stored in 'values' might have changed. Therefore, we clear
                 // 'values' and re-populate it the next time it is requested via data(int).
@@ -2194,7 +2273,7 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         // in the QHash "values" for the sorting.
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
-                itemData->values = retrieveData(itemData->item, itemData->parent);
+                itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
             }
         }
         break;
@@ -2204,8 +2283,8 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
                 const KFileItem item = itemData->item;
-                if (item.isDir() || item.isMimeTypeKnown()) {
-                    itemData->values = retrieveData(itemData->item, itemData->parent);
+                if (item.isDir() || item.isMimeTypeKnown() || !itemData->ngContentMime.isEmpty()) {
+                    itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
                 }
             }
         }
@@ -2224,8 +2303,8 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
         for (ItemData *itemData : std::as_const(itemDataList)) {
             if (itemData->values.isEmpty()) {
                 const KFileItem &item = itemData->item;
-                if (item.isDir() || item.isMimeTypeKnown()) {
-                    itemData->values = retrieveData(itemData->item, itemData->parent);
+                if (item.isDir() || item.isMimeTypeKnown() || !itemData->ngContentMime.isEmpty()) {
+                    itemData->values = retrieveData(itemData->item, itemData->parent, itemData->ngContentMime);
                 }
             }
         }
@@ -2358,6 +2437,7 @@ KFileItemModel::RoleType KFileItemModel::typeForRole(const QByteArray &role) con
         roles.insert("isExpanded", IsExpandedRole);
         roles.insert("isExpandable", IsExpandableRole);
         roles.insert("expandedParentsCount", ExpandedParentsCountRole);
+        roles.insert("ngMime", NgMimeRole);
 
         Q_ASSERT(roles.count() == RolesCount);
     }
@@ -2385,6 +2465,7 @@ QByteArray KFileItemModel::roleForType(RoleType roleType) const
         roles.insert(IsExpandedRole, "isExpanded");
         roles.insert(IsExpandableRole, "isExpandable");
         roles.insert(ExpandedParentsCountRole, "expandedParentsCount");
+        roles.insert(NgMimeRole, "ngMime");
 
         Q_ASSERT(roles.count() == RolesCount);
     };
@@ -2392,13 +2473,16 @@ QByteArray KFileItemModel::roleForType(RoleType roleType) const
     return roles.value(roleType);
 }
 
-QHash<QByteArray, QVariant> KFileItemModel::retrieveData(const KFileItem &item, const ItemData *parent) const
+QHash<QByteArray, QVariant> KFileItemModel::retrieveData(const KFileItem &item, const ItemData *parent, const QString &ngContentMime) const
 {
     // It is important to insert only roles that are fast to retrieve. E.g.
     // KFileItem::iconName() can be very expensive if the MIME-type is unknown
     // and hence will be retrieved asynchronously by KFileItemModelRolesUpdater.
     QHash<QByteArray, QVariant> data;
     data.insert(sharedValue("url"), item.url());
+    // dolphin-ng: the MIME type shown: what the contents told when it won, else what the name gives (if known)
+    const QString ngDisplayMime = !ngContentMime.isEmpty() ? ngContentMime : (item.isMimeTypeKnown() ? item.mimetype() : QString());
+    data.insert(sharedValue("ngMime"), ngDisplayMime);
 
     const bool isDir = item.isDir();
     if (m_requestRole[IsDirRole] && isDir) {
@@ -2536,7 +2620,18 @@ QHash<QByteArray, QVariant> KFileItemModel::retrieveData(const KFileItem &item, 
         }
     }
 
-    if (item.isMimeTypeKnown()) {
+    if (!ngContentMime.isEmpty()) {
+        // dolphin-ng: a content type won for display only: its icon and description are shown, while the KFileItem
+        // keeps the name's
+        const QString iconName = ngMimeIconName(ngDisplayMime);
+        if (!iconName.isEmpty()) {
+            data.insert(sharedValue("iconName"), iconName);
+        }
+
+        if (m_requestRole[TypeRole] || ngContentMime != item.mimetype()) {
+            data.insert(sharedValue("type"), ngMimeComment(ngDisplayMime));
+        }
+    } else if (item.isMimeTypeKnown()) {
         QString iconName = item.iconName();
         if (!QIcon::hasThemeIcon(iconName)) {
             QMimeType mimeType = QMimeDatabase().mimeTypeForName(item.mimetype());

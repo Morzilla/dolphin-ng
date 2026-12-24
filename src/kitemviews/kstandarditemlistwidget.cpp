@@ -2586,6 +2586,8 @@ void KStandardItemListWidget::updatePixmapCache()
 
 void KStandardItemListWidget::updateTextsCache()
 {
+    m_ngKindTint = QColor();
+    m_ngCardMime.clear();
     QTextOption textOption;
     switch (m_layout) {
     case IconsLayout:
@@ -3141,7 +3143,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 if (auto *fileModel = qobject_cast<KFileItemModel *>(fileView->model())) {
                     const KFileItem fileItem = fileModel->fileItem(index());
                     if (!fileItem.isNull() && fileItem.isLocalFile()) {
-                        rowActions = ngQuickActionsFor(fileItem.localPath(), fileItem.mimetype());
+                        rowActions = ngQuickActionsFor(fileItem.localPath(), fileModel->ngDisplayMime(index()), fileItem.mimetype());
                     }
                 }
             }
@@ -3160,9 +3162,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         }
 
         if (noIcons) {
-            const NgKind kind = ngKindFor(values.value("text").toString(), isDir);
+            const NgKind kind = ngKindFor(values.value("text").toString(), isDir, values.value("ngMime").toString());
             m_ngSigla = kind.sigla;
             m_ngTint = kind.tint;
+            m_ngKindTint = kind.tint;
             m_ngCategory = int(kind.category);
             const QString iconName = values.value("iconName").toString();
             const int iconSide = qMax(16, qRound(widgetHeight * 0.62));
@@ -3303,7 +3306,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                     if (auto *fileModel = qobject_cast<KFileItemModel *>(fileView->model())) {
                         const KFileItem fileItem = fileModel->fileItem(index());
                         if (!fileItem.isNull()) {
-                            typeText = fileItem.mimeComment();
+                            const QString displayMime = fileModel->ngDisplayMime(index());
+                            const bool contentWon = !displayMime.isEmpty() && displayMime != fileItem.mimetype();
+                            // (the description was resolved by the roles updater: no QMimeDatabase while laying out)
+                            typeText = contentWon ? values.value("type").toString() : fileItem.mimeComment();
                         }
                     }
                 }
@@ -4526,9 +4532,12 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     const bool isDir = values.value("isDir").toBool();
     const qlonglong bytes = values.value("size").toLongLong();
     const QString name = values.value("text").toString();
-    const NgKind kind = ngKindFor(name, isDir);
+    const QString displayMime = values.value("ngMime").toString();
+    m_ngCardMime = displayMime;
+    const NgKind kind = ngKindFor(name, isDir, displayMime);
     m_ngSigla = kind.sigla;
     m_ngCategory = int(kind.category);
+    m_ngKindTint = kind.tint;
     const bool darkScheme = ngIsDark(option.palette);
     m_ngCardPreview = !values.value("iconPixmap").value<QPixmap>().isNull();
     QColor iconColor;
@@ -4630,9 +4639,18 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     modified = fileItem.time(KFileItem::ModificationTime);
                 }
                 if (fileItem.isLocalFile()) {
-                    quickActions = ngQuickActionsFor(fileItem.localPath(), fileItem.mimetype());
+                    quickActions = ngQuickActionsFor(fileItem.localPath(), displayMime, fileItem.mimetype());
                 }
-                kindWords = fileItem.isDir() ? ngTr("Folder", "Cartella") : fileItem.mimeComment();
+                const bool contentWon = !displayMime.isEmpty() && displayMime != fileItem.mimetype();
+                const QString cachedType = values.value("type").toString();
+                if (fileItem.isDir()) {
+                    kindWords = ngTr("Folder", "Cartella");
+                } else if (contentWon && !cachedType.isEmpty()) {
+                    kindWords = cachedType; // (resolved by the roles updater, not while painting)
+                } else {
+                    kindWords = fileItem.mimeComment();
+                }
+                // the program icon follows the KDE association (what Open launches), not the display type
                 cardMime = fileItem.isDir() ? QString() : fileItem.mimetype();
                 m_ngTagsPath = fileItem.isLocalFile() ? fileItem.localPath() : QString();
                 if (look != NgCardStyle::Dossier) {
@@ -4655,7 +4673,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     // what the Dossier tells beyond the dates: read in the background, the card is laid out again then
                     const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
                     m_ngFactsPath = fileItem.localPath();
-                    facts = NgFacts::instance()->facts(m_ngFactsPath, fileItem.mimetype(), fileItem.isDir(), newest, fileItem.isDir() ? 0 : qint64(fileItem.size()));
+                    facts = NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, fileItem.isDir(), newest, fileItem.isDir() ? 0 : qint64(fileItem.size()));
                     if (!facts && !m_ngFactsHooked) {
                         m_ngFactsHooked = true;
                         connect(NgFacts::instance(), &NgFacts::ready, this, [this](const QString &path) {
@@ -4672,7 +4690,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     // attribute is read here: this runs for every card in view, also on a slow mount)
                     const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
                     m_ngFactsPath = fileItem.localPath();
-                    const NgFileFacts *made = NgFacts::instance()->facts(m_ngFactsPath, fileItem.mimetype(), false, newest, qint64(fileItem.size()));
+                    const NgFileFacts *made = NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, false, newest, qint64(fileItem.size()));
                     if (!made && !m_ngFactsHooked) {
                         m_ngFactsHooked = true;
                         connect(NgFacts::instance(), &NgFacts::ready, this, [this](const QString &path) {
@@ -4702,7 +4720,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     // its other facts; the card is drawn again when they come)
                     const qint64 newest = qMax(fileItem.time(KFileItem::ModificationTime).toSecsSinceEpoch(), values.value("ngNewest").toLongLong());
                     m_ngFactsPath = fileItem.localPath();
-                    const NgFileFacts *inside = facts ? facts : NgFacts::instance()->facts(m_ngFactsPath, fileItem.mimetype(), true, newest, 0);
+                    const NgFileFacts *inside = facts ? facts : NgFacts::instance()->facts(m_ngFactsPath, displayMime.isEmpty() ? fileItem.mimetype() : displayMime, true, newest, 0);
                     if (inside) {
                         for (const auto &tag : inside->innerTags) {
                             m_ngCardInnerTags.append(tag.first);
@@ -5498,15 +5516,15 @@ void KStandardItemListWidget::paintNgBandTile(QPainter *painter, bool dark)
     const qreal foot = qRound(qBound(15.0, base.height() * 1.25, tile.height() * 0.42));
     // the colour of the kind itself (PDF red, sheets green...), not the icon's: with a one-colour icon theme the tint of
     // the card is a grey, and the type's colour is there to tell the types apart
-    const QColor own = ngKindFor(data().value("text").toString(), false).tint;
+    const QColor own = m_ngKindTint;
     const QColor tint = own.hslHueF() >= 0 && own.hslSaturationF() > 0.08 ? own : m_ngTint;
     const bool coloured = tint.hslHueF() >= 0 && tint.hslSaturationF() > 0.08;
     // the type in a pill of the kind's own full colour (as its program's icon: PDF red, Word blue...), written in white
     // (2026-12-18, he asked: the pale pill with deep writing read washed out)
     Q_UNUSED(coloured)
-    const QColor pill = ngKindPillColour(ngKindFor(data().value("text").toString(), m_ngCategory == int(NgKind::Folder)));
+    const QColor pill = ngKindPillColour(ngKindFor(data().value("text").toString(), m_ngCategory == int(NgKind::Folder), m_ngCardMime));
     const QColor typeInk(255, 255, 255);
-    const QString mime = data().value("mimetype").toString();
+    const QString mime = m_ngCardMime;
     const bool shot = m_ngCategory == int(NgKind::Image) || m_ngCategory == int(NgKind::Media) || mime.startsWith(QLatin1String("video/"));
 
     // what is in the tile, drawn apart: the glass needs the part under it
@@ -5645,7 +5663,7 @@ void KStandardItemListWidget::paintNgPreviewObject(QPainter *painter, const QRec
         return QFontMetricsF(typeFont).horizontalAdvance(m_ngSigla) + 10 + QFontMetricsF(sizeFont).horizontalAdvance(m_ngInfoSize) + 14;
     };
     const QString name = data().value("text").toString();
-    const QString mime = data().value("mimetype").toString();
+    const QString mime = m_ngCardMime;
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
 

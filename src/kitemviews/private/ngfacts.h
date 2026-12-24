@@ -98,14 +98,17 @@ Q_SIGNALS:
 
 private:
     explicit NgFacts(QObject *parent = nullptr);
-    void store(const QString &path, qint64 modified, qint64 size, const NgFileFacts &facts);
+    void store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts);
 
     struct Entry {
+        QString path;
+        QString mime; // the type the facts were read as (a content type and the name's differ)
         qint64 modified = 0;
         qint64 size = 0;
         bool pending = true;
         NgFileFacts facts;
     };
+    // keyed by path and type, so one interpretation's result never stands in for another's
     QHash<QString, Entry> m_cache;
     QThreadPool m_pool;
 };

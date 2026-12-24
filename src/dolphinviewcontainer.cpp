@@ -354,11 +354,13 @@ public:
     // 2026-12-15). It takes neither the pointer nor the focus. On Wayland such a window is placed by the compositor
     // at every move, relative to Dolphin's: tried on KWin 6.8.4, it moves and leaves its parent.
     // CARDS_QUICKVIEW_WINDOW=inside keeps it a part of the view, as it was.
-    explicit NgQuickView(QWidget *host)
-        : QWidget(host, ngSetting("CARDS_QUICKVIEW_WINDOW").toLower() == QLatin1String("inside")
-                            ? Qt::Widget
-                            : Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus)
+    explicit NgQuickView(DolphinView *view, QWidget *host)
+        : QWidget(host,
+                  ngSetting("CARDS_QUICKVIEW_WINDOW").toLower() == QLatin1String("inside")
+                      ? Qt::Widget
+                      : Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus)
         , m_host(host)
+        , m_view(view)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_NoSystemBackground);
@@ -408,7 +410,7 @@ public:
         const QSize limit(qMin(560, m_host->width() - 40), qMin(480, m_host->height() - 40));
         const qreal dpr = devicePixelRatioF();
         stopMotion();
-        const QString mime = item.mimetype();
+        const QString mime = mimeOf(item);
         if (mime == QLatin1String("image/gif") || mime == QLatin1String("image/apng") || mime == QLatin1String("image/webp")) {
             // animated pictures play
             m_movie = new QMovie(item.localPath(), QByteArray(), this);
@@ -630,7 +632,14 @@ protected:
     }
 
 private:
+    QString mimeOf(const KFileItem &item) const
+    {
+        const QString mime = m_view ? m_view->ngDisplayMime(item) : QString();
+        return !mime.isEmpty() ? mime : (item.isMimeTypeKnown() ? item.mimetype() : QString());
+    }
+
     QWidget *m_host;
+    DolphinView *m_view;
     QUrl m_url;
     QTimer m_watch;
     QRect m_anchor;
@@ -2896,9 +2905,9 @@ private:
         m_total = items.count();
         if (m_total <= 4000) { // asking thousands of files for their type would stall the window
             for (const KFileItem &item : items) {
-                const NgKind::Category category = ngKindFor(item.text(), item.isDir()).category;
+                const QString mimeType = m_view->ngDisplayMime(item);
+                const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
                 ++m_counts[category];
-                const QString mimeType = item.mimetype();
                 if (!m_mimeTypes[category].contains(mimeType)) {
                     m_mimeTypes[category].append(mimeType);
                 }
@@ -3366,7 +3375,7 @@ public:
         m_hiddenAt.invalidate();
         showFor(item, rowRect);
         m_hover = true;
-        m_audio->setMuted(m_item.mimetype().startsWith(QLatin1String("video/"))); // a video opened by passing by stays quiet
+        m_audio->setMuted(mimeOf(m_item).startsWith(QLatin1String("video/"))); // a video opened by passing by stays quiet
         updateVideoBar();
     }
 
@@ -3570,9 +3579,24 @@ protected:
 private:
     enum Kind { Picture, Animation, Video, Audio, Text, Folder, Other };
 
+    QString mimeOf(const KFileItem &item) const
+    {
+        const QString mime = m_view ? m_view->ngDisplayMime(item) : QString();
+        return !mime.isEmpty() ? mime : (item.isMimeTypeKnown() ? item.mimetype() : QString());
+    }
+
+    // dolphin-ng: the type icon is the content type's only when the model stored one that won; otherwise the item
+    // keeps its own icon (a desktop file, a folder without a local path)
+    QString typeIconName(const KFileItem &item) const
+    {
+        const QString contentMime = m_view ? m_view->ngDisplayMime(item.url()) : QString();
+        const QString kdeMime = item.isMimeTypeKnown() ? item.mimetype() : QString();
+        return !contentMime.isEmpty() && contentMime != kdeMime ? ngMimeIconName(contentMime) : item.iconName();
+    }
+
     Kind kindOf(const KFileItem &item) const
     {
-        const QString mime = item.mimetype();
+        const QString mime = mimeOf(item);
         if (item.isDir()) {
             return Folder;
         }
@@ -3701,7 +3725,8 @@ private:
             label->setObjectName(QStringLiteral("metaChip"));
             m_metaFlow->addWidget(label);
         };
-        chip(m_item.mimeComment());
+        const QString mime = mimeOf(m_item);
+        chip(mime.isEmpty() ? m_item.mimeComment() : ngMimeComment(mime));
         if (!m_item.isDir()) {
             chip(KIO::convertSize(m_item.size()));
         }
@@ -3779,7 +3804,8 @@ private:
         const QFileInfo info(path);
         const QString base = info.completeBaseName();
         const QString suffix = info.suffix();
-        const QString mime = m_item.mimetype();
+        const QString mime = mimeOf(m_item);
+        const QString kdeMime = m_item.isMimeTypeKnown() ? m_item.mimetype() : QString();
         const bool isImage = mime.startsWith(QLatin1String("image/")) && !mime.contains(QLatin1String("svg"));
         static const QSet<QString> archives{QStringLiteral("application/zip"),
                                             QStringLiteral("application/x-tar"),
@@ -3794,6 +3820,18 @@ private:
                                             QStringLiteral("application/x-bzip"),
                                             QStringLiteral("application/x-xz"),
                                             QStringLiteral("application/zstd")};
+        // dolphin-ng: extraction is an archive operation, so it follows the KDE type (not a display content type)
+        if (archives.contains(kdeMime)) {
+            addTypeButton(ngTr("Extract here into a subfolder", "Estrai qui in sottocartella"), [this, path] {
+                if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
+                    run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
+                } else {
+                    const QString folder = QFileInfo(path).completeBaseName();
+                    QDir(QFileInfo(path).absolutePath()).mkdir(folder);
+                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), folder});
+                }
+            });
+        }
         if (isImage) {
             addTypeMenu(ngTr("Resize…", "Ridimensiona…"),
                         QStringLiteral("magick"),
@@ -3815,16 +3853,6 @@ private:
                     run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
                 });
             }
-        } else if (archives.contains(mime)) {
-            addTypeButton(ngTr("Extract here into a subfolder", "Estrai qui in sottocartella"), [this, path] {
-                if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
-                    run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
-                } else {
-                    const QString folder = QFileInfo(path).completeBaseName();
-                    QDir(QFileInfo(path).absolutePath()).mkdir(folder);
-                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), folder});
-                }
-            });
         } else if (mime == QLatin1String("application/pdf")) {
             addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path, base] {
                 run(QStringLiteral("pdftotext"), {QStringLiteral("-layout"), path, QStringLiteral("%1.txt").arg(base)});
@@ -3941,6 +3969,8 @@ private:
 
     void fillPreview()
     {
+        // every rebuild is a new generation: a render started for an older type (or item) must not land here
+        const int generation = ++m_previewGeneration;
         m_kind = kindOf(m_item);
         m_stack->setCurrentWidget(m_preview);
         m_preview->setPixmap(QPixmap());
@@ -3978,7 +4008,8 @@ private:
 
         if ((m_kind == Video || m_kind == Audio) && !path.isEmpty()) {
             m_stack->setCurrentWidget(m_image);
-            m_image->setPlainPixmap(m_kind == Audio ? QIcon::fromTheme(m_item.iconName()).pixmap(40, 40) : QPixmap());
+            const QString iconName = typeIconName(m_item);
+            m_image->setPlainPixmap(m_kind == Audio ? QIcon::fromTheme(iconName).pixmap(40, 40) : QPixmap());
             m_player->setSource(QUrl::fromLocalFile(path));
             m_player->play();
             updateVideoBar();
@@ -3994,7 +4025,8 @@ private:
             QPixmap canvas(640, 420);
             canvas.fill(Qt::transparent);
             QPainter iconPainter(&canvas);
-            QIcon::fromTheme(m_item.iconName()).paint(&iconPainter, QRect((canvas.width() - 144) / 2, (canvas.height() - 144) / 2, 144, 144));
+            const QString iconName = typeIconName(m_item);
+            QIcon::fromTheme(iconName).paint(&iconPainter, QRect((canvas.width() - 144) / 2, (canvas.height() - 144) / 2, 144, 144));
             iconPainter.end();
             m_image->setPlainPixmap(canvas);
         }
@@ -4016,21 +4048,21 @@ private:
         }
         KIO::PreviewJob *job = KIO::filePreview(KFileItemList{m_item}, QSize(1024, 640));
         job->setIgnoreMaximumSize(m_item.isLocalFile());
-        connect(job, &KIO::PreviewJob::gotPreview, this, [this, url](const KFileItem &, const QPixmap &pixmap) {
-            if (isVisible() && m_item.url() == url && !pixmap.isNull() && !m_fullPicture) {
+        connect(job, &KIO::PreviewJob::gotPreview, this, [this, url, generation](const KFileItem &, const QPixmap &pixmap) {
+            if (isVisible() && m_item.url() == url && generation == m_previewGeneration && !pixmap.isNull() && !m_fullPicture) {
                 m_image->setPixmap(pixmap);
             }
         });
         m_fullPicture = false;
-        if (!path.isEmpty() && m_item.mimetype() == QLatin1String("application/pdf")) {
+        if (!path.isEmpty() && mimeOf(m_item) == QLatin1String("application/pdf")) {
             // a PDF thumbnail is too coarse to zoom into: render the first page properly with pdftoppm (poppler-utils)
             static const QString pdftoppm = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
             if (!pdftoppm.isEmpty()) {
                 auto *dir = new QTemporaryDir();
                 auto *process = new QProcess(this);
                 const QString base = dir->filePath(QStringLiteral("page"));
-                connect(process, &QProcess::finished, this, [this, url, process, dir, base](int exitCode) {
-                    if (exitCode == 0 && isVisible() && m_item.url() == url) {
+                connect(process, &QProcess::finished, this, [this, url, process, dir, base, generation](int exitCode) {
+                    if (exitCode == 0 && isVisible() && m_item.url() == url && generation == m_previewGeneration) {
                         const QPixmap page(base + QStringLiteral(".png"));
                         if (!page.isNull()) {
                             m_fullPicture = true;
@@ -4044,8 +4076,8 @@ private:
             }
         }
         if (m_kind == Picture && !path.isEmpty() && m_item.size() < 80 * 1024 * 1024) {
-            QTimer::singleShot(150, this, [this, url, path] {
-                if (!isVisible() || m_item.url() != url) {
+            QTimer::singleShot(150, this, [this, url, path, generation] {
+                if (!isVisible() || m_item.url() != url || generation != m_previewGeneration) {
                     return;
                 }
                 QImageReader reader(path);
@@ -4067,6 +4099,7 @@ private:
     KFileItem m_item;
     QRect m_rowRect;
     Kind m_kind = Other;
+    int m_previewGeneration = 0; // grows with each fillPreview(): older renders are stale
     QSize m_mediaSize;
     QWidget *m_art;
     QLabel *m_preview;
@@ -4222,8 +4255,8 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
         };
         connect(m_view, &DolphinView::ngPreviewRequested, this, [this, holder, card](const KFileItem &item, const QRect &rowRect) {
             // in the cards view the eye of a picture opens the lightbox: the picture alone, large
-            if (m_view->viewMode() == DolphinView::CardsView && !item.isDir() && item.isLocalFile() && item.mimetype().startsWith(QLatin1String("image/"))
-                && ngSetting("CARDS_LIGHTBOX").toLower() != QLatin1String("off")) {
+            if (m_view->viewMode() == DolphinView::CardsView && !item.isDir() && item.isLocalFile()
+                && m_view->ngDisplayMime(item).startsWith(QLatin1String("image/")) && ngSetting("CARDS_LIGHTBOX").toLower() != QLatin1String("off")) {
                 if (*holder) {
                     (*holder)->hide();
                 }
@@ -4245,7 +4278,7 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
                 (*holder)->hide();
             }
         });
-        auto *quickView = new NgQuickView(this);
+        auto *quickView = new NgQuickView(m_view, this);
         connect(m_view, &DolphinView::ngQuickViewRequested, quickView, [quickView, holder](const KFileItem &item, const QRect &itemRect) {
             if (!*holder || !(*holder)->isVisible()) {
                 quickView->showFor(item, itemRect);
@@ -5326,21 +5359,36 @@ public:
         m_close->setCursor(Qt::PointingHandCursor);
         m_close->setStyleSheet(QStringLiteral("QToolButton { color: white; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 16px; font-size: 15px; } QToolButton:hover { background: rgba(255, 255, 255, 0.24); }"));
         connect(m_close, &QToolButton::clicked, this, &QWidget::close);
+        // dolphin-ng: a tab closed while its lightbox is open closes the lightbox too (its view is gone)
+        connect(view, &QObject::destroyed, this, [this] {
+            close();
+        });
         window()->installEventFilter(this);
     }
 
     void open(const KFileItem &item)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         m_pictures.clear();
+        m_pictureMimes.clear();
         const KFileItemList items = m_view->items();
         for (const KFileItem &candidate : items) {
-            if (!candidate.isDir() && candidate.isLocalFile() && candidate.mimetype().startsWith(QLatin1String("image/"))) {
+            if (candidate.isDir() || !candidate.isLocalFile()) {
+                continue;
+            }
+            const QString mime = m_view->ngDisplayMime(candidate);
+            if (mime.startsWith(QLatin1String("image/"))) {
                 m_pictures.append(candidate);
+                m_pictureMimes.insert(candidate.url(), mime);
             }
         }
         m_current = qMax(0, m_pictures.indexOf(item));
         if (m_pictures.isEmpty()) {
             m_pictures.append(item);
+            m_pictureMimes.insert(item.url(), m_view->ngDisplayMime(item));
         }
         place();
         show();
@@ -5362,7 +5410,8 @@ protected:
     {
         const KFileItem item = m_pictures.at(m_current);
         const QString path = item.localPath();
-        const QString mime = item.mimetype();
+        // (the type shown was cached when the lightbox opened: navigating after the view is gone must not touch it)
+        const QString mime = m_pictureMimes.value(item.url(), item.mimetype());
         m_image->stopMovie();
         if (mime == QLatin1String("image/gif") || mime == QLatin1String("image/apng") || mime == QLatin1String("image/webp")) {
             m_image->setMovie(path);
@@ -5381,6 +5430,10 @@ protected:
     }
     void step(int by)
     {
+        if (!m_view) {
+            close();
+            return;
+        }
         if (m_pictures.count() > 1) {
             m_current = (m_current + by + m_pictures.count()) % m_pictures.count();
             load();
@@ -5427,11 +5480,12 @@ protected:
     }
 
 private:
-    DolphinView *m_view;
+    QPointer<DolphinView> m_view;
     NgZoomImage *m_image;
     QLabel *m_caption;
     QToolButton *m_close;
     KFileItemList m_pictures;
+    QHash<QUrl, QString> m_pictureMimes; // the display type of each picture, read while the view was alive
     int m_current = 0;
 };
 

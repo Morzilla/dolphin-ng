@@ -440,8 +440,11 @@ DOLPHIN_EXPORT QList<NgActionInfo> ngCustomActions(); // all of them, read from 
 DOLPHIN_EXPORT QString ngActionsFolder(); // ~/.config/dolphin-ng/actions
 DOLPHIN_EXPORT bool ngWriteCustomAction(const NgActionInfo &action); // to <folder>/<id without "custom:">.desktop
 DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the cached lists are built again
-/** dolphin-ng: the quick actions of a local file, from its path and MIME type; empty for folders and unknown kinds. */
-DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime);
+/** dolphin-ng: the quick actions of a local file, from its path and MIME type; empty for folders and unknown kinds.
+ *  @p mime is the type shown (the content type when it won); @p appMime is the KDE type applications are asked by
+ *  (defaults to @p mime), so Open With and application shortcuts follow KDE's type while content actions follow the
+ *  display type. */
+DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime = QString());
 
 /** dolphin-ng: what replaces the icon — a short type abbreviation, the colour and the category of the file. */
 struct NgKind {
@@ -450,11 +453,17 @@ struct NgKind {
     QColor tint;
     Category category;
 };
-DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir);
+DOLPHIN_EXPORT NgKind ngKindFor(const QString &name, bool isDir, const QString &mime = QString());
+// dolphin-ng: whether a type read from a file's contents says more than the one its name told
+DOLPHIN_EXPORT bool ngContentTypeWins(const QString &nameMime, const QString &contentMime);
 DOLPHIN_EXPORT QColor ngCategoryTint(NgKind::Category category);
 /** dolphin-ng: the colour of a kind's pill, full and close to its program's own (PDF red, Word blue, Excel green...),
  * deep enough for white writing on it (4.5:1 at least) */
 DOLPHIN_EXPORT QColor ngKindPillColour(const NgKind &kind);
+// dolphin-ng: what a displayed MIME type says to the user, without touching the KFileItem (whose type stays the one
+// the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
+DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
+DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
 class KItemListView;
 class QPropertyAnimation;
 

@@ -331,7 +331,9 @@ private:
     QString m_ngIconName; // type icon drawn, faint, before the abbreviation
     QPixmap m_ngIcon;
     bool m_ngIconFaded = false;
-    QColor m_ngTint; // colour of the file's category
+    QColor m_ngTint; // colour of the file's category (or of its icon)
+    QColor m_ngKindTint; // colour of the kind itself, before the icon may tint it (PDF red, sheets green...)
+    QString m_ngCardMime; // the type shown on the card (see KFileItemModel::ngDisplayMime)
     QByteArray m_ngDateRole; // the date role shown at the right edge, if any
     QString m_ngAgo; // "3 giorni fa", under the date
     QString m_ngCount; // folders: "20 elementi" under the size of the contents

@@ -334,6 +334,12 @@ void folderFacts(const QString &path, NgFileFacts *out)
     });
 }
 
+// the cache key of one interpretation of a file: its path and the type it is read as
+static QString ngFactsKey(const QString &path, const QString &mime)
+{
+    return path + QChar(0) + mime;
+}
+
 NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint64 size)
 {
     NgFileFacts out;
@@ -352,12 +358,17 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     }
 
     const QString name = QFileInfo(path).fileName();
-    const NgKind kind = ngKindFor(name, false);
+    const NgKind kind = ngKindFor(name, false, mime);
+    // dolphin-ng: a text type says only that the file is text, and every text type maps to a document: which kind of
+    // text it is (code, a log, a document) is what the name tells, so the contents are read by that. A type that is
+    // not text keeps its say (a PDF named .log is still read as a document).
+    const NgKind nameKind = ngKindFor(name, false);
+    const NgKind &howRead = mime.startsWith(QLatin1String("text/")) ? nameKind : kind;
     const bool image = mime.startsWith(QLatin1String("image/"));
     const bool video = mime.startsWith(QLatin1String("video/"));
     const bool audio = mime.startsWith(QLatin1String("audio/"));
-    const bool document = !image && !video && !audio && (kind.category == NgKind::Document || kind.category == NgKind::Sheet);
-    const bool text = !document && (mime.startsWith(QLatin1String("text/")) || kind.category == NgKind::Data);
+    const bool document = !image && !video && !audio && (howRead.category == NgKind::Document || howRead.category == NgKind::Sheet);
+    const bool text = !document && (mime.startsWith(QLatin1String("text/")) || howRead.category == NgKind::Data);
     auto add = [&out](const QString &value, const QString &word) {
         if (!value.isEmpty() && out.facts.count() < 3) {
             out.facts.append({value, word});
@@ -366,14 +377,20 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
 
     KFileMetaData::PropertyMultiMap props;
     QString plain;
-    if (image || video || audio || document) {
+    // dolphin-ng: the type can come from the contents, so a downloaded file can select an extractor or image reader
+    // the user did not open. Bound what is handed to them: only the classes above, and only up to a size that is
+    // reasonable for that class (a document is read for its text at most 64 MiB, media headers up to 512 MiB).
+    const qint64 bytes = size > 0 ? size : QFileInfo(path).size();
+    const qint64 maxExtract = image ? 128LL * 1024 * 1024 : (video || audio) ? 512LL * 1024 * 1024 : document ? 64LL * 1024 * 1024 : 0;
+    const bool canExtract = (image || video || audio || document) && bytes <= maxExtract;
+    if (canExtract) {
         // one extraction at a time: exiv2 (photos) and the XMP toolkit under it keep global state that is not safe to set up
         // or use from two threads at once, and the pool has two: two pictures read together crashed Dolphin
         static QMutex extracting;
         const QMutexLocker lock(&extracting);
         thread_local KFileMetaData::ExtractorCollection collection;
         // the text only of documents of a reasonable size: it is what the words are counted on
-        const bool wantText = document && size < 24 * 1024 * 1024;
+        const bool wantText = document && bytes < 24 * 1024 * 1024;
         KFileMetaData::SimpleExtractionResult result(path, mime,
                                                      wantText ? KFileMetaData::ExtractionResult::Flags(KFileMetaData::ExtractionResult::ExtractMetaData
                                                                                                       | KFileMetaData::ExtractionResult::ExtractPlainText)
@@ -394,7 +411,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
 
     if (image) {
         int width = prop(Property::Width).toInt(), height = prop(Property::Height).toInt();
-        if (width <= 0 || height <= 0) {
+        if ((width <= 0 || height <= 0) && canExtract) {
             const QSize pixels = QImageReader(path).size();
             width = pixels.width();
             height = pixels.height();
@@ -743,16 +760,21 @@ NgFacts *NgFacts::instance()
 
 void NgFacts::attributesChanged(const QString &path)
 {
-    auto it = m_cache.find(path);
-    if (it != m_cache.end() && !it->pending) {
-        m_cache.erase(it);
-    }
+    // every reading of the file goes, whatever type it was read as
+    auto forget = [this](const QString &key) {
+        for (auto it = m_cache.begin(); it != m_cache.end();) {
+            if (it->path == key && !it->pending) {
+                it = m_cache.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    };
+    forget(path);
     Q_EMIT changed(path);
     // (and its folder's, which tells the tags inside it; the folder's own date does not change with them)
     const QString folder = QFileInfo(path).absolutePath();
-    if (auto up = m_cache.find(folder); up != m_cache.end() && !up->pending) {
-        m_cache.erase(up);
-    }
+    forget(folder);
     Q_EMIT changed(folder);
 }
 
@@ -769,10 +791,12 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
     if (path.isEmpty()) {
         return nullptr;
     }
-    auto it = m_cache.find(path);
+    const QString key = ngFactsKey(path, mime);
+    auto it = m_cache.find(key);
     // (facts read at a time as recent as the one asked for, or more, still hold: a folder's card asks with the newest
     // date of what it holds, the Information panel with the folder's own, and with an exact match each asking threw the
-    // other's facts away and read the folder again, in a loop: the panel's "Changed last" flickered)
+    // other's facts away and read the folder again, in a loop: the panel's "Changed last" flickered; the key holds
+    // the type too, so a content type and the name's never share an answer)
     if (it != m_cache.end() && it->modified >= modified && it->size == size) {
         return it->pending ? nullptr : &it->facts;
     }
@@ -782,7 +806,9 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
             entry = entry->pending ? std::next(entry) : m_cache.erase(entry);
         }
     }
-    Entry &entry = m_cache[path];
+    Entry &entry = m_cache[key];
+    entry.path = path;
+    entry.mime = mime;
     entry.modified = modified;
     entry.size = size;
     entry.pending = true;
@@ -790,18 +816,18 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
         const NgFileFacts facts = readFacts(path, mime, isDir, size);
         QMetaObject::invokeMethod(
             this,
-            [this, path, modified, size, facts]() {
-                store(path, modified, size, facts);
+            [this, path, mime, modified, size, facts]() {
+                store(path, mime, modified, size, facts);
             },
             Qt::QueuedConnection);
     });
     return nullptr;
 }
 
-void NgFacts::store(const QString &path, qint64 modified, qint64 size, const NgFileFacts &facts)
+void NgFacts::store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts)
 {
-    auto it = m_cache.find(path);
-    if (it == m_cache.end() || it->modified != modified || it->size != size) {
+    auto it = m_cache.find(ngFactsKey(path, mime));
+    if (it == m_cache.end() || it->path != path || it->mime != mime || it->modified != modified || it->size != size) {
         return; // changed meanwhile: a newer read is on its way
     }
     it->pending = false;
