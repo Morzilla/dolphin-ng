@@ -29,7 +29,9 @@
 #include <QPixmapCache>
 #include <QHash>
 #include <QPointer>
+#include <QThread>
 #include <QTemporaryDir>
+#include <QUuid>
 #include <QtConcurrentRun>
 #include <atomic>
 #include <memory>
@@ -581,6 +583,7 @@ NgActivity *NgActivity::self()
 
 NgActivity::NgActivity()
 {
+    m_instanceNonce = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_timer.setInterval(60);
     connect(&m_timer, &QTimer::timeout, this, &NgActivity::tick);
     m_sweep.setInterval(1000);
@@ -595,7 +598,8 @@ NgActivity::NgActivity()
     auto *watcher = new QFileSystemWatcher(this);
     const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     watcher->addPath(runtime);
-    auto follow = [watcher, runtime, again] {
+    auto follow = [this, watcher, runtime, again] {
+        processPdfCancelRequests();
         const QStringList files = QDir(runtime).entryList({QStringLiteral("dolphin-ng-activity-*")}, QDir::Files);
         for (const QString &name : files) {
             const QString path = runtime + QLatin1Char('/') + name;
@@ -613,6 +617,114 @@ NgActivity::NgActivity()
 static QString ngActivityStateFile(qint64 owner)
 {
     return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/dolphin-ng-activity-%1").arg(owner);
+}
+
+#if defined(Q_OS_UNIX)
+// Process start time from /proc/<pid>/stat (field 22): distinguishes a reused PID from the Dolphin that wrote a record.
+static QString ngProcessStartStamp(qint64 pid)
+{
+    if (pid <= 0) {
+        return QString();
+    }
+    QFile file(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QString();
+    }
+    const QByteArray stat = file.readAll();
+    const int close = stat.lastIndexOf(')');
+    if (close < 0) {
+        return QString();
+    }
+    const QList<QByteArray> fields = stat.mid(close + 2).split(' ');
+    return fields.size() > 19 ? QString::fromLatin1(fields.at(19)) : QString();
+}
+#endif
+
+static QString ngPdfCancelPrefix()
+{
+    return QStringLiteral("dolphin-ng-cancel-");
+}
+
+bool NgActivity::requestRemotePdfCancel(const QUrl &url)
+{
+    if (!url.isValid()) {
+        return false;
+    }
+    const QString k = key(url);
+    const qint64 owner = m_remotePdfOwners.value(k, 0);
+    const quint64 requestId = m_remotePdfRequestIds.value(k, 0);
+    const QString nonce = m_remotePdfNonces.value(k);
+    if (owner <= 0 || requestId == 0 || nonce.isEmpty()) {
+        return false; // an older record has no identity to authenticate a request; never signal its pid blindly
+    }
+    if (::kill(static_cast<pid_t>(owner), 0) != 0) {
+        return false;
+    }
+#if defined(Q_OS_UNIX)
+    const QString recordedStart = m_remotePdfOwnerStarts.value(k);
+    if (!recordedStart.isEmpty() && ngProcessStartStamp(owner) != recordedStart) {
+        return false; // the PID was reused by another process: never address a cancel request to it
+    }
+#endif
+    const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (!QDir().mkpath(runtime)) {
+        return false;
+    }
+    const QString uuid = QUuid::createUuid().toString(QUuid::Id128);
+    const QString tempPath = runtime + QStringLiteral("/dolphin-ng-cancelreq-") + uuid;
+    QFile temp(tempPath);
+    if (!temp.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+        return false;
+    }
+    const QByteArray line = QStringList{QStringLiteral("cancel"), QString::number(owner), QString::number(requestId), nonce}.join(QLatin1Char('\t')).toUtf8()
+        + '\n';
+    if (temp.write(line) != line.size() || !temp.flush()) {
+        temp.close();
+        QFile::remove(tempPath);
+        return false;
+    }
+    temp.close();
+    const QString finalPath = runtime + QLatin1Char('/') + ngPdfCancelPrefix() + QString::number(owner) + QLatin1Char('-') + QString::number(requestId)
+        + QLatin1Char('-') + uuid;
+    if (!QFile::rename(tempPath, finalPath)) {
+        QFile::remove(tempPath);
+        return false;
+    }
+    return true;
+}
+
+void NgActivity::processPdfCancelRequests()
+{
+    const QDir dir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation));
+    const QStringList files = dir.entryList({ngPdfCancelPrefix() + QLatin1Char('*')}, QDir::Files);
+    for (const QString &name : files) {
+        QFile file(dir.filePath(name));
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QStringList fields = QString::fromUtf8(file.readAll()).trimmed().split(QLatin1Char('\t'));
+        file.close();
+        if (fields.size() < 4 || fields.at(0) != QLatin1String("cancel")) {
+            QFile::remove(file.fileName());
+            continue;
+        }
+        bool ownerOk = false, requestOk = false;
+        const qint64 owner = fields.at(1).toLongLong(&ownerOk);
+        const quint64 requestId = fields.at(2).toULongLong(&requestOk);
+        if (!ownerOk || !requestOk) {
+            QFile::remove(file.fileName());
+            continue;
+        }
+        if (owner == QCoreApplication::applicationPid()) {
+            if (fields.at(3) == m_instanceNonce && requestId > 0) {
+                cancelPdfRequest(requestId);
+            }
+            QFile::remove(file.fileName());
+        } else if (owner <= 0 || ::kill(static_cast<pid_t>(owner), 0) != 0
+                   || file.fileTime(QFileDevice::FileModificationTime).msecsTo(QDateTime::currentDateTime()) > 5 * 60 * 1000) {
+            QFile::remove(file.fileName()); // dead owner or stale request nobody consumed
+        }
+    }
 }
 
 void NgActivity::saveProcesses()
@@ -652,7 +764,15 @@ void NgActivity::saveProcesses()
                                  it.key(),
                                  m_entries.value(it.key()).text,
                                  m_programs.value(it.key(), QStringLiteral("pdftotext")),
-                                 QString::number(m_entries.value(it.key()).startedAt)};
+                                 QString::number(m_entries.value(it.key()).startedAt),
+                                 m_instanceNonce,
+                                 QString::number(requestId),
+#if defined(Q_OS_UNIX)
+                                 ngProcessStartStamp(QCoreApplication::applicationPid())
+#else
+                                 QString()
+#endif
+        };
         file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
     }
     // what the work has made so far, tied to its source: another Dolphin NG did not see those files appear
@@ -666,6 +786,7 @@ void NgActivity::saveProcesses()
 
 void NgActivity::loadProcesses()
 {
+    processPdfCancelRequests();
     // work started by a Dolphin that was closed (or by another window process) and still running
     const QDir dir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation));
     const QStringList files = dir.entryList({QStringLiteral("dolphin-ng-activity-*")}, QDir::Files);
@@ -682,7 +803,22 @@ void NgActivity::loadProcesses()
         }
         const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         file.close();
-        const bool ownerAlive = owner > 0 && ::kill(static_cast<pid_t>(owner), 0) == 0;
+        bool ownerAlive = owner > 0 && ::kill(static_cast<pid_t>(owner), 0) == 0;
+        QString recordedOwnerStart;
+        if (ownerAlive) {
+            for (const QString &line : lines) {
+                const QStringList probe = line.split(QLatin1Char('\t'));
+                if (probe.size() >= 11 && probe.at(0) == QLatin1String("pdf")) {
+                    recordedOwnerStart = probe.at(10);
+                    break;
+                }
+            }
+#if defined(Q_OS_UNIX)
+            if (!recordedOwnerStart.isEmpty() && ngProcessStartStamp(owner) != recordedOwnerStart) {
+                ownerAlive = false; // PID reused by an unrelated process
+            }
+#endif
+        }
         if (!ownerAlive) {
             QFile::remove(file.fileName()); // its Dolphin is gone: this one takes the list over
         }
@@ -706,17 +842,27 @@ void NgActivity::loadProcesses()
                 if (m_activePdfTasks.contains(k)) {
                     continue; // this Dolphin owns the file's work
                 }
+                const QString nonce = f.value(8);
+                quint64 requestId = f.value(9).toULongLong();
+                if (!requestId) {
+                    // (an older record: its history id still names the request, but it has no nonce to bind it)
+                    requestId = f.at(3).section(QLatin1Char('-'), -1).toULongLong();
+                }
                 seenPdfKeys.insert(k);
-                if (m_remotePdfOwners.value(k) == owner && m_remotePdfWorkerPids.value(k) == workerPid) {
+                if (m_remotePdfOwners.value(k) == owner && m_remotePdfWorkerPids.value(k) == workerPid
+                    && m_remotePdfRequestIds.value(k) == requestId && m_remotePdfNonces.value(k) == nonce) {
                     continue;
                 }
                 const QString label = f.at(5).isEmpty() ? ngTr("Extract the text", "Estrai il testo") : f.at(5);
                 m_remotePdfOwners.insert(k, owner);
                 m_remotePdfWorkerPids.insert(k, workerPid);
                 m_remotePdfUrls.insert(k, url);
+                m_remotePdfRequestIds.insert(k, requestId);
+                m_remotePdfNonces.insert(k, nonce);
+                m_remotePdfOwnerStarts.insert(k, f.value(10));
                 m_programs.insert(k, f.at(6).isEmpty() ? QStringLiteral("pdftotext") : f.at(6));
                 m_labels.insert(k, label);
-                set(url, -1, label);
+                set(url, -1, label, RemotePdfOwnerToken);
                 if (const qint64 started = f.at(7).toLongLong(); started > 0) {
                     m_entries[k].startedAt = started;
                 }
@@ -761,10 +907,14 @@ void NgActivity::loadProcesses()
         }
         const QUrl url = m_remotePdfUrls.take(k);
         m_remotePdfWorkerPids.remove(k);
+        m_remotePdfRequestIds.remove(k);
+        m_remotePdfNonces.remove(k);
+        m_remotePdfOwnerStarts.remove(k);
         m_programs.remove(k);
         m_labels.remove(k);
         m_stopped.remove(k);
         it = m_remotePdfOwners.erase(it);
+        removeOwnerView(url, RemotePdfOwnerToken);
         clearIfIdle(url);
         activityChanged = true;
         remoteEnded = true;
@@ -782,19 +932,124 @@ QString NgActivity::key(const QUrl &url)
     return url.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments).toString();
 }
 
-void NgActivity::set(const QUrl &url, int percent, const QString &text)
+void NgActivity::applyOwnerView(const QString &k)
+{
+    auto viewsIt = m_ownerViews.find(k);
+    if (viewsIt == m_ownerViews.end() || viewsIt->isEmpty()) {
+        m_entryOwners.remove(k);
+        m_ownerViews.remove(k);
+        return;
+    }
+    quint64 visible = 0;
+    qint64 newest = -1;
+    for (auto it = viewsIt->cbegin(); it != viewsIt->cend(); ++it) {
+        if (it.value().order > newest) {
+            newest = it.value().order;
+            visible = it.key();
+        }
+    }
+    m_entryOwners.insert(k, visible);
+    auto entryIt = m_entries.find(k);
+    if (entryIt == m_entries.end()) {
+        return;
+    }
+    const OwnerView &view = viewsIt->value(visible);
+    const int percent = qBound(-1, view.percent, 100);
+    if (entryIt->percent == percent && entryIt->text == view.text) {
+        return;
+    }
+    entryIt->percent = percent;
+    entryIt->text = view.text;
+    if (!m_timer.isActive()) {
+        m_timer.start();
+    }
+    Q_EMIT changed();
+}
+
+void NgActivity::removeOwnerView(const QUrl &url, quint64 token)
 {
     if (!url.isValid()) {
         return;
     }
-    Entry &e = m_entries[key(url)];
+    const QString k = key(url);
+    bool removed = false;
+    if (auto it = m_ownerViews.find(k); it != m_ownerViews.end()) {
+        if (it->remove(token) > 0) {
+            removed = true;
+        }
+        if (it->isEmpty()) {
+            m_ownerViews.erase(it);
+        }
+    }
+    if (removed) {
+        applyOwnerView(k);
+    }
+}
+
+void NgActivity::markStopping(const QString &k, quint64 token)
+{
+    auto viewsIt = m_ownerViews.find(k);
+    if (viewsIt != m_ownerViews.end()) {
+        if (auto view = viewsIt->find(token); view != viewsIt->end()) {
+            view->text = ngTr("Stopping…", "Annullamento…");
+            view->percent = -1;
+        }
+    }
+    auto entry = m_entries.find(k);
+    if (entry == m_entries.end()) {
+        return;
+    }
+    if (!m_entryOwners.contains(k) || m_entryOwners.value(k) == token || token == 0) {
+        entry->text = ngTr("Stopping…", "Annullamento…");
+        entry->percent = -1;
+        if (!m_timer.isActive()) {
+            m_timer.start();
+        }
+        Q_EMIT changed();
+    }
+}
+
+void NgActivity::dropEntry(const QString &k)
+{
+    m_entries.remove(k);
+    m_entryOwners.remove(k);
+    m_ownerViews.remove(k);
+}
+
+void NgActivity::set(const QUrl &url, int percent, const QString &text, quint64 ownerToken)
+{
+    if (!url.isValid()) {
+        return;
+    }
+    const QString k = key(url);
+    const int bounded = qBound(-1, percent, 100);
+    OwnerView view;
+    view.text = text;
+    view.percent = bounded;
+    view.order = ++m_ownerOrder;
+    m_ownerViews[k].insert(ownerToken, view);
+    m_entryOwners.insert(k, ownerToken);
+    auto it = m_entries.find(k);
+    if (it == m_entries.end()) {
+        Entry e;
+        e.percent = bounded;
+        e.text = text;
+        e.startedAt = QDateTime::currentMSecsSinceEpoch();
+        m_entries.insert(k, e);
+        if (!m_timer.isActive()) {
+            m_timer.start();
+        }
+        Q_EMIT changed();
+        return;
+    }
+    Entry &e = it.value();
     if (!e.startedAt) {
         e.startedAt = QDateTime::currentMSecsSinceEpoch();
     }
-    if (e.percent == percent && e.text == text) {
+    if (e.percent == bounded && e.text == text) {
         return;
     }
-    e.percent = qBound(-1, percent, 100);
+    e.percent = bounded;
     e.text = text;
     if (!m_timer.isActive()) {
         m_timer.start();
@@ -809,17 +1064,25 @@ void NgActivity::clear(const QUrl &url)
     bool saved = m_pids.remove(k);
     saved = m_taskPids.remove(k) || saved;
     m_activeProcessIds.remove(k);
+    m_activePdfTasks.remove(k);
     m_remotePdfOwners.remove(k);
     m_remotePdfWorkerPids.remove(k);
     m_remotePdfUrls.remove(k);
+    m_remotePdfRequestIds.remove(k);
+    m_remotePdfNonces.remove(k);
+    m_remotePdfOwnerStarts.remove(k);
     m_programs.remove(k);
     m_labels.remove(k);
     if (saved) {
         saveProcesses();
     }
-    if (m_entries.remove(k)) {
+    if (m_entries.contains(k)) {
+        dropEntry(k);
         parentDone(k);
         Q_EMIT changed();
+    } else {
+        m_entryOwners.remove(k);
+        m_ownerViews.remove(k);
     }
     // releasing a blocker may unblock queued work (PDF extraction or an ordinary quick action)
     QTimer::singleShot(0, this, &NgActivity::startWaiting);
@@ -979,7 +1242,7 @@ void NgActivity::sweepFamilies()
     // bubble until the 30 s were over. (Not in its first moments: a program may write a file, remove it and write it again)
     for (auto it = m_links.begin(); it != m_links.end();) {
         if (it->first.isLocalFile() && now - m_linkedAt.value(it.key(), now) > 2000 && !QFileInfo::exists(it->first.toLocalFile())) {
-            m_entries.remove(it.key());
+            dropEntry(it.key());
             m_pids.remove(it.key());
             m_linkedAt.remove(it.key());
             it = m_links.erase(it);
@@ -1034,7 +1297,7 @@ void NgActivity::sweepFamilies()
             m_idleSince.remove(parentKey);
             for (auto it = m_links.begin(); it != m_links.end();) {
                 if (key(it->second) == parentKey) {
-                    m_entries.remove(it.key());
+                    dropEntry(it.key());
                     m_linkedAt.remove(it.key());
                     it = m_links.erase(it);
                     removed = true;
@@ -1328,7 +1591,7 @@ void NgActivity::startWaiting()
             continue;
         }
         const Waiting job = m_queue.takeAt(i);
-        m_entries.remove(key(job.url)); // (its "queued" entry: the work starts with a fresh one)
+        dropEntry(key(job.url)); // (its "queued" entry: the work starts with a fresh one)
         if (!launch(job)) {
             // (nobody waits for the answer any more: the history says it did not start)
             Done failed;
@@ -1412,6 +1675,27 @@ QString ngPdfOutputName(const QString &base, int i)
     return stem + QStringLiteral(".txt");
 }
 
+bool ngValidPdfOutputName(const QString &name)
+{
+    return !name.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..") && !name.contains(QLatin1Char('/'))
+        && !name.contains(QLatin1Char('\\')) && !name.contains(QChar(0));
+}
+
+QString ngPdfOutputCandidateName(const QString &base, const QString &requestedName, int i)
+{
+    if (requestedName.isEmpty() || !ngValidPdfOutputName(requestedName)) {
+        return ngPdfOutputName(base, i);
+    }
+    if (i == 0) {
+        return requestedName;
+    }
+    const int dot = requestedName.lastIndexOf(QLatin1Char('.'));
+    const QString stem = dot > 0 ? requestedName.left(dot) : requestedName;
+    const QString ext = dot > 0 ? requestedName.mid(dot) : QString();
+    const QString suffix = i == 1 ? QStringLiteral(" (text)") : QStringLiteral(" (text %1)").arg(i);
+    return stem + suffix + ext;
+}
+
 struct NgPdfSourceIdentity {
     bool valid = false;
 #if defined(Q_OS_UNIX)
@@ -1461,6 +1745,9 @@ struct NgPdfTaskState {
     QString inputPath;
     QString folder;
     QString programPath;
+    QStringList pdfArguments;
+    QString pdfOutputName;
+    bool pdfArgumentsExplicit = false;
     QString tempPath;
     qint64 startedAt = 0;
     quint64 requestId = 0;
@@ -1473,6 +1760,9 @@ struct NgPdfTaskState {
     std::function<void(const QString &, const QString &)> done;
     bool finished = false;
     bool publishing = false;
+    bool stopRequested = false;
+    bool stopAsUser = true;
+    QString stopError;
     std::shared_ptr<std::atomic<bool>> publishCancel;
 };
 
@@ -1482,13 +1772,62 @@ struct NgPdfPublishInput {
     QString inputPath;
     QString folder;
     QString tempPath;
+    QString outputName;
     NgPdfSourceIdentity identity;
     std::shared_ptr<std::atomic<bool>> cancel;
+};
+
+struct NgPdfPublishedFile {
+    QString path;
+#if defined(Q_OS_UNIX)
+    int dirFd = -1;
+    QByteArray name;
+    dev_t fileDev = 0;
+    ino_t fileIno = 0;
+    ~NgPdfPublishedFile()
+    {
+        release();
+    }
+    void release()
+    {
+        if (dirFd >= 0) {
+            ::close(dirFd);
+            dirFd = -1;
+        }
+    }
+    bool rollback()
+    {
+        if (dirFd < 0 || name.isEmpty()) {
+            release();
+            return false;
+        }
+        // only the inode this publication created may be removed, through the directory handle it was made in:
+        // a replacement at the same name (or in a replacement parent folder) is never touched
+        struct stat current;
+        const bool removed = ::fstatat(dirFd, name.constData(), &current, AT_SYMLINK_NOFOLLOW) == 0 && current.st_dev == fileDev
+            && current.st_ino == fileIno && ::unlinkat(dirFd, name.constData(), 0) == 0;
+        release();
+        return removed;
+    }
+#else
+    bool rollback()
+    {
+        release();
+        if (path.isEmpty()) {
+            return false;
+        }
+        const bool removed = QFile::remove(path);
+        path.clear();
+        return removed;
+    }
+    void release() {}
+#endif
 };
 
 struct NgPdfPublishResult {
     NgPdfPublishFailure failure = NgPdfPublishFailure::None;
     QString path;
+    std::shared_ptr<NgPdfPublishedFile> owner; // unpublished/rolled back only through this identity
 };
 
 #if defined(Q_OS_UNIX)
@@ -1519,51 +1858,210 @@ NgPdfPublishResult ngPublishPdfTextUnix(const NgPdfPublishInput &input)
         struct stat fileStatus;
         return ::fstatat(dirFd, sourceName.constData(), &fileStatus, 0) == 0 && fileStatus.st_dev == input.identity.fileDev && fileStatus.st_ino == input.identity.fileIno;
     };
+    auto folderMatches = [&] {
+        struct stat dirNow;
+        return ::stat(QFile::encodeName(input.folder).constData(), &dirNow) == 0 && dirNow.st_dev == input.identity.dirDev && dirNow.st_ino == input.identity.dirIno;
+    };
     if (!sourceMatches()) {
         ::close(dirFd);
         result.failure = NgPdfPublishFailure::SourceChanged;
         return result;
     }
-    const QString base = inputInfo.completeBaseName().isEmpty() ? QStringLiteral("document") : inputInfo.completeBaseName();
-    for (int i = 0; i < 10000; ++i) {
-        if (cancelled()) {
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::Cancelled;
-            return result;
+    // unpublished text is written to a private temporary name in the same directory; only a complete, verified file is
+    // linked to a public name, atomically and without replacing an existing destination
+    static std::atomic<quint64> tempSeq{0};
+    QByteArray tempName;
+    int outFd = -1;
+    struct stat outStatus {};
+    bool outHasStatus = false;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        const QString temp = QStringLiteral(".dolphin-ng-publish-%1-%2").arg(QCoreApplication::applicationPid()).arg(++tempSeq);
+        const QByteArray bytes = QFile::encodeName(temp);
+        const int fd = ::openat(dirFd, bytes.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);
+        if (fd >= 0) {
+            tempName = bytes;
+            outFd = fd;
+            break;
         }
-        const QString name = ngPdfOutputName(base, i);
-        const QByteArray nameBytes = QFile::encodeName(name);
-        struct stat existing;
-        if (::fstatat(dirFd, nameBytes.constData(), &existing, AT_SYMLINK_NOFOLLOW) == 0) {
+        if (errno == EEXIST || errno == ELOOP) {
             continue;
         }
-        if (errno != ENOENT) {
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SaveFailed;
-            return result;
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
+        return result;
+    }
+    if (outFd < 0) {
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
+        return result;
+    }
+    if (::fstat(outFd, &outStatus) == 0) {
+        outHasStatus = true;
+    } else {
+        // without the descriptor's identity the temporary name cannot be removed safely: it may already be
+        // somebody else's file, so leave it rather than deleting an unverified path
+        ::close(outFd);
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
+        return result;
+    }
+    auto removeTempOwned = [&] {
+        if (!outHasStatus || tempName.isEmpty()) {
+            return;
         }
-        const int outFd = ::openat(dirFd, nameBytes.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);
-        if (outFd < 0) {
-            if (errno == EEXIST) {
-                continue;
+        struct stat current;
+        if (::fstatat(dirFd, tempName.constData(), &current, AT_SYMLINK_NOFOLLOW) == 0 && current.st_dev == outStatus.st_dev
+            && current.st_ino == outStatus.st_ino) {
+            ::unlinkat(dirFd, tempName.constData(), 0);
+        }
+    };
+    // the unpublished staging name is private (no group/other access) while the text is being written
+    const mode_t finalMode = outStatus.st_mode & 0777;
+    if (::fchmod(outFd, finalMode & 0700) != 0) {
+        removeTempOwned();
+        ::close(outFd);
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
+        return result;
+    }
+    bool ok = true;
+    bool wasCancelled = false;
+    const int inFd = ::open(QFile::encodeName(input.tempPath).constData(), O_RDONLY | O_CLOEXEC);
+    if (inFd < 0) {
+        ok = false;
+    } else {
+        char buffer[65536];
+        for (;;) {
+            if (cancelled()) {
+                wasCancelled = true;
+                break;
             }
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SaveFailed;
-            return result;
-        }
-        bool ok = true;
-        bool wasCancelled = false;
-        const int inFd = ::open(QFile::encodeName(input.tempPath).constData(), O_RDONLY | O_CLOEXEC);
-        if (inFd < 0) {
-            ok = false;
-        } else {
-            char buffer[65536];
-            for (;;) {
-                if (cancelled()) {
-                    wasCancelled = true;
+            const ssize_t got = ::read(inFd, buffer, sizeof(buffer));
+            if (got == 0) {
+                break;
+            }
+            if (got < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                ok = false;
+                break;
+            }
+            ssize_t written = 0;
+            while (written < got) {
+                const ssize_t put = ::write(outFd, buffer + written, static_cast<size_t>(got - written));
+                if (put < 0) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    ok = false;
                     break;
                 }
-                const ssize_t got = ::read(inFd, buffer, sizeof(buffer));
+                if (put == 0) {
+                    ok = false;
+                    break;
+                }
+                written += put;
+            }
+            if (!ok) {
+                break;
+            }
+        }
+        ::close(inFd);
+    }
+    auto failTemp = [&](NgPdfPublishFailure failure) {
+        if (outFd >= 0) {
+            ::close(outFd);
+            outFd = -1;
+        }
+        removeTempOwned();
+        ::close(dirFd);
+        result.failure = failure;
+        return result;
+    };
+    if (wasCancelled) {
+        return failTemp(NgPdfPublishFailure::Cancelled);
+    }
+    if (!ok) {
+        return failTemp(NgPdfPublishFailure::SaveFailed);
+    }
+    if (!sourceMatches()) {
+        return failTemp(NgPdfPublishFailure::SourceChanged);
+    }
+    if (cancelled()) {
+        return failTemp(NgPdfPublishFailure::Cancelled);
+    }
+    if (!folderMatches()) {
+        return failTemp(NgPdfPublishFailure::SourceChanged);
+    }
+    // complete text; keep the temporary file private (owner-only) while it is unpublished and link it atomically
+    // at a free name; the public mode is applied through the descriptor only after the non-replacing install
+    const QString base = inputInfo.completeBaseName().isEmpty() ? QStringLiteral("document") : inputInfo.completeBaseName();
+    QByteArray publishedBytes;
+    QString publishedName;
+    struct stat publishedStatus = outStatus;
+    for (int i = 0; i < 10000; ++i) {
+        if (cancelled()) {
+            return failTemp(NgPdfPublishFailure::Cancelled);
+        }
+        if (!sourceMatches()) {
+            return failTemp(NgPdfPublishFailure::SourceChanged);
+        }
+        if (!folderMatches()) {
+            return failTemp(NgPdfPublishFailure::SourceChanged);
+        }
+        const QString name = ngPdfOutputCandidateName(base, input.outputName, i);
+        if (!ngValidPdfOutputName(name)) {
+            continue;
+        }
+        const QByteArray nameBytes = QFile::encodeName(name);
+        if (::linkat(dirFd, tempName.constData(), dirFd, nameBytes.constData(), 0) == 0) {
+            publishedBytes = nameBytes;
+            publishedName = name;
+            publishedStatus = outStatus;
+            break;
+        }
+        const int linkErrno = errno;
+        if (linkErrno == EEXIST || linkErrno == ELOOP) {
+            continue;
+        }
+        if (linkErrno == EOPNOTSUPP || linkErrno == EPERM || linkErrno == ENOSYS || linkErrno == EXDEV) {
+            // Filesystems without hard links (vfat/exFAT, some FUSE mounts): copy the completed text into an
+            // exclusively created destination and remember its own inode for all later ownership checks.
+            const int srcFd = ::openat(dirFd, tempName.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+            if (srcFd < 0) {
+                return failTemp(NgPdfPublishFailure::SaveFailed);
+            }
+            const int dstFd = ::openat(dirFd, nameBytes.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+            if (dstFd < 0) {
+                const int dstErrno = errno;
+                ::close(srcFd);
+                if (dstErrno == EEXIST || dstErrno == ELOOP) {
+                    continue;
+                }
+                return failTemp(NgPdfPublishFailure::SaveFailed);
+            }
+            struct stat dstStatus {};
+            if (::fstat(dstFd, &dstStatus) != 0) {
+                ::close(dstFd);
+                ::close(srcFd);
+                return failTemp(NgPdfPublishFailure::SaveFailed);
+            }
+            auto removeDstOwned = [&] {
+                struct stat current;
+                if (::fstatat(dirFd, nameBytes.constData(), &current, AT_SYMLINK_NOFOLLOW) == 0 && current.st_dev == dstStatus.st_dev
+                    && current.st_ino == dstStatus.st_ino) {
+                    ::unlinkat(dirFd, nameBytes.constData(), 0);
+                }
+            };
+            bool copyOk = true;
+            char copyBuffer[65536];
+            for (;;) {
+                if (cancelled()) {
+                    copyOk = false;
+                    break;
+                }
+                const ssize_t got = ::read(srcFd, copyBuffer, sizeof(copyBuffer));
                 if (got == 0) {
                     break;
                 }
@@ -1571,92 +2069,143 @@ NgPdfPublishResult ngPublishPdfTextUnix(const NgPdfPublishInput &input)
                     if (errno == EINTR) {
                         continue;
                     }
-                    ok = false;
+                    copyOk = false;
                     break;
                 }
-                ssize_t written = 0;
-                while (written < got) {
-                    const ssize_t put = ::write(outFd, buffer + written, static_cast<size_t>(got - written));
+                ssize_t putTotal = 0;
+                while (putTotal < got) {
+                    const ssize_t put = ::write(dstFd, copyBuffer + putTotal, static_cast<size_t>(got - putTotal));
                     if (put < 0) {
                         if (errno == EINTR) {
                             continue;
                         }
-                        ok = false;
+                        copyOk = false;
                         break;
                     }
-                    written += put;
+                    if (put == 0) {
+                        copyOk = false;
+                        break;
+                    }
+                    putTotal += put;
                 }
-                if (!ok) {
+                if (!copyOk) {
                     break;
                 }
             }
-            ::close(inFd);
-        }
-        struct stat outStatus;
-        bool outStat = false;
-        if (ok && !wasCancelled) {
-            outStat = ::fstat(outFd, &outStatus) == 0;
-            if (::close(outFd) != 0) {
-                ok = false;
+            ::close(srcFd);
+            if (!copyOk) {
+                ::close(dstFd);
+                removeDstOwned();
+                return failTemp(cancelled() ? NgPdfPublishFailure::Cancelled : NgPdfPublishFailure::SaveFailed);
             }
-        } else {
-            ::close(outFd);
+            if (::close(dstFd) != 0) {
+                removeDstOwned();
+                return failTemp(NgPdfPublishFailure::SaveFailed);
+            }
+            publishedBytes = nameBytes;
+            publishedName = name;
+            publishedStatus = dstStatus;
+            break;
         }
-        if (wasCancelled) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::Cancelled;
-            return result;
+        return failTemp(NgPdfPublishFailure::SaveFailed);
+    }
+    if (publishedBytes.isEmpty()) {
+        return failTemp(NgPdfPublishFailure::SaveFailed);
+    }
+    auto removePublishedOwned = [&] {
+        struct stat current;
+        if (!publishedBytes.isEmpty() && ::fstatat(dirFd, publishedBytes.constData(), &current, AT_SYMLINK_NOFOLLOW) == 0
+            && current.st_dev == publishedStatus.st_dev && current.st_ino == publishedStatus.st_ino) {
+            ::unlinkat(dirFd, publishedBytes.constData(), 0);
         }
-        if (!ok) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SaveFailed;
-            return result;
+    };
+    if (publishedStatus.st_dev == outStatus.st_dev && publishedStatus.st_ino == outStatus.st_ino) {
+        if (::fchmod(outFd, finalMode) != 0) {
+            removePublishedOwned();
+            return failTemp(NgPdfPublishFailure::SaveFailed);
         }
-        // verify the source through the retained directory handle before reporting the output as published
-        if (!sourceMatches()) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SourceChanged;
-            return result;
+    } else {
+        const int fd = ::openat(dirFd, publishedBytes.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        struct stat current {};
+        if (fd < 0 || ::fstat(fd, &current) != 0 || current.st_dev != publishedStatus.st_dev || current.st_ino != publishedStatus.st_ino
+            || ::fchmod(fd, finalMode) != 0) {
+            if (fd >= 0) {
+                ::close(fd);
+            }
+            removePublishedOwned();
+            return failTemp(NgPdfPublishFailure::SaveFailed);
         }
-        if (cancelled()) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::Cancelled;
-            return result;
-        }
-        // the path this result names must still lead to the verified directory and to the file just written
-        struct stat dirNow;
-        if (::stat(QFile::encodeName(input.folder).constData(), &dirNow) != 0 || dirNow.st_dev != input.identity.dirDev
-            || dirNow.st_ino != input.identity.dirIno) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SourceChanged;
-            return result;
-        }
-        struct stat published;
-        if (!outStat || ::fstatat(dirFd, nameBytes.constData(), &published, AT_SYMLINK_NOFOLLOW) != 0 || published.st_dev != outStatus.st_dev
-            || published.st_ino != outStatus.st_ino) {
-            ::unlinkat(dirFd, nameBytes.constData(), 0);
-            ::close(dirFd);
-            result.failure = NgPdfPublishFailure::SaveFailed;
-            return result;
-        }
-        result.path = QDir(input.folder).filePath(name);
+        ::close(fd);
+    }
+    if (::close(outFd) != 0) {
+        outFd = -1;
+        removePublishedOwned();
+        return failTemp(NgPdfPublishFailure::SaveFailed);
+    }
+    outFd = -1;
+    // the private temporary name is no longer needed: the public name is the same verified inode
+    struct stat tempNow;
+    const bool tempRemoved = ::fstatat(dirFd, tempName.constData(), &tempNow, AT_SYMLINK_NOFOLLOW) == 0 && tempNow.st_dev == outStatus.st_dev
+        && tempNow.st_ino == outStatus.st_ino && ::unlinkat(dirFd, tempName.constData(), 0) == 0;
+    if (!tempRemoved) {
+        removeTempOwned();
+        removePublishedOwned();
         ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
         return result;
     }
-    ::close(dirFd);
-    result.failure = NgPdfPublishFailure::SaveFailed;
-    return result;
+    tempName.clear();
+    // optional test delay between the atomic installation and the final identity check/acknowledgement
+    const int delay = qEnvironmentVariableIntValue("DOLPHIN_NG_PDFTOTEXT_PUBLISH_DELAY_MS");
+    if (delay > 0) {
+        QThread::msleep(static_cast<unsigned long>(qMin(delay, 10000)));
+    }
+    if (!sourceMatches()) {
+        removePublishedOwned();
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SourceChanged;
+        return result;
+    }
+    if (cancelled()) {
+        removePublishedOwned();
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::Cancelled;
+        return result;
+    }
+    if (!folderMatches()) {
+        removePublishedOwned();
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SourceChanged;
+        return result;
+    }
+    struct stat published;
+    if (::fstatat(dirFd, publishedBytes.constData(), &published, AT_SYMLINK_NOFOLLOW) != 0 || published.st_dev != publishedStatus.st_dev
+        || published.st_ino != publishedStatus.st_ino) {
+        // the destination is now somebody else's file: do not remove it
+        ::close(dirFd);
+        result.failure = NgPdfPublishFailure::SaveFailed;
+        return result;
+    }
+    // optional test delay after the final identity check and before the acknowledgement reaches the owner
+    const int ackDelay = qEnvironmentVariableIntValue("DOLPHIN_NG_PDFTOTEXT_PUBLISH_ACK_DELAY_MS");
+    if (ackDelay > 0) {
+        QThread::msleep(static_cast<unsigned long>(qMin(ackDelay, 10000)));
+    }
+    auto owner = std::make_shared<NgPdfPublishedFile>();
+    owner->path = QDir(input.folder).filePath(publishedName);
+    owner->dirFd = dirFd;
+    owner->name = publishedBytes;
+    owner->fileDev = publishedStatus.st_dev;
+    owner->fileIno = publishedStatus.st_ino;
+    result.path = owner->path;
+    result.owner = owner;
+    return result; // dirFd is owned by the result now
 }
 #else
 NgPdfPublishResult ngPublishPdfTextPortable(const NgPdfPublishInput &input)
 {
-    // Qt's file API has no directory handles here: create exclusively, then check the source and folder again and
-    // remove what was written if either changed while copying.
+    // Qt's file API has no directory handles here: open the input first, create the output exclusively, then check
+    // the source and folder again and remove only the output this call created if either changed while copying.
     NgPdfPublishResult result;
     auto cancelled = [&input] {
         return input.cancel && input.cancel->load();
@@ -1669,15 +2218,30 @@ NgPdfPublishResult ngPublishPdfTextPortable(const NgPdfPublishInput &input)
         result.failure = NgPdfPublishFailure::SourceChanged;
         return result;
     }
-    const QString dest = ngPdfTextOutputPath(input.inputPath);
-    if (dest.isEmpty()) {
+    QFile in(input.tempPath);
+    if (!in.open(QIODevice::ReadOnly)) {
         result.failure = NgPdfPublishFailure::SaveFailed;
         return result;
     }
-    QFile in(input.tempPath);
-    QFile out(dest);
-    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
-        out.remove();
+    const QFileInfo inputInfo(input.inputPath);
+    const QString base = inputInfo.completeBaseName().isEmpty() ? QStringLiteral("document") : inputInfo.completeBaseName();
+    const QString folder = QDir(input.folder).absolutePath();
+    QFile out;
+    bool created = false;
+    for (int i = 0; i < 10000; ++i) {
+        const QString name = ngPdfOutputCandidateName(base, input.outputName, i);
+        if (!ngValidPdfOutputName(name)) {
+            continue;
+        }
+        const QString dest = folder + QLatin1Char('/') + name;
+        out.setFileName(dest);
+        if (out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            created = true;
+            break;
+        }
+    }
+    if (!created || !out.isOpen()) {
+        // another file now holds every candidate name (or none could be created): never remove one, it is not ours
         result.failure = NgPdfPublishFailure::SaveFailed;
         return result;
     }
@@ -1701,18 +2265,21 @@ NgPdfPublishResult ngPublishPdfTextPortable(const NgPdfPublishInput &input)
     in.close();
     out.close();
     if (!ok) {
-        out.remove();
+        out.remove(); // created exclusively above
         if (result.failure == NgPdfPublishFailure::None) {
             result.failure = NgPdfPublishFailure::SaveFailed;
         }
         return result;
     }
     if (!sourceIdentityMatches(input.inputPath, input.folder, input.identity) || cancelled()) {
-        out.remove();
+        out.remove(); // created exclusively above
         result.failure = cancelled() ? NgPdfPublishFailure::Cancelled : NgPdfPublishFailure::SourceChanged;
         return result;
     }
-    result.path = dest;
+    auto owner = std::make_shared<NgPdfPublishedFile>();
+    owner->path = out.fileName();
+    result.path = owner->path;
+    result.owner = owner;
     return result;
 }
 #endif
@@ -1760,7 +2327,9 @@ QString ngPdfTextOutputPath(const QString &inputPath)
 }
 
 bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, const QString &inputPath, const QString &folder, QObject *context,
-                                        const std::function<void(const QString &outputPath, const QString &error)> &done, const QString &programPath)
+                                        const std::function<void(const QString &outputPath, const QString &error)> &done,
+                                        const QString &programPath, const QStringList &pdfArguments, const QString &pdfOutputName,
+                                        bool pdfArgumentsExplicit)
 {
     if (!context || inputPath.isEmpty()) {
         return false;
@@ -1771,6 +2340,9 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
     task->inputPath = inputPath;
     task->folder = folder;
     task->programPath = programPath;
+    task->pdfArguments = pdfArguments;
+    task->pdfOutputName = pdfOutputName;
+    task->pdfArgumentsExplicit = pdfArgumentsExplicit;
     task->requestId = ++m_requestSeq;
     task->startedAt = QDateTime::currentMSecsSinceEpoch();
     task->sourceIdentity = captureSourceIdentity(inputPath, folder);
@@ -1790,10 +2362,16 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         if (!t || t->finished) {
             return;
         }
+        if (t->publishing) {
+            // publication is still running in its worker: never release the job/entry before its acknowledgement
+            return;
+        }
         t->finished = true;
         const QString k = key(t->url);
         m_taskCancellers.remove(t->requestId);
-        m_activePdfTasks.remove(k);
+        if (m_activePdfTasks.value(k) == t->requestId) {
+            m_activePdfTasks.remove(k);
+        }
         if (t->contextConnection) {
             QObject::disconnect(t->contextConnection);
             t->contextConnection = {};
@@ -1810,9 +2388,7 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         if (m_taskPids.remove(k)) {
             saveProcesses();
         }
-        if (!t->publishing) {
-            cleanupTemp(t);
-        }
+        cleanupTemp(t);
         const QString taskId = QStringLiteral("pdf-%1-%2").arg(QCoreApplication::applicationPid()).arg(t->requestId);
         if (failedStart || (!m_entries.contains(k) && !stopped && !error.isEmpty())) {
             // the queued entry was taken off before launch (or never made) and the job could not start: history says so
@@ -1834,8 +2410,10 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
             m_stopped.remove(k);
         }
         if (t->cancelToken) {
-            clearCanceller(t->url, t->cancelToken);
+            const quint64 token = t->cancelToken;
             t->cancelToken = 0;
+            m_pdfCancelTokens.remove(token);
+            clearCanceller(t->url, token);
         }
         m_programs.remove(k);
         m_labels.remove(k);
@@ -1857,8 +2435,9 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         }
         task->publishing = false;
         if (task->finished) {
-            if (result.failure == NgPdfPublishFailure::None && !result.path.isEmpty()) {
-                QFile::remove(result.path);
+            // a late result is rolled back only through the ownership handle it returned (never by absolute path)
+            if (result.owner) {
+                result.owner->rollback();
             }
             if (task->tempDir) {
                 task->tempDir->remove();
@@ -1870,11 +2449,22 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
             }
             return;
         }
+        if (task->stopRequested) {
+            // Stop/timeout while publishing: the publisher has now acknowledged; remove only our own published file
+            if (result.owner) {
+                result.owner->rollback();
+            }
+            finish(task, QString(), task->stopError, task->stopAsUser);
+            return;
+        }
         switch (result.failure) {
         case NgPdfPublishFailure::None:
             finish(task, result.path, QString(), false);
             break;
         case NgPdfPublishFailure::Cancelled:
+            if (result.owner) {
+                result.owner->rollback();
+            }
             finish(task, QString(), QString(), true);
             break;
         case NgPdfPublishFailure::SourceChanged:
@@ -1916,26 +2506,48 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         t->tempDir = tempDir;
         t->tempPath = tempDir->filePath(QStringLiteral("staged.txt"));
         const QString k = key(t->url);
-        m_programs.insert(k, QStringLiteral("pdftotext"));
-        m_labels.insert(k, t->label);
-        m_activePdfTasks.insert(k, t->requestId);
-        set(t->url, -1, t->label + QChar(0x2026));
         auto *process = new QProcess(this);
         t->process = process;
         process->setProgram(program);
-        process->setArguments({QStringLiteral("-layout"), t->inputPath, t->tempPath});
+        QStringList arguments;
+        if (t->pdfArgumentsExplicit) {
+            arguments = t->pdfArguments;
+        } else {
+            arguments.append(QStringLiteral("-layout"));
+        }
+        arguments.append(t->inputPath);
+        arguments.append(t->tempPath);
+        process->setArguments(arguments);
         process->setWorkingDirectory(t->folder);
         auto stopTask = [this, t, finish] {
-            if (!t->finished) {
-                m_stopped.insert(key(t->url));
+            if (t->finished) {
+                return;
+            }
+            const QString taskKey = key(t->url);
+            m_stopped.insert(taskKey);
+            if (t->publishing) {
+                // the publisher owns the output until it acknowledges cancellation; keep the job and its entry
+                if (!t->stopRequested) {
+                    t->stopRequested = true;
+                    t->stopAsUser = true;
+                    t->stopError.clear();
+                }
                 if (t->publishCancel) {
                     t->publishCancel->store(true);
                 }
-                finish(t, QString(), QString(), true);
+                markStopping(taskKey, t->cancelToken);
+                return;
             }
+            finish(t, QString(), QString(), true);
         };
         t->cancelToken = setCanceller(t->url, stopTask);
         m_taskCancellers.insert(t->requestId, stopTask);
+        m_pdfCancelTokens.insert(t->cancelToken, t->requestId);
+        m_programs.insert(k, QStringLiteral("pdftotext"));
+        m_labels.insert(k, t->label);
+        m_activePdfTasks.insert(k, t->requestId);
+        removeOwnerView(t->url, 0); // the queued entry view gives way to this task's own view
+        set(t->url, -1, t->label + QChar(0x2026), t->cancelToken);
         QObject::connect(process, &QProcess::started, this, [this, t] {
             if (t->finished || !t->process) {
                 return;
@@ -1966,10 +2578,14 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
                              // no other file appearing in the folder is attributed to this extraction
                              t->publishing = true;
                              t->publishCancel = std::make_shared<std::atomic<bool>>(false);
+                             if (t->stopRequested) {
+                                 t->publishCancel->store(true);
+                             }
                              NgPdfPublishInput input;
                              input.inputPath = t->inputPath;
                              input.folder = t->folder;
                              input.tempPath = t->tempPath;
+                             input.outputName = t->pdfOutputName;
                              input.identity = t->sourceIdentity;
                              input.cancel = t->publishCancel;
                              const std::shared_ptr<NgPdfTaskState> task = t;
@@ -1985,25 +2601,27 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
         if (!ok || timeout <= 0) {
             timeout = 120 * 1000;
         }
-        QTimer::singleShot(timeout, process, [t, finish] {
+        const QString timeoutError = ngTr("The text could not be extracted: pdftotext took too long.",
+                                          "Impossibile estrarre il testo: pdftotext ha impiegato troppo tempo.");
+        QTimer::singleShot(timeout, process, [this, t, finish, timeoutError] {
             if (t->finished) {
                 return;
             }
+            const QString taskKey = key(t->url);
             if (t->publishing) {
+                if (!t->stopRequested) {
+                    t->stopRequested = true;
+                    t->stopAsUser = false;
+                    t->stopError = timeoutError;
+                }
                 if (t->publishCancel) {
                     t->publishCancel->store(true);
                 }
-                finish(t,
-                       QString(),
-                       ngTr("The text could not be extracted: pdftotext took too long.", "Impossibile estrarre il testo: pdftotext ha impiegato troppo tempo."),
-                       false);
+                markStopping(taskKey, t->cancelToken);
                 return;
             }
             if (t->process && t->process->state() != QProcess::NotRunning) {
-                finish(t,
-                       QString(),
-                       ngTr("The text could not be extracted: pdftotext took too long.", "Impossibile estrarre il testo: pdftotext ha impiegato troppo tempo."),
-                       false);
+                finish(t, QString(), timeoutError, false);
             }
         });
         process->start();
@@ -2038,7 +2656,8 @@ bool NgActivity::startPdfTextExtraction(const QUrl &url, const QString &label, c
 }
 
 bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::function<void(const QString &outputPath, const QString &error)> done,
-                              QString *startupError, const QString &programPath)
+                              QString *startupError, const QString &programPath, const QStringList &pdfArguments,
+                              const QString &pdfOutputName, bool pdfArgumentsExplicit)
 {
     auto fail = [startupError](const QString &message) {
         if (startupError) {
@@ -2069,7 +2688,10 @@ bool ngStartPdfTextExtraction(const QString &inputPath, QObject *context, std::f
                                                       input.absolutePath(),
                                                       context,
                                                       done,
-                                                      program);
+                                                      program,
+                                                      pdfArguments,
+                                                      pdfOutputName,
+                                                      pdfArgumentsExplicit);
 }
 
 quint64 NgActivity::setCanceller(const QUrl &url, const std::function<void()> &cancel)
@@ -2095,6 +2717,7 @@ void NgActivity::clearCanceller(const QUrl &url, quint64 token)
             m_cancellers.erase(it);
         }
     }
+    removeOwnerView(url, token);
     // cleanup of this canceller is done: wake work queued behind it (deferred so the caller finishes first)
     QTimer::singleShot(0, this, &NgActivity::startWaiting);
 }
@@ -2102,7 +2725,8 @@ void NgActivity::clearCanceller(const QUrl &url, quint64 token)
 void NgActivity::clearIfIdle(const QUrl &url)
 {
     const QString k = key(url);
-    if (m_pids.contains(k) || m_cancellers.contains(k)) {
+    if (m_pids.contains(k) || m_cancellers.contains(k) || m_remotePdfOwners.contains(k) || m_activePdfTasks.contains(k)
+        || m_taskPids.contains(k)) {
         return;
     }
     for (const Waiting &job : std::as_const(m_queue)) {
@@ -2110,7 +2734,8 @@ void NgActivity::clearIfIdle(const QUrl &url)
             return;
         }
     }
-    if (m_entries.remove(k)) {
+    if (m_entries.contains(k)) {
+        dropEntry(k);
         parentDone(k);
         Q_EMIT changed();
     }
@@ -2120,8 +2745,7 @@ void NgActivity::cancelPdfRequest(quint64 requestId)
 {
     if (auto it = m_taskCancellers.find(requestId); it != m_taskCancellers.end()) {
         const auto cancelTask = it.value();
-        m_taskCancellers.erase(it);
-        cancelTask();
+        cancelTask(); // finish() removes the entry (or, while publishing, keeps it until the publisher acknowledges)
         return;
     }
     // queued PDF request owned by the destroyed context: remove only that request, leave an active task on the URL
@@ -2166,7 +2790,7 @@ void NgActivity::cancel(const QUrl &url, bool queued, quint64 jobId)
             m_watched.remove(k);
             for (auto it = m_links.begin(); it != m_links.end();) {
                 if (key(it->second) == k) {
-                    m_entries.remove(it.key());
+                    dropEntry(it.key());
                     m_pids.remove(it.key());
                     it = m_links.erase(it);
                     Q_EMIT linksChanged();
@@ -2184,22 +2808,63 @@ void NgActivity::cancel(const QUrl &url, bool queued, quint64 jobId)
         }
         return;
     }
-    // the file row's stop control: stop the work this row shows, never an unrelated KIO operation on the same URL
-    if (!queued && m_remotePdfWorkerPids.contains(k)) {
-        const qint64 pid = m_remotePdfWorkerPids.value(k);
-        if (pid > 0) {
-            ::kill(static_cast<pid_t>(pid), SIGTERM);
+    if (!queued) {
+        // the file row's stop control stops the work whose label/progress it shows: the visible operation owns
+        // the row until it ends, so an overlapping KIO job and a PDF extraction never steal each other's Stop
+        const bool hasOwner = m_entryOwners.contains(k);
+        const quint64 owner = hasOwner ? m_entryOwners.value(k) : 0;
+        if (owner == RemotePdfOwnerToken
+            || (!hasOwner && m_remotePdfOwners.contains(k) && !m_activePdfTasks.contains(k) && !m_cancellers.contains(k)
+                && !m_pids.contains(k))) {
+            if (requestRemotePdfCancel(url)) {
+                markStopping(k, RemotePdfOwnerToken);
+                Q_EMIT changed();
+            }
+            return;
         }
-        if (m_entries.contains(k)) {
-            m_entries[k].text = ngTr("Stopping…", "Annullamento…");
-            m_entries[k].percent = -1;
+        if (owner != 0 && owner != RemotePdfOwnerToken) {
+            if (const auto request = m_pdfCancelTokens.constFind(owner); request != m_pdfCancelTokens.cend()) {
+                cancelPdfRequest(request.value());
+                return;
+            }
+            auto cancellerIt = m_cancellers.find(k);
+            if (cancellerIt != m_cancellers.end()) {
+                std::function<void()> cancelThis;
+                auto &list = cancellerIt.value();
+                for (int i = 0; i < list.size(); ++i) {
+                    if (list.at(i).first == owner) {
+                        cancelThis = list.at(i).second;
+                        list.removeAt(i);
+                        break;
+                    }
+                }
+                if (list.isEmpty()) {
+                    m_cancellers.erase(cancellerIt);
+                }
+                if (cancelThis) {
+                    removeOwnerView(url, owner);
+                    cancelThis(); // stop only this operation; another canceller (e.g. PDF) on the URL stays
+                    if (m_entries.contains(k) && !m_entryOwners.contains(k)) {
+                        m_entries[k].text = ngTr("Stopping…", "Annullamento…");
+                        m_entries[k].percent = -1;
+                    }
+                    Q_EMIT changed();
+                    return;
+                }
+            }
+            // stale view token (the operation already removed itself): fall through to the active work
         }
-        Q_EMIT changed();
-        return;
-    }
-    if (!queued && m_activePdfTasks.contains(k)) {
-        cancelPdfRequest(m_activePdfTasks.value(k));
-        return;
+        if (m_remotePdfOwners.contains(k) && !m_activePdfTasks.contains(k) && !m_cancellers.contains(k) && !m_pids.contains(k)) {
+            if (requestRemotePdfCancel(url)) {
+                markStopping(k, RemotePdfOwnerToken);
+                Q_EMIT changed();
+            }
+            return;
+        }
+        if (m_activePdfTasks.contains(k)) {
+            cancelPdfRequest(m_activePdfTasks.value(k));
+            return;
+        }
     }
     // the work going on, when there is one; else (or when asked for) the one waiting, taken off the queue. The
     // file's entry is the queued one only while nothing is at work on it
@@ -2229,6 +2894,9 @@ void NgActivity::cancel(const QUrl &url, bool queued, quint64 jobId)
     } else if (m_cancellers.contains(k)) {
         const auto cancellers = m_cancellers.take(k);
         for (const auto &canceller : cancellers) {
+            removeOwnerView(url, canceller.first);
+        }
+        for (const auto &canceller : cancellers) {
             canceller.second();
         }
     } else {
@@ -2238,7 +2906,7 @@ void NgActivity::cancel(const QUrl &url, bool queued, quint64 jobId)
     bool untied = false;
     for (auto it = m_links.begin(); it != m_links.end();) {
         if (key(it->second) == k) {
-            m_entries.remove(it.key());
+            dropEntry(it.key());
             m_pids.remove(it.key());
             it = m_links.erase(it);
             untied = true;
@@ -2299,7 +2967,7 @@ void NgActivity::processEnded(const QString &k, qint64 pid)
     m_activeProcessIds.remove(k);
     m_programs.remove(k);
     m_labels.remove(k);
-    m_entries.remove(k);
+    dropEntry(k);
     m_cancellers.remove(k);
     if (m_progressFiles.contains(k)) {
         QFile::remove(m_progressFiles.take(k));
@@ -2315,18 +2983,30 @@ void NgActivity::tick()
     bool remoteEnded = false;
     if (++slow >= 8) {
         slow = 0;
+        processPdfCancelRequests();
         for (auto it = m_remotePdfOwners.begin(); it != m_remotePdfOwners.end();) {
-            if (::kill(static_cast<pid_t>(it.value()), 0) == 0) {
+            bool alive = ::kill(static_cast<pid_t>(it.value()), 0) == 0;
+#if defined(Q_OS_UNIX)
+            const QString start = m_remotePdfOwnerStarts.value(it.key());
+            if (alive && !start.isEmpty() && ngProcessStartStamp(it.value()) != start) {
+                alive = false;
+            }
+#endif
+            if (alive) {
                 ++it;
                 continue;
             }
             const QString k = it.key();
             const QUrl url = m_remotePdfUrls.take(k);
             m_remotePdfWorkerPids.remove(k);
+            m_remotePdfRequestIds.remove(k);
+            m_remotePdfNonces.remove(k);
+            m_remotePdfOwnerStarts.remove(k);
             m_programs.remove(k);
             m_labels.remove(k);
             m_stopped.remove(k);
             it = m_remotePdfOwners.erase(it);
+            removeOwnerView(url, RemotePdfOwnerToken);
             clearIfIdle(url);
             remoteEnded = true;
             Q_EMIT changed();
@@ -2386,8 +3066,12 @@ static int s_ngActionsGeneration = 0; // dolphin-ng: grows when the quick action
 QString ngQuickActionIdentity(const NgQuickAction &action)
 {
     QString identity = action.id + QChar(0x1f) + action.program + QChar(0x1f) + action.arguments.join(QChar(0x1f));
-    if (!action.pdfProgram.isEmpty()) {
+    if (action.program == QLatin1String("@pdf-text")) {
         identity += QChar(0x1f) + action.pdfProgram;
+        identity += QChar(0x1f) + (action.pdfArgumentsExplicit ? QStringLiteral("1") : QStringLiteral("0"));
+        identity += QChar(0x1f) + action.pdfArguments.join(QChar(0x1f));
+        identity += QChar(0x1f) + action.pdfOutputName;
+        identity += QChar(0x1f) + action.pdfError;
     }
     for (const auto &choice : action.choices) {
         identity += QChar(0x1e) + choice.first + QChar(0x1f) + choice.second.join(QChar(0x1f));
@@ -2655,35 +3339,226 @@ bool ngPatternTakes(const QString &pattern, const QString &fileName, const QStri
     return false;
 }
 
+// expands the executable token of a custom pdftotext command as sh would for its quoting: ~ and $HOME are
+// expanded unquoted, $HOME/${HOME} in double quotes, and nothing inside single quotes
+QString ngExpandPdfProgramToken(const QString &token)
+{
+    const bool singleQuoted = token.startsWith(QLatin1Char('\''));
+    const bool doubleQuoted = token.startsWith(QLatin1Char('"'));
+    QString program = token;
+    if (program.size() >= 2
+        && ((program.startsWith(QLatin1Char('"')) && program.endsWith(QLatin1Char('"')))
+            || (program.startsWith(QLatin1Char('\'')) && program.endsWith(QLatin1Char('\''))))) {
+        program = program.mid(1, program.size() - 2);
+    }
+    if (singleQuoted) {
+        return program;
+    }
+    QString envHome = qEnvironmentVariable("HOME");
+    if (envHome.isEmpty()) {
+        envHome = QDir::homePath();
+    }
+    if (program.startsWith(QLatin1String("${HOME}/"))) {
+        program = envHome + program.mid(7);
+    } else if (program.startsWith(QLatin1String("$HOME/"))) {
+        program = envHome + program.mid(5);
+    } else if (!doubleQuoted && program.startsWith(QLatin1String("~/"))) {
+        program = envHome + program.mid(1);
+    }
+    return program;
+}
+
+// parses the rest of a custom pdftotext command into supported options and a requested output name
+bool ngParsePdfCommandTail(const QString &tail, const QFileInfo &file, QStringList &options, QString &outputName)
+{
+    QStringList words;
+    QString word;
+    bool inWord = false;
+    QChar quote;
+    for (int i = 0; i < tail.length(); ++i) {
+        const QChar c = tail.at(i);
+        if (!quote.isNull()) {
+            if (c == quote) {
+                quote = QChar();
+                inWord = true;
+                continue;
+            }
+            if (quote == QLatin1Char('"')) {
+                if (c == QLatin1Char('\\') && i + 1 < tail.length()) {
+                    word += tail.at(++i);
+                    continue;
+                }
+                if (c == QLatin1Char('$') || c == QLatin1Char('`')) {
+                    return false;
+                }
+            }
+            word += c;
+            continue;
+        }
+        if (c.isSpace()) {
+            if (inWord) {
+                words.append(word);
+                word.clear();
+                inWord = false;
+            }
+            continue;
+        }
+        if (c == QLatin1Char('\\')) {
+            if (i + 1 >= tail.length()) {
+                return false;
+            }
+            word += tail.at(++i);
+            inWord = true;
+            continue;
+        }
+        if (c == QLatin1Char('"') || c == QLatin1Char('\'')) {
+            quote = c;
+            inWord = true;
+            continue;
+        }
+        if (QStringLiteral(";|&<>()$`").contains(c)) {
+            return false;
+        }
+        if (c == QLatin1Char('{') || c == QLatin1Char('}')) {
+            static const QStringList placeholders{QStringLiteral("{file}"), QStringLiteral("{name}"),
+                                                  QStringLiteral("{ext}"), QStringLiteral("{dir}"), QStringLiteral("{choice}")};
+            bool matched = false;
+            for (const QString &placeholder : placeholders) {
+                if (QStringView(tail).mid(i).startsWith(placeholder)) {
+                    word += placeholder;
+                    i += placeholder.length() - 1;
+                    inWord = true;
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                return false;
+            }
+            continue;
+        }
+        word += c;
+        inWord = true;
+    }
+    if (!quote.isNull()) {
+        return false;
+    }
+    if (inWord) {
+        words.append(word);
+    }
+    int inputIndex = -1;
+    for (int i = 0; i < words.size(); ++i) {
+        if (words.at(i) == QLatin1String("{file}")) {
+            if (inputIndex >= 0) {
+                return false;
+            }
+            inputIndex = i;
+        }
+    }
+    if (inputIndex < 0) {
+        return false;
+    }
+    static const QSet<QString> flags{QStringLiteral("-layout"), QStringLiteral("-raw"), QStringLiteral("-nodiag"),
+                                     QStringLiteral("-htmlmeta"), QStringLiteral("-tsv"), QStringLiteral("-nopgbrk"),
+                                     QStringLiteral("-q")};
+    static const QSet<QString> valued{QStringLiteral("-f"), QStringLiteral("-l"), QStringLiteral("-r"), QStringLiteral("-x"),
+                                      QStringLiteral("-y"), QStringLiteral("-W"), QStringLiteral("-H"), QStringLiteral("-fixed"),
+                                      QStringLiteral("-remove-hyphens"), QStringLiteral("-enc"), QStringLiteral("-opw"),
+                                      QStringLiteral("-upw"), QStringLiteral("-eol")};
+    options.clear();
+    for (int i = 0; i < inputIndex; ++i) {
+        const QString &wordAt = words.at(i);
+        if (wordAt.contains(QLatin1Char('{')) || wordAt.contains(QLatin1Char('}'))) {
+            return false;
+        }
+        if (flags.contains(wordAt)) {
+            options.append(wordAt);
+            continue;
+        }
+        if (valued.contains(wordAt)) {
+            if (i + 1 >= inputIndex) {
+                return false;
+            }
+            const QString &value = words.at(++i);
+            if (value.contains(QLatin1Char('{')) || value.contains(QLatin1Char('}'))) {
+                return false;
+            }
+            options.append(wordAt);
+            options.append(value);
+            continue;
+        }
+        return false;
+    }
+    outputName.clear();
+    if (inputIndex + 1 == words.size()) {
+        return true; // no output argument: use the default output name
+    }
+    if (inputIndex + 2 != words.size()) {
+        return false;
+    }
+    QString out = words.at(inputIndex + 1);
+    if (out.isEmpty() || out == QLatin1String("-") || out.contains(QLatin1String("{file}"))
+        || out.contains(QLatin1String("{choice}"))) {
+        return false;
+    }
+    const QString base = file.completeBaseName().isEmpty() ? QStringLiteral("document") : file.completeBaseName();
+    out.replace(QLatin1String("{name}"), base);
+    out.replace(QLatin1String("{ext}"), file.suffix());
+    out.replace(QLatin1String("{dir}"), file.absolutePath());
+    if (out.contains(QLatin1Char('{')) || out.contains(QLatin1Char('}'))) {
+        return false;
+    }
+    const QString folder = QDir(file.absolutePath()).absolutePath();
+    const QString cleaned = QDir::cleanPath(QDir::isAbsolutePath(out) ? out : folder + QLatin1Char('/') + out);
+    const QString folderPrefix = folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/');
+    if (!cleaned.startsWith(folderPrefix)) {
+        return false;
+    }
+    const QString name = cleaned.mid(folderPrefix.size());
+    if (name.contains(QLatin1Char('/')) || !ngValidPdfOutputName(name)) {
+        return false;
+    }
+    outputName = name;
+    return true;
+}
+
 // a user's action for one file: run with sh, the placeholders as positional parameters (so a name with spaces
 // or quotes is passed as it is, inside quotes or not)
 NgQuickAction ngQuickActionFromCustom(const NgActionInfo &info, const QString &localPath)
 {
+    const QFileInfo file(localPath);
     // dolphin-ng: a copied/custom PDF text action cannot bypass safe extraction (B2). The copied built-in template
     // (or any custom command whose program is pdftotext) is routed through the same safe staging/publish worker;
     // arbitrary shell actions remain the user's own (out of scope of the PDF safety guarantee).
-    static const QRegularExpression pdftotextCommand(QStringLiteral("^\\s*(\"(?:[^\"]*/)?pdftotext\"|'(?:[^']*/)?pdftotext'|(?:[^\\s\"']*/)?pdftotext)(?:\\s|$)"));
+    static const QRegularExpression pdftotextCommand(QStringLiteral("^\\s*(\"(?:[^\"]*/)?pdftotext(?:\\.exe)?\"|'(?:[^']*/)?pdftotext(?:\\.exe)?'|(?:[^\\s\"']*/)?pdftotext(?:\\.exe)?)(?:\\s|$)"));
     const QRegularExpressionMatch match = pdftotextCommand.match(info.command);
     if (match.hasMatch()) {
-        QString program = match.captured(1);
-        if (program.size() >= 2
-            && ((program.startsWith(QLatin1Char('"')) && program.endsWith(QLatin1Char('"')))
-                || (program.startsWith(QLatin1Char('\'')) && program.endsWith(QLatin1Char('\''))))) {
-            program = program.mid(1, program.size() - 2);
-        }
+        const QString program = ngExpandPdfProgramToken(match.captured(1));
+        const QString tail = info.command.mid(match.capturedEnd(1));
+        QStringList options;
+        QString outputName;
+        const bool parsed = ngParsePdfCommandTail(tail, file, options, outputName);
         NgQuickAction action;
         action.id = info.id;
         action.label = info.label;
         action.icon = info.icon;
         action.program = QStringLiteral("@pdf-text");
+        action.confirm = info.confirm;
         // keep a chosen executable path (relative paths resolve in the file's folder, like the shell action did)
         if (program.contains(QLatin1Char('/')) && program != QLatin1String("pdftotext")) {
             action.pdfProgram = program;
         }
-        action.confirm = info.confirm;
+        if (!parsed) {
+            action.pdfError = ngTr("The custom PDF text action “%1” cannot run safely: only supported pdftotext options and {file} / {name} / {ext} / {dir} placeholders can be used.",
+                                   "L'azione PDF personalizzata «%1» non può essere eseguita in modo sicuro: sono supportati solo le opzioni di pdftotext e i segnaposto {file}, {name}, {ext} e {dir}.")
+                                   .arg(info.label);
+            return action;
+        }
+        action.pdfArguments = options;
+        action.pdfArgumentsExplicit = true; // an explicit custom command must not gain a default -layout
+        action.pdfOutputName = outputName;
         return action;
     }
-    const QFileInfo file(localPath);
     // each placeholder becomes its parameter, quoted for where it stands: "$1" outside quotes, ${1} inside double
     // quotes, '"$1"' inside single quotes
     static const QStringList names{QStringLiteral("{file}"), QStringLiteral("{name}"), QStringLiteral("{ext}"), QStringLiteral("{dir}"), QStringLiteral("{choice}")};
