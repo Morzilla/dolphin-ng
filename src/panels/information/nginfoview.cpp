@@ -369,6 +369,7 @@ public:
         }
         m_camera = camera;
         m_sizeText = sizeText;
+        resizeEvent(nullptr);
         update();
     }
     // a folder: its first items in place of its picture (folders first, with how many items each holds, then files)
@@ -520,9 +521,10 @@ protected:
         }
         // (an icon alone, with nothing to show, a little lower)
         const bool bare = m_stack.isEmpty() && m_pixmap.isNull() && m_lines.isEmpty();
-        const int height = qRound(width() * (bare ? m_ratio * 0.75 : m_ratio));
+        const bool band = !m_chips.isEmpty() || (bare && m_bar != NgFileFacts::NoBar); // (it needs its room)
+        const int height = qMax(band ? 160 : 110, qRound(width() * (bare ? m_ratio * 0.75 : m_ratio)));
         if (height != this->height()) {
-            setFixedHeight(qMax(m_chips.isEmpty() ? 110 : 160, height));
+            setFixedHeight(height);
         }
         placeButtons();
     }
@@ -827,8 +829,17 @@ protected:
             painter.setClipPath(picture, Qt::IntersectClip);
             painter.drawPixmap(target, m_pixmap, QRectF(QPointF(0, 0), QSizeF(m_pixmap.size())));
         } else if (!m_icon.isEmpty()) {
-            const int side = qMin(96, qMin(width(), height()) - 24);
-            QIcon::fromTheme(m_icon, QIcon::fromTheme(QStringLiteral("unknown"))).paint(&painter, QRect((width() - side) / 2, (height() - side) / 2, side, side));
+            // (above the band, and under the badge or the size when they would lie over it)
+            const qreal bottom = m_bar == NgFileFacts::NoBar && m_chips.isEmpty() ? 0 : fontMetrics().height() + 34;
+            const auto sideFor = [&](qreal top) {
+                return qMax(24, qMin(96, qMin(width(), qRound(height() - top - bottom)) - 24));
+            };
+            qreal top = 0;
+            if (const QRectF badge = badgeRect(); !badge.isNull() && badge.right() + 8 > (width() - sideFor(0)) / 2.0) {
+                top = badge.bottom() - 6;
+            }
+            const int side = sideFor(top);
+            QIcon::fromTheme(m_icon, QIcon::fromTheme(QStringLiteral("unknown"))).paint(&painter, QRect((width() - side) / 2, qRound(top + (height() - top - bottom - side) / 2), side, side));
         }
         paintOverlay(painter, shape);
         painter.restore();
@@ -838,6 +849,30 @@ protected:
             painter.setBrush(QColor(255, 255, 255, m_dragFrom >= 0 ? 230 : 170));
             painter.drawRoundedRect(QRectF(width() / 2.0 - 18, height() - 7, 36, 4), 2, 2);
         }
+    }
+
+    QFont badgeFont() const
+    {
+        QFont bold = font();
+        bold.setPointSizeF(bold.pointSizeF() * 0.9);
+        bold.setWeight(QFont::Bold);
+        return bold;
+    }
+    QFont badgeSizeFont() const
+    {
+        QFont small = font();
+        small.setPointSizeF(small.pointSizeF() * 0.78);
+        return small;
+    }
+    // the badge at the top left: the kind and the size, or the size alone
+    QRectF badgeRect() const
+    {
+        const QFontMetricsF boldFm(badgeFont()), smallFm(badgeSizeFont());
+        if (!m_badge.isEmpty()) {
+            const QString size = m_sizeText.isEmpty() ? QString() : QStringLiteral(" · ") + m_sizeText;
+            return QRectF(10, 10, 26 + boldFm.horizontalAdvance(m_badge) + smallFm.horizontalAdvance(size) + 10, boldFm.height() + 8);
+        }
+        return m_sizeText.isEmpty() ? QRectF() : QRectF(10, 10, smallFm.horizontalAdvance(m_sizeText) + 18, boldFm.height() + 6);
     }
 
     void paintOverlay(QPainter &painter, const QPainterPath &shape)
@@ -867,16 +902,12 @@ protected:
             return;
         }
         painter.setClipPath(shape);
-        QFont bold = font();
-        bold.setPointSizeF(bold.pointSizeF() * 0.9);
-        bold.setWeight(QFont::Bold);
-        QFont small = font();
-        small.setPointSizeF(small.pointSizeF() * 0.78);
+        const QFont bold = badgeFont(), small = badgeSizeFont();
         const QFontMetricsF boldFm(bold), smallFm(small);
         // the kind and the size, top left: one badge, a dot of the kind's colour
         if (m_badge.isEmpty() && !m_sizeText.isEmpty()) {
             // (the kind is in the panel's title: the size alone, top left)
-            const QRectF pill(10, 10, smallFm.horizontalAdvance(m_sizeText) + 18, boldFm.height() + 6);
+            const QRectF pill = badgeRect();
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(10, 12, 18, 150));
             painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
@@ -886,8 +917,7 @@ protected:
         }
         if (!m_badge.isEmpty()) {
             const QString size = m_sizeText.isEmpty() ? QString() : QStringLiteral(" · ") + m_sizeText;
-            const qreal w = 26 + boldFm.horizontalAdvance(m_badge) + smallFm.horizontalAdvance(size) + 10;
-            const QRectF badge(10, 10, w, boldFm.height() + 8);
+            const QRectF badge = badgeRect();
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(10, 12, 18, 168));
             painter.drawRoundedRect(badge, badge.height() / 2, badge.height() / 2);
