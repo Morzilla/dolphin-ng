@@ -1572,8 +1572,55 @@ protected:
         QPainterPath card;
         card.addRoundedRect(QRectF(rect()), 12, 12);
         painter.fillPath(card, ngVeil(palette()));
+        QFont small = font();
+        small.setPointSizeF(small.pointSizeF() * 0.74);
+        QFont big = font();
+        big.setPointSizeF(big.pointSizeF() * 1.15);
+        big.setWeight(QFont::Bold);
+        QFont bold = font();
+        bold.setWeight(QFont::DemiBold);
+        bold.setFeature(QFont::Tag("tnum"), 1);
+        QFont label = font();
+        label.setPointSizeF(label.pointSizeF() * 0.94);
+        const QFontMetricsF bigFm(big), smallFm(small), boldFm(bold), labelFm(label);
+        const QString totalText = QLocale().toString(total);
+        const QString itemsText = ngTrn(total, "item", "items", "elemento", "elementi");
+        // the first kinds, the rest together
+        QList<Part> rows = m_parts.mid(0, kMaxRows);
+        if (m_parts.count() > kMaxRows) {
+            rows.removeLast();
+            int rest = 0;
+            for (int i = kMaxRows - 1; i < m_parts.count(); ++i) {
+                rest += m_parts.at(i).count;
+            }
+            QColor grey = ink;
+            grey.setAlphaF(0.30);
+            const int kinds = int(m_parts.count()) - kMaxRows + 1;
+            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds", "altri %1 tipi").arg(kinds)});
+        }
+        const auto wordOf = [](const Part &part) {
+            QString word = part.label.section(QLatin1Char(' '), 1);
+            if (!word.isEmpty()) {
+                word[0] = word.at(0).toUpper();
+            }
+            return word;
+        };
+        // a narrow panel: the words of the legend come first, the percentages go, then the ring gets smaller
+        qreal percentWidth = smallFm.horizontalAdvance(QStringLiteral("100%")) + 4 + 8;
+        qreal missing = 0;
+        for (const Part &part : std::as_const(rows)) {
+            const qreal needed = 15 + labelFm.horizontalAdvance(wordOf(part)) + 1 + 8 + boldFm.horizontalAdvance(QLocale().toString(part.count));
+            missing = qMax(missing, needed + percentWidth - (width() - 2 * kPad - kRing - 16));
+        }
+        qreal ring = kRing;
+        if (missing > 0) {
+            missing -= percentWidth;
+            percentWidth = 0;
+            const qreal inside = qMax(bigFm.horizontalAdvance(totalText), smallFm.horizontalAdvance(itemsText));
+            ring = qBound(qMin<qreal>(kRing, qMax<qreal>(58, inside + 2 * kStroke + 4)), kRing - missing, qreal(kRing));
+        }
         // the ring: thin, round ends, a little air between the kinds, from the top clockwise
-        const QRectF ringBox(kPad + kStroke / 2.0, (height() - kRing) / 2.0 + kStroke / 2.0, kRing - kStroke, kRing - kStroke);
+        const QRectF ringBox(kPad + kStroke / 2.0, (height() - ring) / 2.0 + kStroke / 2.0, ring - kStroke, ring - kStroke);
         const qreal radius = ringBox.width() / 2.0;
         const qreal capDegrees = qRadiansToDegrees((kStroke / 2.0) / radius); // (how far a round end reaches)
         const qreal gap = m_parts.count() > 1 ? 3.0 : 0.0;
@@ -1599,13 +1646,6 @@ protected:
             start -= share;
         }
         // the total in the middle
-        QFont big = font();
-        big.setPointSizeF(big.pointSizeF() * 1.15);
-        big.setWeight(QFont::Bold);
-        QFont small = font();
-        small.setPointSizeF(small.pointSizeF() * 0.74);
-        const QFontMetricsF bigFm(big), smallFm(small);
-        const QString totalText = QLocale().toString(total);
         const qreal block = bigFm.height() + smallFm.height() - 4;
         painter.setPen(ink);
         painter.setFont(big);
@@ -1615,28 +1655,8 @@ protected:
         dim.setAlphaF(0.55);
         painter.setPen(dim);
         painter.drawText(QRectF(ringBox.left() - 8, ringBox.center().y() - block / 2 + bigFm.height() - 4, ringBox.width() + 16, smallFm.height()), Qt::AlignCenter,
-                         ngTrn(total, "item", "items", "elemento", "elementi"));
-        // the first kinds, the rest together
-        QList<Part> rows = m_parts.mid(0, kMaxRows);
-        if (m_parts.count() > kMaxRows) {
-            rows.removeLast();
-            int rest = 0;
-            for (int i = kMaxRows - 1; i < m_parts.count(); ++i) {
-                rest += m_parts.at(i).count;
-            }
-            QColor grey = ink;
-            grey.setAlphaF(0.30);
-            const int kinds = int(m_parts.count()) - kMaxRows + 1;
-            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds", "altri %1 tipi").arg(kinds)});
-        }
-        QFont bold = font();
-        bold.setWeight(QFont::DemiBold);
-        bold.setFeature(QFont::Tag("tnum"), 1);
-        QFont label = font();
-        label.setPointSizeF(label.pointSizeF() * 0.94);
-        const QFontMetricsF boldFm(bold), labelFm(label);
-        const qreal left = kPad + kRing + 16, right = width() - kPad;
-        const qreal percentWidth = smallFm.horizontalAdvance(QStringLiteral("100%")) + 4;
+                         itemsText);
+        const qreal left = kPad + ring + 16, right = width() - kPad;
         qreal y = (height() - rows.count() * rowHeight()) / 2.0;
         for (const Part &part : std::as_const(rows)) {
             const QRectF row(left, y, right - left, rowHeight());
@@ -1645,19 +1665,18 @@ protected:
             painter.drawRoundedRect(QRectF(row.left(), row.center().y() - 4, 8, 8), 2.5, 2.5);
             const QString number = QLocale().toString(part.count);
             const QString percent = QStringLiteral("%1%").arg(qRound(100.0 * part.count / qMax(1, total)));
-            QString word = part.label.section(QLatin1Char(' '), 1);
-            if (!word.isEmpty()) {
-                word[0] = word.at(0).toUpper();
+            const QString word = wordOf(part);
+            if (percentWidth > 0) {
+                painter.setFont(small);
+                painter.setPen(dim);
+                painter.drawText(QRectF(row.right() - percentWidth, row.top(), percentWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, percent);
             }
-            painter.setFont(small);
-            painter.setPen(dim);
-            painter.drawText(QRectF(row.right() - percentWidth, row.top(), percentWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, percent);
             const qreal numberWidth = boldFm.horizontalAdvance(number);
             painter.setFont(bold);
             painter.setPen(ink);
-            ngInfoText(painter, QRectF(row.right() - percentWidth - 8 - numberWidth, row.top(), numberWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, number);
+            ngInfoText(painter, QRectF(row.right() - percentWidth - numberWidth, row.top(), numberWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, number);
             painter.setFont(label);
-            const QRectF wordRect(row.left() + 15, row.top(), row.width() - 15 - percentWidth - 16 - numberWidth, row.height());
+            const QRectF wordRect(row.left() + 15, row.top(), row.width() - 15 - percentWidth - 8 - numberWidth, row.height());
             ngInfoText(painter, wordRect, Qt::AlignLeft | Qt::AlignVCenter, labelFm.elidedText(word, Qt::ElideRight, wordRect.width()));
             y += rowHeight();
         }
