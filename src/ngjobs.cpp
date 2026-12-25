@@ -305,8 +305,9 @@ void NgJobsButton::rebuild()
         stop->setAutoRaise(true);
         stop->setToolTip(job.queued ? ngTr("Take off the queue", "Togli dalla coda") : ngTr("Stop", "Ferma"));
         const QUrl url = job.url;
-        connect(stop, &QToolButton::clicked, this, [url, queued = job.queued] {
-            NgActivity::self()->cancel(url, queued);
+        const quint64 jobId = job.id;
+        connect(stop, &QToolButton::clicked, this, [url, queued = job.queued, jobId] {
+            NgActivity::self()->cancel(url, queued, jobId);
         });
         line->addWidget(stop);
     }
@@ -819,14 +820,15 @@ void NgHistoryPage::rebuild(bool force)
             buttons->setSpacing(6);
             buttons->addStretch(1);
             const QUrl url = job.url;
+            const quint64 jobId = job.id;
             auto *show = roundButton(card, QStringLiteral("document-open-folder"), ngTr("Show in Dolphin NG", "Mostra in Dolphin NG"));
             connect(show, &QToolButton::clicked, this, [this, url] {
                 showInDolphin(url);
             });
             buttons->addWidget(show);
             auto *stop = roundButton(card, QStringLiteral("dialog-cancel"), job.queued ? ngTr("Take off the queue", "Togli dalla coda") : ngTr("Stop", "Ferma"));
-            connect(stop, &QToolButton::clicked, this, [url, queued = job.queued] {
-                NgActivity::self()->cancel(url, queued);
+            connect(stop, &QToolButton::clicked, this, [url, queued = job.queued, jobId] {
+                NgActivity::self()->cancel(url, queued, jobId);
             });
             buttons->addWidget(stop);
             card->m_room = 30 * 2 + 6 + 12;

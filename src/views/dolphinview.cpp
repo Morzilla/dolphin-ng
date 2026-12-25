@@ -115,12 +115,12 @@ public:
             const QPointer<KJob> guard(job);
             for (const QUrl &url : del->urls()) {
                 m_urls[job].insert(url);
-                NgActivity::self()->set(url, 0, m_label.value(job));
-                NgActivity::self()->setCanceller(url, [guard] {
+                const quint64 token = setStop(job, url, [guard] {
                     if (guard) {
                         guard->kill(KJob::EmitResult);
                     }
                 });
+                NgActivity::self()->set(url, 0, m_label.value(job), token);
             }
             return;
         }
@@ -140,21 +140,23 @@ public:
             }
         };
         auto mark = [this, job, copying, stop](KIO::Job *, const QUrl &from, const QUrl &to) {
-            NgActivity::self()->setCanceller(from, stop);
+            const quint64 fromToken = setStop(job, from, stop);
             if (copying && from.adjusted(QUrl::RemoveFilename) == to.adjusted(QUrl::RemoveFilename)) {
                 // a copy in the same folder: the copy is born from the original, next to it, and waits with a
                 // turning arc while the original shows how far it is
                 m_urls[job].insert(from);
                 m_children[job].insert(to);
-                NgActivity::self()->set(from, m_percent.value(job, 0), m_label.value(job));
-                NgActivity::self()->set(to, -1, ngTr("On its way…", "In arrivo…"));
+                const quint64 toToken = setStop(job, to, stop);
+                NgActivity::self()->set(from, m_percent.value(job, 0), m_label.value(job), fromToken);
+                NgActivity::self()->set(to, -1, ngTr("On its way…", "In arrivo…"), toToken);
                 NgActivity::self()->link(from, to);
                 return;
             }
-            NgActivity::self()->setCanceller(to, stop);
+            const quint64 toToken = setStop(job, to, stop);
+            NgActivity::self()->set(from, m_percent.value(job, 0), m_label.value(job), fromToken);
+            NgActivity::self()->set(to, m_percent.value(job, 0), m_label.value(job), toToken);
             for (const QUrl &url : {from, to}) {
                 m_urls[job].insert(url);
-                NgActivity::self()->set(url, m_percent.value(job, 0), m_label.value(job));
             }
         };
         QObject::connect(copy, &KIO::CopyJob::copying, this, mark);
@@ -163,7 +165,7 @@ public:
             for (const QUrl &url : {from, to}) {
                 m_urls[job].remove(url);
                 m_children[job].remove(url);
-                NgActivity::self()->clear(url);
+                clearUrl(job, url);
             }
         });
     }
@@ -189,8 +191,9 @@ protected:
     void percent(KJob *job, unsigned long value) override
     {
         m_percent.insert(job, int(value));
+        const auto tokens = m_cancelTokens.value(job);
         for (const QUrl &url : m_urls.value(job)) {
-            NgActivity::self()->set(url, int(value), m_label.value(job));
+            NgActivity::self()->set(url, int(value), m_label.value(job), tokens.value(url));
         }
     }
 
@@ -235,12 +238,42 @@ private:
         }
         NgActivity::self()->addToHistory(QStringLiteral("io-%1-%2").arg(QCoreApplication::applicationPid()).arg(done.endedAt), done);
     }
+    // each KIO operation owns its own canceller token: PDF extraction on the same URL keeps its stop control,
+    // and the KIO copy clears only what it registered
+    quint64 setStop(KJob *job, const QUrl &url, const std::function<void()> &stop)
+    {
+        auto &tokens = m_cancelTokens[job];
+        if (auto it = tokens.find(url); it != tokens.end()) {
+            NgActivity::self()->clearCanceller(url, it.value());
+        }
+        const quint64 token = NgActivity::self()->setCanceller(url, stop);
+        tokens.insert(url, token);
+        return token;
+    }
+    void clearUrl(KJob *job, const QUrl &url)
+    {
+        if (auto jobIt = m_cancelTokens.find(job); jobIt != m_cancelTokens.end()) {
+            if (auto tokenIt = jobIt->find(url); tokenIt != jobIt->end()) {
+                NgActivity::self()->clearCanceller(url, tokenIt.value());
+                jobIt->erase(tokenIt);
+            }
+        }
+        NgActivity::self()->clearIfIdle(url);
+    }
     QHash<KJob *, qint64> m_started;
+    QHash<KJob *, QHash<QUrl, quint64>> m_cancelTokens;
     void forget(KJob *job)
     {
         m_started.remove(job);
-        for (const QUrl &url : m_urls.value(job) + m_children.value(job)) {
-            NgActivity::self()->clear(url);
+        QSet<QUrl> touched = m_urls.value(job) + m_children.value(job);
+        if (const auto tokens = m_cancelTokens.take(job); !tokens.isEmpty()) {
+            for (auto it = tokens.cbegin(); it != tokens.cend(); ++it) {
+                NgActivity::self()->clearCanceller(it.key(), it.value());
+                touched.insert(it.key());
+            }
+        }
+        for (const QUrl &url : std::as_const(touched)) {
+            NgActivity::self()->clearIfIdle(url);
         }
         m_urls.remove(job);
         m_children.remove(job);
@@ -3172,6 +3205,10 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number, const QStr
         menu.exec(QCursor::pos());
         return;
     }
+    if (!action.pdfError.isEmpty()) {
+        KMessageBox::error(window(), action.pdfError);
+        return;
+    }
     if (action.confirm
         && KMessageBox::questionTwoActions(window(),
                                            ngTr("Run “%1” on “%2”?", "Eseguire «%1» su «%2»?").arg(action.label, item.name()),
@@ -3179,6 +3216,19 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number, const QStr
                                            KGuiItem(ngTr("Run", "Esegui"), QStringLiteral("system-run")),
                                            KStandardGuiItem::cancel())
             != KMessageBox::PrimaryAction) {
+        return;
+    }
+    if (action.program == QLatin1String("@pdf-text") || action.id == QLatin1String("pdf-text")) {
+        // dolphin-ng: safe extraction through NgActivity (staging, publish on success, cleanup, cancel/timeout);
+        // also wraps copied/custom pdf-text actions so they cannot bypass the guarantee (B1/B2/B7)
+        QString startupError;
+        if (!ngStartPdfTextExtraction(item.localPath(), this, [this](const QString &, const QString &error) {
+                if (!error.isEmpty()) {
+                    KMessageBox::error(window(), error);
+                }
+            }, &startupError, action.pdfProgram, action.pdfArguments, action.pdfOutputName, action.pdfArgumentsExplicit)) {
+            KMessageBox::error(window(), startupError);
+        }
         return;
     }
     if (action.choices.isEmpty()) {

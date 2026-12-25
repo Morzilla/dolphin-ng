@@ -3854,8 +3854,16 @@ private:
                 });
             }
         } else if (mime == QLatin1String("application/pdf")) {
-            addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path, base] {
-                run(QStringLiteral("pdftotext"), {QStringLiteral("-layout"), path, QStringLiteral("%1.txt").arg(base)});
+            addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path] {
+                // dolphin-ng: safe staging/publish through NgActivity (never overwrites the source or existing files)
+                QString startupError;
+                if (!ngStartPdfTextExtraction(path, this, [this](const QString &, const QString &error) {
+                        if (!error.isEmpty()) {
+                            KMessageBox::error(window(), error);
+                        }
+                    }, &startupError)) {
+                    KMessageBox::error(window(), startupError);
+                }
             });
             addTypeButton(ngTr("Pages to PNG", "Pagine in PNG"), [this, path, base] {
                 run(QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), path, base});
