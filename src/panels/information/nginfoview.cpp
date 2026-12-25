@@ -2177,7 +2177,7 @@ void NgInfoView::layoutActions()
         const Action action = m_actionList.at(i);
         auto *button = makeButton(QIcon::fromTheme(action.icon, QIcon::fromTheme(QStringLiteral("system-run"))), action.label);
         connect(button, &QToolButton::clicked, this, [this, action] {
-            Q_EMIT quickActionRequested(m_item, action.index);
+            Q_EMIT quickActionRequested(m_item, action.index, action.id);
         });
         m_actionsLayout->addWidget(button);
     }
@@ -2189,7 +2189,7 @@ void NgInfoView::layoutActions()
         for (int i = shown; i < m_actionList.count(); ++i) {
             const Action action = m_actionList.at(i);
             menu->addAction(QIcon::fromTheme(action.icon, QIcon::fromTheme(QStringLiteral("system-run"))), action.label, this, [this, action] {
-                Q_EMIT quickActionRequested(m_item, action.index);
+                Q_EMIT quickActionRequested(m_item, action.index, action.id);
             });
         }
         more->setMenu(menu);
@@ -2593,7 +2593,7 @@ void NgInfoView::showOne()
     m_actionList.clear();
     const QList<NgQuickAction> actions = item.isLocalFile() ? ngQuickActionsFor(item.localPath(), mime, item.mimetype()) : QList<NgQuickAction>();
     for (int i = 0; i < actions.count(); ++i) {
-        m_actionList.append({actions.at(i).label, actions.at(i).icon, i});
+        m_actionList.append({actions.at(i).label, actions.at(i).icon, i, ngQuickActionIdentity(actions.at(i))});
     }
     m_actionsWidth = -1;
     layoutActions();

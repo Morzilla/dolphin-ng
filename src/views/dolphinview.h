@@ -175,9 +175,9 @@ public:
     // selected once it is loaded
     void ngSelectUrl(const QUrl &url);
     /** dolphin-ng: run quick action \a action of \a item, as its chip on a card does (the NG Information panel) */
-    void ngQuickAction(const KFileItem &item, int action)
+    void ngQuickAction(const KFileItem &item, int action, const QString &actionId = QString())
     {
-        ngRunQuickAction(item, action);
+        ngRunQuickAction(item, action, actionId);
     }
     /** dolphin-ng: true if all of them are pinned */
     bool ngAllPinned(const KFileItemList &items) const;

@@ -4,7 +4,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "kitemviews/kitemlistwidget.h"
 #include "kitemviews/private/ngfacts.h"
+
+#include <KFileItem>
+#include <KIO/UDSEntry>
 
 #include <QSignalSpy>
 
@@ -13,6 +17,7 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
 
 #if defined(Q_OS_UNIX)
 #include <sys/stat.h>
@@ -42,6 +47,7 @@ private Q_SLOTS:
     void readAgainWhenOnlyTheMillisecondChanges();
     void staleResultDroppedOnNewVersion();
     void wrongVersionNotPublished();
+    void coarseListingTimestampStillClassified();
     void failedReadsStopAfterRetryLimit();
     void forgetCancelsPendingRead();
     void forgetRequestsRetry();
@@ -273,6 +279,34 @@ void NgContentTypeTest::wrongVersionNotPublished()
     QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
 }
 
+void NgContentTypeTest::coarseListingTimestampStillClassified()
+{
+    const QString path = makeFile(QStringLiteral("coarse-timestamp.txt"), "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    QVERIFY(!path.isEmpty());
+    const qint64 second = 1760000000;
+    const QDateTime mtime = QDateTime::fromMSecsSinceEpoch(second * 1000 + 123);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QVERIFY(file.setFileTime(mtime, QFileDevice::FileModificationTime));
+    file.close();
+    const QFileInfo info(path);
+    QCOMPARE(info.lastModified().toMSecsSinceEpoch(), mtime.toMSecsSinceEpoch());
+
+    // a listing without the ns offset (KIO < 6.24 or a worker that does not send it) supplies whole seconds only
+    KIO::UDSEntry entry;
+    entry.fastInsert(KIO::UDSEntry::UDS_NAME, info.fileName());
+    entry.fastInsert(KIO::UDSEntry::UDS_SIZE, info.size());
+    entry.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, info.lastModified().toSecsSinceEpoch());
+    entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, 0100000);
+    const KFileItem item(entry, QUrl::fromLocalFile(m_dir.path()), false, true);
+    const qint64 modified = ngModifiedMs(item);
+    QCOMPARE(modified, second * 1000);
+
+    NgContentType::instance()->request(path, modified, info.size());
+    QTRY_VERIFY_WITH_TIMEOUT(!NgContentType::instance()->known(path, modified, info.size()).isEmpty(), 5000);
+    QCOMPARE(NgContentType::instance()->known(path, modified, info.size()), QStringLiteral("application/pdf"));
+}
+
 void NgContentTypeTest::failedReadsStopAfterRetryLimit()
 {
     const QString path = makeFile(QStringLiteral("retry-limit.txt"), "%PDF-1.4\n");
@@ -300,9 +334,9 @@ void NgContentTypeTest::failedReadsStopAfterRetryLimit()
 
     // a version-mismatched read fails until the automatic retries are spent; the unchanged file is not refreshed
     NgContentType::instance()->request(path, wrongModified, size);
-    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5 && found >= 6, 5000);
     QVERIFY(!QTest::qWaitFor([&] {
-        return retries > 5;
+        return retries > 5 || found > 6;
     }, 200));
     QCOMPARE(retries, 5);
     QCOMPARE(found, 6);
@@ -313,9 +347,9 @@ void NgContentTypeTest::failedReadsStopAfterRetryLimit()
     found = 0;
     requestedModified = wrongModified + 1;
     NgContentType::instance()->request(path, requestedModified, size);
-    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5 && found >= 6, 5000);
     QVERIFY(!QTest::qWaitFor([&] {
-        return retries > 5;
+        return retries > 5 || found > 6;
     }, 200));
     QCOMPARE(retries, 5);
     QCOMPARE(found, 6);

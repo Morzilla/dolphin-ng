@@ -1085,6 +1085,20 @@ static bool ngContentCancelled(const std::shared_ptr<std::atomic_bool> &token)
     return token && token->load(std::memory_order_relaxed);
 }
 
+// A listing may give milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET) or only whole seconds (KIO < 6.24, or a worker
+// without the offset). Validate at the precision the request key carries: an exact millisecond key must match
+// exactly, a whole-second key matches any time in that second.
+static bool ngContentModifiedMatches(qint64 expectedModified, qint64 actualModified)
+{
+    if (expectedModified <= 0) {
+        return true;
+    }
+    if (expectedModified % 1000 == 0) {
+        return actualModified >= expectedModified && actualModified < expectedModified + 1000;
+    }
+    return actualModified == expectedModified;
+}
+
 #if defined(Q_OS_UNIX)
 static qint64 ngStatModifiedMs(const struct stat &status)
 {
@@ -1128,7 +1142,7 @@ static QString ngContentMimeOf(const QString &path, qint64 expectedModified, qin
         ::close(fd);
         return QString(); // (not a regular file: never read a FIFO, socket or device)
     }
-    if ((expectedSize >= 0 && qint64(status.st_size) != expectedSize) || (expectedModified > 0 && ngStatModifiedMs(status) != expectedModified)) {
+    if ((expectedSize >= 0 && qint64(status.st_size) != expectedSize) || !ngContentModifiedMatches(expectedModified, ngStatModifiedMs(status))) {
         ::close(fd);
         return QString(); // (the file changed after the listing: this result does not describe the requested version)
     }
@@ -1174,7 +1188,7 @@ static QString ngContentMimeOf(const QString &path, qint64 expectedModified, qin
         return QString();
     }
     if ((expectedSize >= 0 && file.size() != expectedSize)
-        || (expectedModified > 0 && file.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch() != expectedModified)) {
+        || !ngContentModifiedMatches(expectedModified, file.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch())) {
         return QString();
     }
     const QByteArray head = file.read(NgContentHeadBytes);

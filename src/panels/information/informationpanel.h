@@ -45,7 +45,7 @@ public:
 
 Q_SIGNALS:
     /** dolphin-ng: what the NG panel asks of the view (see NgInfoView) */
-    void ngQuickActionRequested(const KFileItem &item, int action);
+    void ngQuickActionRequested(const KFileItem &item, int action, const QString &actionId);
     void ngPinRequested(const KFileItemList &items, bool pinned);
     void ngLightboxRequested(const KFileItem &item);
     void ngSelectRequested(const QUrl &url);
