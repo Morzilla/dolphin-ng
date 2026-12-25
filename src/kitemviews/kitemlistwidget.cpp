@@ -21,7 +21,9 @@
 #include "private/kitemlistselectiontoggle.h"
 
 #include <KConfigGroup>
+#include <KIO/UDSEntry>
 #include <KLocalizedString>
+#include <kio_version.h>
 #include <KSharedConfig>
 
 #include <QDateTime>
@@ -1436,6 +1438,15 @@ void NgActivity::tick()
 
 static int s_ngActionsGeneration = 0; // dolphin-ng: grows when the quick actions editor applied
 
+QString ngQuickActionIdentity(const NgQuickAction &action)
+{
+    QString identity = action.id + QChar(0x1f) + action.program + QChar(0x1f) + action.arguments.join(QChar(0x1f));
+    for (const auto &choice : action.choices) {
+        identity += QChar(0x1e) + choice.first + QChar(0x1f) + choice.second.join(QChar(0x1f));
+    }
+    return identity;
+}
+
 QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime)
 {
     static QHash<QString, QList<NgQuickAction>> cache;
@@ -2416,6 +2427,22 @@ QString ngMimeComment(const QString &mime)
     return type.isValid() ? type.comment() : QString();
 }
 
+qint64 ngModifiedMs(const KFileItem &item)
+{
+    const KIO::UDSEntry entry = item.entry();
+    const qint64 secs = entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+#if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
+    if (secs >= 0 && entry.contains(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET)) {
+        return secs * 1000LL + entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET, 0) / 1000000LL;
+    }
+#endif
+    const QDateTime when = item.time(KFileItem::ModificationTime);
+    if (when.isValid()) {
+        return when.toMSecsSinceEpoch();
+    }
+    return secs >= 0 ? secs * 1000LL : 0;
+}
+
 // dolphin-ng: whether the type read from a file's contents says more than the one its name told. Only types whose
 // family Dolphin NG knows are compared: a specific type it does not know (a font, a scripting language, a library) is
 // trusted, because a content scan finds a hundred true types in a system directory and is right about almost none of
@@ -2641,6 +2668,12 @@ int KItemListWidget::ngActionAt(const QPointF &pos) const
 {
     Q_UNUSED(pos)
     return 0;
+}
+
+QString KItemListWidget::ngActionIdAt(const QPointF &pos) const
+{
+    Q_UNUSED(pos)
+    return QString();
 }
 
 static bool s_ngAurora = false;

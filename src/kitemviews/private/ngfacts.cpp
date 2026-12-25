@@ -24,11 +24,21 @@
 #include <QMutex>
 #include <QRegularExpression>
 #include <QStringDecoder>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
+#include <atomic>
+#include <cerrno>
 #include <cmath>
+#include <memory>
 #include <numeric>
+
+#if defined(Q_OS_UNIX)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -123,11 +133,10 @@ qint64 countWords(QStringView text)
 }
 
 // the entries of a ZIP archive, from its central directory (ZIP64 included): no decompression, a few reads
-bool zipContents(const QString &path, qint64 fileSize, qint64 *files, qint64 *folders, qint64 *unpacked, const QString &prefix = QString(), int *matching = nullptr,
+bool zipContents(QFile &file, qint64 fileSize, qint64 *files, qint64 *folders, qint64 *unpacked, const QString &prefix = QString(), int *matching = nullptr,
                  QList<NgFileFacts::Entry> *top = nullptr)
 {
-    QFile file(path);
-    if (fileSize < 22 || !file.open(QIODevice::ReadOnly)) {
+    if (fileSize < 22 || !file.isOpen()) {
         return false;
     }
     auto u16 = [](const char *p) {
@@ -223,11 +232,11 @@ bool zipContents(const QString &path, qint64 fileSize, qint64 *files, qint64 *fo
 }
 
 // how many entries of a ZIP archive (an office file) start with @p prefix; 0 if it is not one
-int zipEntries(const QString &path, qint64 fileSize, const QString &prefix)
+int zipEntries(QFile &file, qint64 fileSize, const QString &prefix)
 {
     qint64 files = 0, folders = 0, unpacked = 0;
     int matching = 0;
-    return zipContents(path, fileSize, &files, &folders, &unpacked, prefix, &matching) ? matching : 0;
+    return zipContents(file, fileSize, &files, &folders, &unpacked, prefix, &matching) ? matching : 0;
 }
 
 QString categoryLabel(NgKind::Category category, int count, bool audio)
@@ -334,12 +343,6 @@ void folderFacts(const QString &path, NgFileFacts *out)
     });
 }
 
-// the cache key of one interpretation of a file: its path and the type it is read as
-static QString ngFactsKey(const QString &path, const QString &mime)
-{
-    return path + QChar(0) + mime;
-}
-
 NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint64 size)
 {
     NgFileFacts out;
@@ -377,12 +380,51 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
 
     KFileMetaData::PropertyMultiMap props;
     QString plain;
+    // dolphin-ng: open the object that is actually handed to the readers, not only the listing snapshot. Validate
+    // the opened descriptor as a regular file and use its real size for the caps below, so a file replaced after the
+    // listing or content classification cannot feed an extractor/image reader an object larger than the gate.
+    QFile dataFile;
+    bool regular = false;
+    qint64 actualSize = -1;
+#if defined(Q_OS_UNIX)
+    // Open without blocking first: a FIFO without a writer would park the worker before fstat could reject it.
+    const QByteArray encodedPath = QFile::encodeName(path);
+    int fd;
+    do {
+        fd = ::open(encodedPath.constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+    } while (fd < 0 && errno == EINTR);
+    if (fd >= 0) {
+        struct stat status;
+        if (::fstat(fd, &status) == 0 && S_ISREG(status.st_mode)) {
+            if (dataFile.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
+                regular = true;
+                actualSize = qint64(status.st_size);
+            } else {
+                ::close(fd);
+            }
+        } else {
+            ::close(fd);
+        }
+    }
+#else
+    dataFile.setFileName(path);
+    if (QFileInfo(path).isFile() && dataFile.open(QIODevice::ReadOnly) && !dataFile.isSequential()) {
+        regular = true;
+        actualSize = dataFile.size();
+    }
+#endif
+    if (!regular) {
+        dataFile.close();
+    }
     // dolphin-ng: the type can come from the contents, so a downloaded file can select an extractor or image reader
     // the user did not open. Bound what is handed to them: only the classes above, and only up to a size that is
     // reasonable for that class (a document is read for its text at most 64 MiB, media headers up to 512 MiB).
-    const qint64 bytes = size > 0 ? size : QFileInfo(path).size();
+    const qint64 bytes = regular ? actualSize : (size > 0 ? size : QFileInfo(path).size());
     const qint64 maxExtract = image ? 128LL * 1024 * 1024 : (video || audio) ? 512LL * 1024 * 1024 : document ? 64LL * 1024 * 1024 : 0;
-    const bool canExtract = (image || video || audio || document) && bytes <= maxExtract;
+    // B13.3 residual: these caps bound the input handed to extractors and image readers, not the CPU time or memory
+    // a parser may spend on it; a crafted file under the cap can still be expensive. There is no separate parser
+    // work budget here (tracked as a residual risk in the Task B/F notes).
+    const bool canExtract = regular && bytes >= 0 && (image || video || audio || document) && bytes <= maxExtract;
     if (canExtract) {
         // one extraction at a time: exiv2 (photos) and the XMP toolkit under it keep global state that is not safe to set up
         // or use from two threads at once, and the pool has two: two pictures read together crashed Dolphin
@@ -396,7 +438,19 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
                                                                                                       | KFileMetaData::ExtractionResult::ExtractPlainText)
                                                               : KFileMetaData::ExtractionResult::Flags(KFileMetaData::ExtractionResult::ExtractMetaData));
         const QList<KFileMetaData::Extractor *> extractors = collection.fetchExtractors(mime);
+        auto stillBounded = [&]() {
+#if defined(Q_OS_UNIX)
+            struct stat now;
+            return ::stat(QFile::encodeName(path).constData(), &now) == 0 && S_ISREG(now.st_mode) && qint64(now.st_size) == bytes && bytes <= maxExtract;
+#else
+            const QFileInfo now(path);
+            return now.isFile() && now.size() == bytes && bytes <= maxExtract;
+#endif
+        };
         for (KFileMetaData::Extractor *extractor : extractors) {
+            if (!stillBounded()) {
+                break; // changed after validation: do not hand a larger object to the extractor
+            }
             extractor->extract(&result);
             if (!result.properties().isEmpty()) {
                 break; // the first that knows the type
@@ -412,7 +466,9 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     if (image) {
         int width = prop(Property::Width).toInt(), height = prop(Property::Height).toInt();
         if ((width <= 0 || height <= 0) && canExtract) {
-            const QSize pixels = QImageReader(path).size();
+            dataFile.seek(0);
+            QImageReader reader(&dataFile);
+            const QSize pixels = reader.size();
             width = pixels.width();
             height = pixels.height();
         }
@@ -540,8 +596,8 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             }
         }
     } else if (document) {
-        if (kind.category == NgKind::Sheet) {
-            const int sheets = zipEntries(path, size, QStringLiteral("xl/worksheets/sheet"));
+        if (kind.category == NgKind::Sheet && regular) {
+            const int sheets = zipEntries(dataFile, bytes, QStringLiteral("xl/worksheets/sheet"));
             if (sheets > 0) {
                 add(number(sheets), plural(sheets, "sheet", "sheets", "foglio", "fogli"));
             }
@@ -580,10 +636,10 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             out.whoKind = NgFileFacts::Program;
             out.who = generator;
         }
-    } else if (text && size < 4 * 1024 * 1024) {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly)) {
-            const QByteArray data = file.readAll();
+    } else if (text && regular && bytes < 4 * 1024 * 1024) {
+        dataFile.seek(0);
+        {
+            const QByteArray data = dataFile.read(qMin<qint64>(bytes, 4LL * 1024 * 1024));
             const bool binary = data.contains('\0');
             if (!binary) {
                 const qint64 lines = data.count('\n') + ((!data.isEmpty() && !data.endsWith('\n')) ? 1 : 0);
@@ -623,12 +679,12 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     } else if (kind.category == NgKind::Archive || kind.category == NgKind::Package) {
         qint64 files = 0, folders = 0, unpacked = 0;
         QList<NgFileFacts::Entry> top;
-        if (zipContents(path, size, &files, &folders, &unpacked, QString(), nullptr, &top)) {
+        if (regular && zipContents(dataFile, bytes, &files, &folders, &unpacked, QString(), nullptr, &top)) {
             out.bar = NgFileFacts::Archive;
             out.detail.insert(QStringLiteral("files"), files);
             out.detail.insert(QStringLiteral("folders"), folders);
             out.detail.insert(QStringLiteral("unpacked"), unpacked);
-            out.detail.insert(QStringLiteral("packed"), size);
+            out.detail.insert(QStringLiteral("packed"), bytes);
             std::sort(top.begin(), top.end(), [](const NgFileFacts::Entry &a, const NgFileFacts::Entry &b) {
                 const bool fa = a.name.endsWith(QLatin1Char('/')), fb = b.name.endsWith(QLatin1Char('/'));
                 return fa != fb ? fa : a.size > b.size;
@@ -637,8 +693,8 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             add(number(files), plural(files, "file", "files", "file", "file"));
             if (unpacked > 0) {
                 add(KIO::convertSize(KIO::filesize_t(unpacked)), ngTr("unpacked", "scompattato"));
-                if (unpacked > size) {
-                    add(QStringLiteral("%1 %").arg(qRound(100.0 * (unpacked - size) / unpacked)), ngTr("saved", "risparmiato"));
+                if (unpacked > bytes) {
+                    add(QStringLiteral("%1 %").arg(qRound(100.0 * (unpacked - bytes) / unpacked)), ngTr("saved", "risparmiato"));
                 }
             }
             if (folders > 0) {
@@ -648,7 +704,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     }
     // room left: what the file system knows
     out.ownFacts = out.facts.count();
-    add(KIO::convertSize(KIO::filesize_t(qMax<qint64>(0, size))), ngTr("size", "dimensione"));
+    add(KIO::convertSize(KIO::filesize_t(qMax<qint64>(0, bytes))), ngTr("size", "dimensione"));
     add(kind.sigla, ngTr("format", "formato"));
     return out;
 }
@@ -758,17 +814,44 @@ NgFacts *NgFacts::instance()
     return facts;
 }
 
+void NgFacts::forget(const QString &path)
+{
+    auto outer = m_cache.find(path);
+    if (outer == m_cache.end()) {
+        return;
+    }
+    for (auto inner = outer->begin(); inner != outer->end(); ++inner) {
+        if (inner->token) {
+            *inner->token = true; // a read in flight drops its answer
+        }
+        if (!inner->pending) {
+            --m_doneCount;
+        }
+    }
+    m_cacheCount -= outer->size();
+    m_cache.erase(outer);
+    Q_EMIT changed(path); // a card showing these facts lays them out again (and asks for the new version)
+}
+
 void NgFacts::attributesChanged(const QString &path)
 {
-    // every reading of the file goes, whatever type it was read as
+    // dolphin-ng: every reading of the file goes, whatever type it was read as (nested by path: O(1) lookup)
     auto forget = [this](const QString &key) {
-        for (auto it = m_cache.begin(); it != m_cache.end();) {
-            if (it->path == key && !it->pending) {
-                it = m_cache.erase(it);
-            } else {
-                ++it;
+        auto outer = m_cache.find(key);
+        if (outer == m_cache.end()) {
+            return;
+        }
+        // a read in flight captured the old attributes: cancel it and drop every variant, as forget() does
+        for (auto inner = outer->begin(); inner != outer->end(); ++inner) {
+            if (inner->token) {
+                *inner->token = true;
+            }
+            if (!inner->pending) {
+                --m_doneCount;
             }
         }
+        m_cacheCount -= outer->size();
+        m_cache.erase(outer);
     };
     forget(path);
     Q_EMIT changed(path);
@@ -786,53 +869,584 @@ NgFacts::NgFacts(QObject *parent)
     m_pool.setExpiryTimeout(20000);
 }
 
+void NgFacts::evict()
+{
+    if (m_cacheCount <= 3000 || m_doneCount == 0) {
+        return;
+    }
+    struct Ref {
+        QString path;
+        QString mime;
+        quint64 stamp;
+    };
+    QList<Ref> done;
+    done.reserve(m_cacheCount);
+    for (auto outer = m_cache.cbegin(); outer != m_cache.cend(); ++outer) {
+        for (auto inner = outer.value().cbegin(); inner != outer.value().cend(); ++inner) {
+            if (!inner->pending) {
+                done.append({outer.key(), inner.key(), inner->stamp});
+            }
+        }
+    }
+    std::sort(done.begin(), done.end(), [](const Ref &a, const Ref &b) {
+        return a.stamp < b.stamp;
+    });
+    const int target = 2700; // drop a tenth at once: sorting at every insert past the cap would cost more than the cache
+    for (const Ref &ref : std::as_const(done)) {
+        if (m_cacheCount <= target) {
+            break;
+        }
+        auto outer = m_cache.find(ref.path);
+        if (outer == m_cache.end()) {
+            continue;
+        }
+        auto inner = outer->find(ref.mime);
+        if (inner == outer->end() || inner->pending) {
+            continue;
+        }
+        outer->erase(inner);
+        --m_cacheCount;
+        --m_doneCount;
+        if (outer->isEmpty()) {
+            m_cache.erase(outer);
+        }
+    }
+}
+
+void NgFacts::dropQueued()
+{
+    // Bound the pending queue: keep the newest requests (LIFO), drop the oldest; a card that becomes visible again
+    // asks once more when it is laid out.
+    while (m_queue.size() > 4096) {
+        const Queued queued = m_queue.takeFirst();
+        auto outer = m_cache.find(queued.path);
+        if (outer == m_cache.end()) {
+            continue;
+        }
+        auto inner = outer->find(queued.mime);
+        if (inner == outer->end() || !inner->pending || inner->token != queued.token) {
+            continue;
+        }
+        if (inner->token) {
+            *inner->token = true;
+        }
+        outer->erase(inner);
+        --m_cacheCount;
+        if (outer->isEmpty()) {
+            m_cache.erase(outer);
+        }
+    }
+}
+
+void NgFacts::schedule()
+{
+    while (m_running < 2 && !m_queue.isEmpty()) {
+        const Queued queued = m_queue.takeLast();
+        auto outer = m_cache.find(queued.path);
+        if (outer == m_cache.end()) {
+            continue;
+        }
+        auto inner = outer->find(queued.mime);
+        if (inner == outer->end() || !inner->pending || inner->token != queued.token || inner->modified != queued.modified || inner->size != queued.size) {
+            continue;
+        }
+        const QString path = queued.path, mime = queued.mime;
+        const bool isDir = queued.isDir;
+        const qint64 modified = queued.modified, size = queued.size;
+        const std::shared_ptr<std::atomic_bool> token = queued.token;
+        ++m_running;
+        m_pool.start([this, path, mime, isDir, modified, size, token]() {
+            bool cancelled = *token;
+            NgFileFacts facts;
+            if (!cancelled) {
+                facts = readFacts(path, mime, isDir, size);
+            }
+            cancelled = cancelled || *token;
+            QMetaObject::invokeMethod(
+                this,
+                [this, path, mime, modified, size, facts, token, cancelled]() {
+                    --m_running;
+                    if (!cancelled && !*token) {
+                        store(path, mime, modified, size, facts, token);
+                    }
+                    schedule();
+                },
+                Qt::QueuedConnection);
+        });
+    }
+}
+
 const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool isDir, qint64 modified, qint64 size)
 {
     if (path.isEmpty()) {
         return nullptr;
     }
-    const QString key = ngFactsKey(path, mime);
-    auto it = m_cache.find(key);
-    // (facts read at a time as recent as the one asked for, or more, still hold: a folder's card asks with the newest
-    // date of what it holds, the Information panel with the folder's own, and with an exact match each asking threw the
-    // other's facts away and read the folder again, in a loop: the panel's "Changed last" flickered; the key holds
-    // the type too, so a content type and the name's never share an answer)
-    if (it != m_cache.end() && it->modified >= modified && it->size == size) {
-        return it->pending ? nullptr : &it->facts;
-    }
-    if (m_cache.size() > 3000) {
-        // forget what is done; what is being read stays, its result is awaited
-        for (auto entry = m_cache.begin(); entry != m_cache.end();) {
-            entry = entry->pending ? std::next(entry) : m_cache.erase(entry);
+    // dolphin-ng: what a file holds, as one type reads it. A card asks with the type the name gives and the
+    // Information panel with the one the contents gave: both are kept, so that neither throws the other's reading
+    // away and sets the other reading the file again. (B10: two labels for the same version are two readings by
+    // design — a PDF read as text and as a PDF can yield different facts; asking the same label again is a cache hit.)
+    auto outer = m_cache.find(path);
+    if (outer != m_cache.end()) {
+        auto inner = outer->find(mime);
+        // (facts read at a time as recent as the one asked for, or more, still hold: a folder's card asks with the
+        // newest date of what it holds, the Information panel with the folder's own, and with an exact match each
+        // asking threw the other's facts away and read the folder again, in a loop: the panel's "Changed last"
+        // flickered)
+        if (inner != outer->end() && inner->modified >= modified && inner->size == size) {
+            inner->stamp = ++m_stamp;
+            return inner->pending ? nullptr : &inner->facts;
         }
     }
-    Entry &entry = m_cache[key];
-    entry.path = path;
-    entry.mime = mime;
-    entry.modified = modified;
-    entry.size = size;
-    entry.pending = true;
-    m_pool.start([this, path, mime, isDir, modified, size]() {
-        const NgFileFacts facts = readFacts(path, mime, isDir, size);
-        QMetaObject::invokeMethod(
-            this,
-            [this, path, mime, modified, size, facts]() {
-                store(path, mime, modified, size, facts);
-            },
-            Qt::QueuedConnection);
-    });
+    auto token = std::make_shared<std::atomic_bool>(false);
+    if (outer == m_cache.end()) {
+        outer = m_cache.insert(path, QHash<QString, Entry>());
+    }
+    auto inner = outer->find(mime);
+    if (inner != outer->end()) {
+        if (inner->token) {
+            *inner->token = true;
+        }
+        if (!inner->pending) {
+            --m_doneCount;
+        }
+        inner->modified = modified;
+        inner->size = size;
+        inner->pending = true;
+        inner->facts = NgFileFacts();
+        inner->stamp = ++m_stamp;
+        inner->token = token;
+    } else {
+        Entry entry;
+        entry.modified = modified;
+        entry.size = size;
+        entry.pending = true;
+        entry.stamp = ++m_stamp;
+        entry.token = token;
+        outer->insert(mime, entry);
+        ++m_cacheCount;
+    }
+    evict();
+    m_queue.append({path, mime, isDir, modified, size, token});
+    dropQueued();
+    schedule();
     return nullptr;
 }
 
-void NgFacts::store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts)
+void NgFacts::store(const QString &path,
+                    const QString &mime,
+                    qint64 modified,
+                    qint64 size,
+                    const NgFileFacts &facts,
+                    const std::shared_ptr<std::atomic_bool> &token)
 {
-    auto it = m_cache.find(ngFactsKey(path, mime));
-    if (it == m_cache.end() || it->path != path || it->mime != mime || it->modified != modified || it->size != size) {
+    auto outer = m_cache.find(path);
+    if (outer == m_cache.end()) {
+        return;
+    }
+    auto inner = outer->find(mime);
+    if (inner == outer->end() || inner->modified != modified || inner->size != size || inner->token != token || !inner->pending) {
         return; // changed meanwhile: a newer read is on its way
     }
-    it->pending = false;
-    it->facts = facts;
+    evict(); // (while this entry is still pending: it is not the one evicted just as it arrives)
+    outer = m_cache.find(path);
+    if (outer == m_cache.end()) {
+        return;
+    }
+    inner = outer->find(mime);
+    if (inner == outer->end() || inner->token != token || !inner->pending) {
+        return;
+    }
+    inner->pending = false;
+    inner->facts = facts;
+    inner->token.reset();
+    ++m_doneCount;
     Q_EMIT ready(path);
+}
+
+static constexpr qint64 NgContentHeadBytes = 64 * 1024;
+static constexpr int NgContentReadTimeoutMs = 5000;
+static constexpr int NgContentRetryDelayMs = 30 * 1000; // base backoff for a dropped/failed read
+static constexpr int NgContentRetryMaxMs = 30 * 60 * 1000; // cap for a failed read
+static constexpr int NgContentMaxAutoRetries = 5; // automatic retries of an unreadable version; an explicit request still works
+
+static int ngContentRetryDelayMs(const QString &path, int failures)
+{
+    // Tests shorten the delay through this hook; production keeps the constants above.
+    const bool testDelay = qEnvironmentVariableIsSet("DOLPHIN_NG_TEST_CONTENT_RETRY_MS");
+    const int base = testDelay ? qMax(1, qEnvironmentVariableIntValue("DOLPHIN_NG_TEST_CONTENT_RETRY_MS")) : NgContentRetryDelayMs;
+    const int max = testDelay ? base * 64 : NgContentRetryMaxMs;
+    const int shift = qMin(failures - 1, 4);
+    const int jitter = testDelay ? int(qHash(path) % quint32(base)) : int(qHash(path) % 1000);
+    return qMin(base * (1 << shift) + jitter, max);
+}
+
+static bool ngContentCancelled(const std::shared_ptr<std::atomic_bool> &token)
+{
+    return token && token->load(std::memory_order_relaxed);
+}
+
+// A listing may give milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET) or only whole seconds (KIO < 6.24, or a worker
+// without the offset). Validate at the precision the request key carries: an exact millisecond key must match
+// exactly, a whole-second key matches any time in that second.
+static bool ngContentModifiedMatches(qint64 expectedModified, qint64 actualModified)
+{
+    if (expectedModified <= 0) {
+        return true;
+    }
+    if (expectedModified % 1000 == 0) {
+        return actualModified >= expectedModified && actualModified < expectedModified + 1000;
+    }
+    return actualModified == expectedModified;
+}
+
+#if defined(Q_OS_UNIX)
+static qint64 ngStatModifiedMs(const struct stat &status)
+{
+#if defined(Q_OS_DARWIN) || defined(Q_OS_FREEBSD) || defined(Q_OS_NETBSD) || defined(Q_OS_OPENBSD)
+    return qint64(status.st_mtimespec.tv_sec) * 1000 + qint64(status.st_mtimespec.tv_nsec) / 1000000;
+#else
+    return qint64(status.st_mtim.tv_sec) * 1000 + qint64(status.st_mtim.tv_nsec) / 1000000;
+#endif
+}
+#endif
+
+// dolphin-ng: the type a file's contents tell. QMimeDatabase::mimeTypeForFile(MatchContent) would hold the database
+// mutex while reading the file (and two workers would serialise behind slow I/O); read a bounded head ourselves and
+// let the database look at bytes only. 64 KiB covers the signatures Qt checks, including the ISO one at 0x8001.
+//
+// B3: the path is opened first and the opened descriptor is validated (fstat: regular file only), so a FIFO, socket,
+// device or directory cannot be read and the isFile()->open() TOCTOU is gone. On Unix O_NONBLOCK makes even a FIFO
+// open return at once instead of parking a worker; symlinks are followed to their target, which must be regular.
+// The opened object must also match the version the listing asked for (size and mtime-ms), so a replacement written
+// between the listing and the open cannot publish its type under the old version. Cancellation is checked before
+// open, after validation and between chunks. Slow network mounts are skipped by the caller (KFileItem::isSlow());
+// a regular file on hung storage can still hold a worker in the kernel. The timeout in schedule() drops that answer
+// and frees the cache entry, and a bounded spare thread (at most two abandoned reads) keeps the pool serving the
+// queue; beyond that cap a hung filesystem is still bounded, not unlimited.
+static QString ngContentMimeOf(const QString &path, qint64 expectedModified, qint64 expectedSize, const std::shared_ptr<std::atomic_bool> &token)
+{
+#if defined(Q_OS_UNIX)
+    if (ngContentCancelled(token)) {
+        return QString();
+    }
+    const QByteArray encoded = QFile::encodeName(path);
+    int fd;
+    do {
+        fd = ::open(encoded.constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+    } while (fd < 0 && errno == EINTR);
+    if (fd < 0) {
+        return QString();
+    }
+    struct stat status;
+    if (::fstat(fd, &status) != 0 || !S_ISREG(status.st_mode)) {
+        ::close(fd);
+        return QString(); // (not a regular file: never read a FIFO, socket or device)
+    }
+    if ((expectedSize >= 0 && qint64(status.st_size) != expectedSize) || !ngContentModifiedMatches(expectedModified, ngStatModifiedMs(status))) {
+        ::close(fd);
+        return QString(); // (the file changed after the listing: this result does not describe the requested version)
+    }
+    QByteArray head;
+    head.reserve(int(NgContentHeadBytes));
+    char buffer[8192];
+    while (head.size() < NgContentHeadBytes) {
+        if (ngContentCancelled(token)) {
+            ::close(fd);
+            return QString();
+        }
+        const qint64 left = NgContentHeadBytes - head.size();
+        const ssize_t got = ::read(fd, buffer, size_t(qMin<qint64>(qint64(sizeof(buffer)), left)));
+        if (got < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+        if (got == 0) {
+            break;
+        }
+        head.append(buffer, int(got));
+    }
+    ::close(fd);
+    if (ngContentCancelled(token)) {
+        return QString();
+    }
+    thread_local QMimeDatabase database;
+    const QMimeType mime = database.mimeTypeForData(head);
+    return mime.isValid() ? mime.name() : QString();
+#else
+    if (ngContentCancelled(token)) {
+        return QString();
+    }
+    // (the non-Unix fallback has no fstat/O_NONBLOCK: validate the opened object, not the path again, and compare
+    // its size/time with the requested version)
+    if (!QFileInfo(path).isFile()) {
+        return QString();
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.isSequential()) {
+        return QString();
+    }
+    if ((expectedSize >= 0 && file.size() != expectedSize)
+        || !ngContentModifiedMatches(expectedModified, file.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch())) {
+        return QString();
+    }
+    const QByteArray head = file.read(NgContentHeadBytes);
+    if (ngContentCancelled(token)) {
+        return QString();
+    }
+    thread_local QMimeDatabase database;
+    const QMimeType mime = database.mimeTypeForData(head);
+    return mime.isValid() ? mime.name() : QString();
+#endif
+}
+
+NgContentType *NgContentType::instance()
+{
+    static NgContentType *types = new NgContentType();
+    return types;
+}
+
+NgContentType::NgContentType(QObject *parent)
+    : QObject(parent)
+{
+    // two lanes normally, plus at most two spare threads for reads abandoned by the timeout below
+    m_pool.setMaxThreadCount(4);
+    m_pool.setThreadPriority(QThread::LowPriority);
+    m_pool.setExpiryTimeout(20000);
+}
+
+QString NgContentType::known(const QString &path, qint64 modified, qint64 size) const
+{
+    auto it = m_cache.find(path);
+    if (it == m_cache.end() || it->pending || it->modified != modified || it->size != size) {
+        return QString();
+    }
+    it->stamp = ++m_stamp;
+    return it->mime;
+}
+
+void NgContentType::evict()
+{
+    if (m_cacheSize <= 20000 || m_doneCount == 0) {
+        return;
+    }
+    struct Ref {
+        QString path;
+        quint64 stamp;
+    };
+    QList<Ref> done;
+    done.reserve(m_cacheSize);
+    for (auto it = m_cache.cbegin(); it != m_cache.cend(); ++it) {
+        if (!it->pending) {
+            done.append({it.key(), it->stamp});
+        }
+    }
+    std::sort(done.begin(), done.end(), [](const Ref &a, const Ref &b) {
+        return a.stamp < b.stamp;
+    });
+    const int target = 18000;
+    for (const Ref &ref : std::as_const(done)) {
+        if (m_cacheSize <= target) {
+            break;
+        }
+        auto it = m_cache.find(ref.path);
+        if (it != m_cache.end() && !it->pending) {
+            m_cache.erase(it);
+            --m_cacheSize;
+            --m_doneCount;
+        }
+    }
+}
+
+void NgContentType::schedule()
+{
+    // Two lanes, plus at most two spares for workers the timeout abandoned: a blocked regular file on hung storage
+    // cannot hold the whole pool forever, while the total number of threads stays bounded at four.
+    while (m_running < 2 + qMin(m_abandoned, 2) && !m_queue.isEmpty()) {
+        const Queued queued = m_queue.takeLast();
+        auto it = m_cache.find(queued.path);
+        if (it == m_cache.end() || !it->pending || it->token != queued.token || it->modified != queued.modified || it->size != queued.size) {
+            continue;
+        }
+        const QString path = queued.path;
+        const qint64 modified = queued.modified, size = queued.size;
+        const std::shared_ptr<std::atomic_bool> token = queued.token;
+        const auto timedOut = std::make_shared<std::atomic_bool>(false);
+        const auto done = std::make_shared<std::atomic_bool>(false);
+        ++m_running;
+        // A read that does not finish in time is dropped as a result: its entry is erased so a later layout can ask
+        // again, its token cancels the late answer, and one spare thread is allowed while the worker stays stuck in
+        // the kernel. Deadline accounting is per worker, not per cache entry: a refresh/forget/newer request that
+        // retires the entry does not hide a still-running worker from the spare-lane count. When the worker finally
+        // returns, its completion below releases the spare (unless it already completed before the deadline).
+        QTimer::singleShot(NgContentReadTimeoutMs, this, [this, path, modified, size, token, timedOut, done] {
+            if (done->load(std::memory_order_relaxed) || timedOut->exchange(true, std::memory_order_relaxed)) {
+                return;
+            }
+            token->store(true, std::memory_order_relaxed);
+            ++m_abandoned;
+            auto it = m_cache.find(path);
+            if (it != m_cache.end() && it->pending && it->token == token && it->modified == modified && it->size == size) {
+                m_cache.erase(it);
+                --m_cacheSize;
+                scheduleRetry(path, NgContentRetryDelayMs);
+            }
+            schedule();
+        });
+        m_pool.start([this, path, modified, size, token, timedOut, done]() {
+            const bool cancelled = ngContentCancelled(token);
+            const QString mime = cancelled ? QString() : ngContentMimeOf(path, modified, size, token);
+            const bool dropped = cancelled || ngContentCancelled(token);
+            QMetaObject::invokeMethod(
+                this,
+                [this, path, modified, size, mime, token, timedOut, done, dropped]() {
+                    done->store(true, std::memory_order_relaxed);
+                    --m_running;
+                    if (timedOut->load(std::memory_order_relaxed)) {
+                        --m_abandoned;
+                    }
+                    if (!dropped && !ngContentCancelled(token)) {
+                        store(path, modified, size, mime, token);
+                    }
+                    schedule();
+                },
+                Qt::QueuedConnection);
+        });
+    }
+}
+
+void NgContentType::request(const QString &path, qint64 modified, qint64 size)
+{
+    if (path.isEmpty()) {
+        return;
+    }
+    auto it = m_cache.find(path);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const bool sameVersion = it != m_cache.end() && it->modified == modified && it->size == size;
+    if (sameVersion) {
+        it->stamp = ++m_stamp;
+        if (it->pending || !it->mime.isEmpty() || now < it->retryAfter) {
+            return; // being read, read already, or a failed read still in its negative-cache lifetime
+        }
+        // the negative-cache lifetime expired: fall through and read this version again
+    }
+    auto token = std::make_shared<std::atomic_bool>(false);
+    if (it != m_cache.end()) {
+        if (it->token) {
+            *it->token = true;
+        }
+        if (!it->pending) {
+            --m_doneCount;
+        }
+        if (!sameVersion) {
+            it->failures = 0; // a new version starts with a fresh retry budget; a retry of this one keeps its count
+        }
+        it->modified = modified;
+        it->size = size;
+        it->pending = true;
+        it->mime.clear();
+        it->retryAfter = 0;
+        it->stamp = ++m_stamp;
+        it->token = token;
+    } else {
+        Entry entry;
+        entry.modified = modified;
+        entry.size = size;
+        entry.pending = true;
+        entry.stamp = ++m_stamp;
+        entry.token = token;
+        m_cache.insert(path, entry);
+        ++m_cacheSize;
+    }
+    evict();
+    m_queue.append({path, modified, size, token});
+    // Bound the pending queue: the newest requests are read first (LIFO), the oldest are dropped and asked again if
+    // they come back into view.
+    while (m_queue.size() > 4096) {
+        const Queued queued = m_queue.takeFirst();
+        auto queuedIt = m_cache.find(queued.path);
+        if (queuedIt == m_cache.end() || !queuedIt->pending || queuedIt->token != queued.token) {
+            continue;
+        }
+        if (queuedIt->token) {
+            *queuedIt->token = true;
+        }
+        m_cache.erase(queuedIt);
+        --m_cacheSize;
+        scheduleRetry(queued.path, NgContentRetryDelayMs + int(qHash(queued.path) % 5000)); // spread the herd
+        
+    }
+    schedule();
+}
+
+void NgContentType::store(const QString &path, qint64 modified, qint64 size, const QString &mime, const std::shared_ptr<std::atomic_bool> &token)
+{
+    auto it = m_cache.find(path);
+    if (it == m_cache.end() || it->modified != modified || it->size != size || it->token != token || !it->pending) {
+        return; // changed meanwhile: a newer read is on its way
+    }
+    evict(); // (while this entry is still pending: it is not the one evicted just as it arrives)
+    it = m_cache.find(path);
+    if (it == m_cache.end() || it->token != token || !it->pending) {
+        return;
+    }
+    it->pending = false;
+    it->mime = mime;
+    it->token.reset();
+    ++m_doneCount;
+    if (mime.isEmpty()) {
+        // A failed/unreadable/version-mismatched read is a bounded negative cache entry: exponential backoff with
+        // jitter, and a bounded number of automatic retries (a refresh/forget or an explicit request starts over).
+        ++it->failures;
+        Q_EMIT found(path);
+        if (it->failures <= NgContentMaxAutoRetries) {
+            const int delay = ngContentRetryDelayMs(path, it->failures);
+            it->retryAfter = QDateTime::currentMSecsSinceEpoch() + delay;
+            scheduleRetry(path, delay);
+        } else {
+            it->retryAfter = 0; // no automatic retry; an explicit request/refresh may still try again
+        }
+        return;
+    }
+    it->retryAfter = 0;
+    it->failures = 0;
+    Q_EMIT found(path);
+}
+
+void NgContentType::scheduleRetry(const QString &path, int delayMs)
+{
+    QTimer::singleShot(delayMs, this, [this, path] {
+        auto it = m_cache.find(path);
+        if (it != m_cache.end() && (it->pending || !it->mime.isEmpty())) {
+            return; // already being read again or succeeded meanwhile
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (it != m_cache.end() && it->retryAfter > now) {
+            scheduleRetry(path, int(it->retryAfter - now));
+            return;
+        }
+        Q_EMIT retry(path);
+    });
+}
+
+void NgContentType::forget(const QString &path)
+{
+    auto it = m_cache.find(path);
+    if (it == m_cache.end()) {
+        return;
+    }
+    if (it->token) {
+        *it->token = true; // a read in flight checks it before reading and drops its answer
+    }
+    if (!it->pending) {
+        --m_doneCount;
+    }
+    m_cache.erase(it);
+    --m_cacheSize;
+    // an interested view (another model, or this one after a refresh) may ask again; queued so it does not run
+    // inside the refresh/forget caller
+    Q_EMIT retry(path);
 }
 
 #include "moc_ngfacts.cpp"

@@ -4592,9 +4592,9 @@ void DolphinMainWindow::setupDockWidgets()
     infoPanel->setCustomContextMenuActions({lockLayoutAction});
     connect(infoPanel, &InformationPanel::urlActivated, this, &DolphinMainWindow::handleUrl);
     // dolphin-ng: what the NG Information panel asks of the view in front
-    connect(infoPanel, &InformationPanel::ngQuickActionRequested, this, [this](const KFileItem &item, int action) {
+    connect(infoPanel, &InformationPanel::ngQuickActionRequested, this, [this](const KFileItem &item, int action, const QString &actionId) {
         if (m_activeViewContainer) {
-            m_activeViewContainer->view()->ngQuickAction(item, action);
+            m_activeViewContainer->view()->ngQuickAction(item, action, actionId);
         }
     });
     connect(infoPanel, &InformationPanel::ngPinRequested, this, [this](const KFileItemList &items, bool pinned) {

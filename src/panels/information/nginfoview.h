@@ -67,7 +67,7 @@ public:
     void setMimeQuery(std::function<QString(const KFileItem &)> query);
 
 Q_SIGNALS:
-    void quickActionRequested(const KFileItem &item, int action);
+    void quickActionRequested(const KFileItem &item, int action, const QString &actionId);
     void pinRequested(const KFileItemList &items, bool pinned);
     void lightboxRequested(const KFileItem &item);
     void selectRequested(const QUrl &url); // an item to select in the view ("Changed last")
@@ -152,6 +152,7 @@ private:
         QString label;
         QString icon;
         int index;
+        QString id; // stable identity of the action when the panel drew it
     };
     QList<Action> m_actionList; // the quick actions of the item shown: as many as fit in the pill, the rest in its menu
     int m_actionsWidth = -1;

@@ -2177,7 +2177,7 @@ void NgInfoView::layoutActions()
         const Action action = m_actionList.at(i);
         auto *button = makeButton(QIcon::fromTheme(action.icon, QIcon::fromTheme(QStringLiteral("system-run"))), action.label);
         connect(button, &QToolButton::clicked, this, [this, action] {
-            Q_EMIT quickActionRequested(m_item, action.index);
+            Q_EMIT quickActionRequested(m_item, action.index, action.id);
         });
         m_actionsLayout->addWidget(button);
     }
@@ -2189,7 +2189,7 @@ void NgInfoView::layoutActions()
         for (int i = shown; i < m_actionList.count(); ++i) {
             const Action action = m_actionList.at(i);
             menu->addAction(QIcon::fromTheme(action.icon, QIcon::fromTheme(QStringLiteral("system-run"))), action.label, this, [this, action] {
-                Q_EMIT quickActionRequested(m_item, action.index);
+                Q_EMIT quickActionRequested(m_item, action.index, action.id);
             });
         }
         more->setMenu(menu);
@@ -2419,7 +2419,7 @@ void NgInfoView::askPreview(const KFileItemList &items, int sharper)
     // (kept for the files seen last: coming back to one shows it at once)
     static QHash<QString, QPixmap> kept;
     if (items.count() == 1 && sharper == 1) {
-        const QString key = items.first().url().toString() + QLatin1Char('|') + QString::number(items.first().time(KFileItem::ModificationTime).toSecsSinceEpoch());
+        const QString key = items.first().url().toString() + QLatin1Char('|') + QString::number(ngModifiedMs(items.first()));
         const auto found = kept.constFind(key);
         if (found != kept.constEnd()) {
             m_hero->setPixmap(*found);
@@ -2441,7 +2441,7 @@ void NgInfoView::askPreview(const KFileItemList &items, int sharper)
             if (kept.size() > 40) {
                 kept.clear();
             }
-            kept.insert(item.url().toString() + QLatin1Char('|') + QString::number(item.time(KFileItem::ModificationTime).toSecsSinceEpoch()), pixmap);
+            kept.insert(item.url().toString() + QLatin1Char('|') + QString::number(ngModifiedMs(item)), pixmap);
         }
     });
 }
@@ -2593,7 +2593,7 @@ void NgInfoView::showOne()
     m_actionList.clear();
     const QList<NgQuickAction> actions = item.isLocalFile() ? ngQuickActionsFor(item.localPath(), mime, item.mimetype()) : QList<NgQuickAction>();
     for (int i = 0; i < actions.count(); ++i) {
-        m_actionList.append({actions.at(i).label, actions.at(i).icon, i});
+        m_actionList.append({actions.at(i).label, actions.at(i).icon, i, ngQuickActionIdentity(actions.at(i))});
     }
     m_actionsWidth = -1;
     layoutActions();
@@ -2631,7 +2631,7 @@ void NgInfoView::showFacts()
         m_madeButton->hide();
         return;
     }
-    const qint64 modified = m_item.time(KFileItem::ModificationTime).toSecsSinceEpoch();
+    const qint64 modified = ngModifiedMs(m_item);
     const NgFileFacts *facts = NgFacts::instance()->facts(m_item.localPath(), mimeOf(m_item), m_item.isDir(), modified, m_item.isDir() ? 0 : qint64(m_item.size()));
     if (!m_hookedFacts) {
         m_hookedFacts = true;

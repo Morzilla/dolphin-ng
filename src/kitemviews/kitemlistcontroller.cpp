@@ -1718,7 +1718,20 @@ bool KItemListController::onPress(const QPointF &pos, const Qt::KeyboardModifier
     if (m_ngActionPressed == 4 || m_ngActionPressed == 5) { // the hover-only areas: quick view, shortened name
         m_ngActionPressed = 0; // the quick view area is not a button: the click selects or opens as usual
     }
+    m_ngActionId.clear();
+    m_ngActionUrl.clear();
     if (m_ngActionPressed) {
+        if (m_ngActionPressed >= 10 && m_pressedIndex.has_value()) {
+            const int pressedIndex = m_pressedIndex.value();
+            m_ngActionId = m_view->ngActionIdAt(pressedIndex, pressedMousePos);
+            if (m_view->model()) {
+                m_ngActionUrl = m_view->model()->data(pressedIndex).value("url").toUrl();
+            }
+            if (m_ngActionId.isEmpty()) {
+                m_ngActionPressed = 0; // the action changed/disappeared under the press: do not arm it
+                return true;
+            }
+        }
         return true;
     }
 
@@ -1889,11 +1902,22 @@ bool KItemListController::onRelease(const QPointF &pos, const Qt::KeyboardModifi
 {
     const QPointF pressedMousePos = pos;
     if (m_ngActionPressed) {
-        // dolphin-ng: fire the inline row action if the button is released on the same one
+        // dolphin-ng: fire the inline row action if the button is released on the same one; a quick action must also
+        // keep the same identity and item URL, or the gesture is cancelled safely
         const int action = m_ngActionPressed;
+        const QString actionId = m_ngActionId;
+        const QUrl actionUrl = m_ngActionUrl;
         m_ngActionPressed = 0;
+        m_ngActionId.clear();
+        m_ngActionUrl.clear();
         const int index = m_pressedIndex.value_or(-1);
-        if (index >= 0 && m_view->ngActionAt(index, m_view->transform().map(pos)) == action) {
+        const QPointF releasePos = m_view->transform().map(pos);
+        bool sameAction = index >= 0 && m_view->ngActionAt(index, releasePos) == action;
+        if (sameAction && action >= 10) {
+            const QUrl currentUrl = m_view->model() ? m_view->model()->data(index).value("url").toUrl() : QUrl();
+            sameAction = currentUrl == actionUrl && !actionId.isEmpty() && m_view->ngActionIdAt(index, releasePos) == actionId;
+        }
+        if (sameAction) {
             if (action == 1) {
                 Q_EMIT itemActivated(index);
             } else if (action == 3) {
@@ -1909,9 +1933,9 @@ bool KItemListController::onRelease(const QPointF &pos, const Qt::KeyboardModifi
                 }
                 Q_EMIT ngPreviewRequested(index, rowRect);
             } else if (action >= 10) {
-                Q_EMIT ngQuickActionRequested(index, action - 10);
+                Q_EMIT ngQuickActionRequested(index, action - 10, actionId);
             } else if (action == 6) {
-                Q_EMIT ngQuickActionRequested(index, -1); // stop the work on this file
+                Q_EMIT ngQuickActionRequested(index, -1, QString()); // stop the work on this file
             } else {
                 // the context menu acts on the selection: make it this item
                 m_selectionManager->clearSelection();

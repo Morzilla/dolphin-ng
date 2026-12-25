@@ -175,9 +175,9 @@ public:
     // selected once it is loaded
     void ngSelectUrl(const QUrl &url);
     /** dolphin-ng: run quick action \a action of \a item, as its chip on a card does (the NG Information panel) */
-    void ngQuickAction(const KFileItem &item, int action)
+    void ngQuickAction(const KFileItem &item, int action, const QString &actionId = QString())
     {
-        ngRunQuickAction(item, action);
+        ngRunQuickAction(item, action, actionId);
     }
     /** dolphin-ng: true if all of them are pinned */
     bool ngAllPinned(const KFileItemList &items) const;
@@ -577,7 +577,7 @@ Q_SIGNALS:
     void ngPreviewRequested(const KFileItem &item, const QRect &rowRect);
 
 private:
-    void ngRunQuickAction(const KFileItem &item, int action); // dolphin-ng: a quick action chip of a card
+    void ngRunQuickAction(const KFileItem &item, int action, const QString &actionId = QString()); // dolphin-ng: a quick action chip of a card
 
 Q_SIGNALS:
     /** dolphin-ng: the mouse rested on \a item for PREVIEW_HOVER milliseconds / left it (or the view). */

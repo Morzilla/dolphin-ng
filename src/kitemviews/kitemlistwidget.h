@@ -445,6 +445,8 @@ DOLPHIN_EXPORT void ngQuickActionsChanged(); // after the editor applied: the ca
  *  (defaults to @p mime), so Open With and application shortcuts follow KDE's type while content actions follow the
  *  display type. */
 DOLPHIN_EXPORT QList<NgQuickAction> ngQuickActionsFor(const QString &localPath, const QString &mime, const QString &appMime = QString());
+/** dolphin-ng: stable identity of a quick action (id + program/storage id + arguments/choices), fixed on press. */
+DOLPHIN_EXPORT QString ngQuickActionIdentity(const NgQuickAction &action);
 
 /** dolphin-ng: what replaces the icon — a short type abbreviation, the colour and the category of the file. */
 struct NgKind {
@@ -464,6 +466,9 @@ DOLPHIN_EXPORT QColor ngKindPillColour(const NgKind &kind);
 // the name gave, for Open, drag and the rest of KDE): its themed icon and its description.
 DOLPHIN_EXPORT QString ngMimeIconName(const QString &mime);
 DOLPHIN_EXPORT QString ngMimeComment(const QString &mime);
+class KFileItem;
+// dolphin-ng: the modification time of an item in milliseconds (UDS_MODIFICATION_TIME_NS_OFFSET when the listing has it)
+DOLPHIN_EXPORT qint64 ngModifiedMs(const KFileItem &item);
 class KItemListView;
 class QPropertyAnimation;
 
@@ -633,6 +638,8 @@ public:
      * 0 none, 1 open, 2 menu. The controller handles the click, like for the selection toggle.
      */
     virtual int ngActionAt(const QPointF &pos) const;
+    /** dolphin-ng: stable identity of the quick action at \a pos (empty for non-quick-action areas). */
+    virtual QString ngActionIdAt(const QPointF &pos) const;
     /** dolphin-ng: the NG settings changed; drop whatever layout was derived from them. */
     virtual void ngSettingsChanged();
 
