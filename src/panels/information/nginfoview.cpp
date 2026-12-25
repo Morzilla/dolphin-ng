@@ -73,17 +73,50 @@ QColor ngVeil(const QPalette &palette)
     return dark ? QColor(255, 255, 255, 18) : QColor(0, 0, 0, 13);
 }
 
-// a name that can break anywhere: a label cannot wrap inside a word, and a long file name without spaces
-// ("186851_2026-AE_-_09_Studio_Legale…") made the panel as wide as the name. A zero width space after every letter
-// lets it wrap at the panel's edge, wherever that falls
-QString ngBreakable(const QString &text)
+// a name wrapped to @p room: between its words, as any text. A word wider than the room could not wrap, and a long file
+// name without spaces ("186851_2026-AE_-_09_Studio_Legale…") made the panel as wide as the name: zero width spaces let
+// it break after its hyphens and underscores, and at every letter only in a piece that is still too wide
+QString ngBreakable(const QString &text, const QFontMetrics &metrics, int room)
 {
-    QString out;
-    out.reserve(text.size() * 2);
-    for (const QChar c : text) {
-        out.append(c);
-        if (!c.isSpace() && !c.isHighSurrogate()) {
-            out.append(QChar(0x200B));
+    const QChar breakHere(0x200B);
+    QString out, word, piece;
+    auto endPiece = [&] {
+        if (metrics.horizontalAdvance(piece) <= room) {
+            word += piece;
+        } else {
+            for (const QChar c : std::as_const(piece)) {
+                word += c;
+                if (!c.isHighSurrogate()) {
+                    word += breakHere;
+                }
+            }
+        }
+        piece.clear();
+    };
+    auto endWord = [&](const QString &whole) {
+        if (metrics.horizontalAdvance(whole) <= room) {
+            out += whole;
+            return;
+        }
+        for (const QChar c : whole) {
+            piece += c;
+            if (c == QLatin1Char('_') || c == QLatin1Char('-')) {
+                endPiece();
+                word += breakHere;
+            }
+        }
+        endPiece();
+        out += word;
+        word.clear();
+    };
+    int start = 0;
+    for (int i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text.at(i).isSpace()) {
+            endWord(text.mid(start, i - start));
+            if (i < text.size()) {
+                out += text.at(i);
+            }
+            start = i + 1;
         }
     }
     return out;
@@ -1741,6 +1774,7 @@ bool NgInfoView::eventFilter(QObject *watched, QEvent *event)
     }
     if (watched == viewport() && event->type() == QEvent::Resize && m_body) {
         m_body->setFixedWidth(stableWidth());
+        layoutTexts();
         layoutActions();
     }
     // the name of the quick action under the pointer, under the pill
@@ -1803,6 +1837,7 @@ void NgInfoView::build()
 
     // the name, then the kind, the size and pinning on one line
     m_name = new QLabel(m_body);
+    m_name->setTextFormat(Qt::PlainText);
     m_name->setWordWrap(true);
     QFont nameFont = m_name->font();
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.12);
@@ -1922,9 +1957,11 @@ void NgInfoView::build()
     };
     m_originLabel = caption(ngTr("Downloaded from", "Scaricato da"));
     m_origin = new QLabel(m_lines);
+    m_origin->setTextFormat(Qt::PlainText);
     m_origin->setWordWrap(true);
     m_whoLabel = caption(QString());
     m_who = new QLabel(m_lines);
+    m_who->setTextFormat(Qt::PlainText);
     m_who->setWordWrap(true);
     m_who->installEventFilter(this); // (a folder's "Changed last": a click selects the item, see eventFilter)
     m_stars = new QWidget(m_lines);
@@ -2256,7 +2293,18 @@ void NgInfoView::resizeEvent(QResizeEvent *event)
     m_body->setFixedWidth(stableWidth());
     const int width = qMax(120, stableWidth() - 32);
     m_media->setVideoSize(QSize(width, width * 9 / 16));
+    layoutTexts();
     layoutActions();
+}
+
+// the texts that are cut or wrapped to the width of the panel
+void NgInfoView::layoutTexts()
+{
+    const int width = stableWidth() - 32;
+    const int buttons = m_pin->sizeHint().width() + m_copyName->sizeHint().width() + 2 * 6;
+    m_name->setText(ngBreakable(m_nameText, m_name->fontMetrics(), qMax(40, width - buttons)));
+    m_origin->setText(ngBreakable(m_originText, m_origin->fontMetrics(), qMax(40, width - 8)));
+    m_who->setText(ngBreakable(m_whoText, m_who->fontMetrics(), qMax(40, width - 8)));
 }
 
 void NgInfoView::refresh()
@@ -2525,7 +2573,8 @@ void NgInfoView::showOne()
     }
 
     // ---- name, kind, size, pinned
-    m_name->setText(ngBreakable(item.text()));
+    m_nameText = item.text();
+    layoutTexts();
     m_copyName->show();
     m_kind->setText(kind.sigla.isEmpty() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : kind.sigla);
     m_kind->hide(); // (told over the preview, see updateOverlay)
@@ -2708,8 +2757,7 @@ void NgInfoView::showFacts()
     m_madeButton->setVisible(made);
     m_originLabel->setText(made ? (facts->madeBy.isEmpty() ? ngTr("Made from", "Generato da") : facts->madeBy + ngTr(" · from", " · da"))
                                 : ngTr("Downloaded from", "Scaricato da"));
-    m_origin->setText(ngBreakable(made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)", " (non c'è più)"))
-                                       : facts->origin));
+    m_originText = made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)", " (non c'è più)")) : facts->origin;
     m_origin->setToolTip(made ? facts->madeFrom : QString());
     m_origin->setVisible(!made && !facts->origin.isEmpty());
     m_originLabel->setVisible(!made && !facts->origin.isEmpty());
@@ -2719,7 +2767,7 @@ void NgInfoView::showFacts()
         : facts->whoKind == NgFileFacts::Program                     ? ngTr("Made with", "Creato con")
                                                                      : QString();
     m_whoLabel->setText(whoCaption);
-    m_who->setText(ngBreakable(facts->who));
+    m_whoText = facts->who;
     m_who->setVisible(!facts->who.isEmpty());
     m_whoLabel->setVisible(!facts->who.isEmpty());
     m_lastChanged = QUrl();
@@ -2727,7 +2775,7 @@ void NgInfoView::showFacts()
     m_who->setToolTip(QString());
     if (m_item.isDir() && !facts->lastName.isEmpty()) {
         m_whoLabel->setText(ngTr("Changed last", "Cambiato per ultimo"));
-        m_who->setText(ngBreakable(facts->lastName));
+        m_whoText = facts->lastName;
         m_who->setVisible(true);
         m_whoLabel->setVisible(true);
         // a click on its name selects it in the view (opening the folder first when it is not the one shown)
@@ -2756,6 +2804,7 @@ void NgInfoView::showFacts()
     } else {
         m_lastButton->hide();
     }
+    layoutTexts();
 }
 
 void NgInfoView::showRating(int rating)
@@ -2894,7 +2943,8 @@ void NgInfoView::showMany()
         const QString mime = mimeOf(item);
         ++kinds[int(ngKindFor(item.text(), item.isDir(), mime).category)];
     }
-    m_name->setText(ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count()));
+    m_nameText = ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count());
+    layoutTexts();
     m_copyName->hide();
     m_kind->hide();
     m_overlayFacts.clear();

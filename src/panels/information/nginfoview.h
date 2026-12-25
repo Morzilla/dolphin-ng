@@ -93,6 +93,7 @@ private:
     void writeTags(const QStringList &tags);
     void restyle();
     void layoutActions();
+    void layoutTexts();
     void updateOverlay();
     void updatePinTip();
     void renderSharper(int side);
@@ -114,6 +115,7 @@ private:
     NgInfoHero *m_hero = nullptr;
     MediaWidget *m_media = nullptr;
     QLabel *m_name = nullptr;
+    QString m_nameText, m_originText, m_whoText; // (whole: the labels have break points in them)
     QToolButton *m_copyName = nullptr;
     QLabel *m_kind = nullptr;
     QLabel *m_size = nullptr;
