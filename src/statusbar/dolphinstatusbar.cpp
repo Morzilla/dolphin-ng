@@ -463,10 +463,16 @@ void DolphinStatusBar::paintEvent(QPaintEvent *paintEvent)
             path.addRect(clipRect);
             p.setClipPath(path);
             if (ngAurora()) {
-                // Breeze NG Aurora: a veil on the window's glass, as every other surface
+                // Breeze NG Aurora: the veil of every other surface, on a dense ground of the window's colour: the line
+                // lies over the files, and their names read through it
+                QColor ground = palette().window().color();
+                const bool dark = ground.lightnessF() < 0.5;
+                ground.setAlphaF(dark ? 0.86 : 0.72); // (light: the veil on it is dense already)
                 p.setRenderHint(QPainter::Antialiasing);
-                p.setBrush(ngAuroraVeil(palette().window().color().lightnessF() < 0.5));
                 p.setPen(Qt::NoPen);
+                p.setBrush(ground);
+                p.drawRoundedRect(opt.rect, 8, 8);
+                p.setBrush(ngAuroraVeil(dark));
                 p.drawRoundedRect(opt.rect, 8, 8);
             } else {
                 opt.palette.setColor(QPalette::Base, palette().window().color());
