@@ -43,6 +43,7 @@
 #include <QTimer>
 #include <QGraphicsView>
 #include <QPixmapCache>
+#include <QScrollBar>
 #include <QStyleOption>
 #include <QTextBoundaryFinder>
 #include <QVariantAnimation>
@@ -1407,12 +1408,15 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
 
     // dolphin-ng: on glass a soft shadow around the text (Breeze NG's "Shadow around text on glass")
     const bool ngHalo = ngTextHalo();
-    if (ngHalo) {
-        ngPaintTextHalo(painter, painter->pen().color(), [&](const QPointF &offset) {
-            painter->drawStaticText(textInfo->pos + offset, textInfo->staticText);
-        });
+    // (not while it is being renamed: on glass the field is see-through, and the name showed under it)
+    if (editedRole() != "text") {
+        if (ngHalo) {
+            ngPaintTextHalo(painter, painter->pen().color(), [&](const QPointF &offset) {
+                painter->drawStaticText(textInfo->pos + offset, textInfo->staticText);
+            });
+        }
+        painter->drawStaticText(textInfo->pos, textInfo->staticText);
     }
-    painter->drawStaticText(textInfo->pos, textInfo->staticText);
 
     bool clipAdditionalInfoBounds = false;
     if (m_supportsItemExpanding && m_sortedVisibleRoles.count() > 1 && !(m_layout == DetailsLayout && ngTwoLineList(this))) {
@@ -2135,6 +2139,7 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
             Q_EMIT roleEditingCanceled(index(), current, data().value(current));
             closeRoleEditor();
         }
+        update(); // dolphin-ng: the name is not painted while it is edited
         return;
     }
 
@@ -2169,6 +2174,8 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
     updateRoleEditorGeometry();
     m_roleEditor->show();
     m_roleEditor->setFocus();
+    // dolphin-ng: a name longer than the field from its start (the cursor, after the selection, had scrolled to its end)
+    m_roleEditor->horizontalScrollBar()->setValue(0);
     setHovered(false);
     update();
 }
@@ -3160,6 +3167,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 }
             }
         }
+        m_ngNameRight = textRight;
 
         if (noIcons) {
             const NgKind kind = ngKindFor(values.value("text").toString(), isDir, values.value("ngMime").toString());
@@ -6820,6 +6828,13 @@ QRectF KStandardItemListWidget::roleEditingRect(const QByteArray &role) const
     QRectF rect(textInfo->pos, textInfo->staticText.size());
     if (m_layout == DetailsLayout) {
         rect.setWidth(columnWidth(role) - rect.x());
+        if (role == "text" && ngTwoLineList(this) && !m_ngDetailsRow) {
+            // dolphin-ng: a row without columns: the whole name and room to write, as far as the row has it (the hidden
+            // column left a few letters)
+            const int line = m_customizedFontMetrics.height();
+            const qreal wanted = qMax<qreal>(m_customizedFontMetrics.horizontalAdvance(data().value(role).toString()) + 2 * line, 10 * line);
+            rect.setWidth(qMax(rect.width(), qMin(wanted, m_ngNameRight - rect.x())));
+        }
     }
 
     return rect;
