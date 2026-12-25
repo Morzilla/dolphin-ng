@@ -19,6 +19,8 @@
 #include <kio/fileundomanager.h>
 #include <kparts/part.h>
 
+#include <QElapsedTimer>
+#include <QHash>
 #include <QMimeData>
 #include <QPointer>
 #include <QUrl>
@@ -115,6 +117,8 @@ public:
      * changes, the position and the selection stay. False when that list is not on show here, or not read yet.
      */
     bool ngUpdateRecent();
+    /** dolphin-ng: the list in front of this model (NgRecentView) holds other things now: the model follows */
+    void ngFollowRecent();
     /** dolphin-ng: that list came to the front here: looked at again, at most every few seconds */
     void ngLookAgain();
 
@@ -1118,6 +1122,13 @@ private:
     size_t m_ngRecentAsked = 0; // the list last taken over, and how many times
     int m_ngRecentTimes = 0;
     int m_ngRecentLook = 0; // which look at it was the last
+    QHash<QString, KIO::UDSEntry> m_ngRecentFresh; // the list the model is being brought to
+    QUrl m_ngRecentFreshUrl; // … of this address; empty: none
+    QList<std::pair<QUrl, qreal>> m_ngRecentRead; // the lines in sight that stay, and where they were
+    QElapsedTimer m_ngScrolled; // since the items last moved
+    bool ngRecentBusy() const;
+    void ngNoteRead();
+    void ngRecentTaken();
     void ngLookAtRecent();
     void ngTakeRecent(const QHash<QString, KIO::UDSEntry> &fresh);
     bool m_ngActionTip = false; // a tool tip of a quick action is showing

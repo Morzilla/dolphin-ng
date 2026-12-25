@@ -67,6 +67,11 @@ public:
      * with the selection and what was found out about them.
      */
     void ngUpdateDirectory();
+    /**
+     * dolphin-ng: what ngUpdateDirectory() brings is held back while \a busy says so: the answer may come seconds
+     * later, when a menu is open or a name being edited over the items.
+     */
+    void ngSetBusy(std::function<bool()> busy);
     /** dolphin-ng: everything listed of the directory shown, also what a filter leaves out */
     KFileItemList ngListedItems() const;
     /**
@@ -259,6 +264,9 @@ Q_SIGNALS:
      * loadingCompleted() signal gets emitted).
      */
     void directoryLoadingCompleted();
+
+    /** dolphin-ng: what ngUpdateDirectory() brought is about to be taken over: the items are still the ones before */
+    void ngAboutToUpdate();
 
     /**
      * Is emitted when the model is being refreshed (F5 key press)
@@ -627,6 +635,16 @@ private:
     bool m_requestRole[RolesCount];
 
     QTimer *m_maximumUpdateIntervalTimer;
+
+    // dolphin-ng: the answer to ngUpdateDirectory(), held back while something is open over the items
+    bool ngHold(std::function<void()> change);
+    void ngRelease();
+    void ngForgetHeld();
+    std::function<bool()> m_ngBusy;
+    QList<std::function<void()>> m_ngHeld;
+    QTimer *m_ngHeldTimer;
+    bool m_ngUpdating = false; // asked for, not taken over yet
+    bool m_ngUpdateTold = false; // ngAboutToUpdate() was sent for it
     QTimer *m_resortAllItemsTimer;
     QList<ItemData *> m_pendingItemsToInsert;
 

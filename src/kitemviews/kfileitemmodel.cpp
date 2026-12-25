@@ -309,6 +309,10 @@ KFileItemModel::KFileItemModel(QObject *parent)
         m_dirLister->setMainWindow(parentWidget->window());
     }
 
+    m_ngHeldTimer = new QTimer(this);
+    m_ngHeldTimer->setInterval(150);
+    connect(m_ngHeldTimer, &QTimer::timeout, this, &KFileItemModel::ngRelease);
+
     connect(m_dirLister, &KCoreDirLister::started, this, &KFileItemModel::directoryLoadingStarted);
     connect(m_dirLister, &KCoreDirLister::canceled, this, &KFileItemModel::slotCanceled);
     connect(m_dirLister, &KCoreDirLister::itemsAdded, this, &KFileItemModel::slotItemsAdded);
@@ -397,11 +401,13 @@ KFileItemModel::~KFileItemModel()
 
 void KFileItemModel::loadDirectory(const QUrl &url)
 {
+    ngForgetHeld();
     m_dirLister->openUrl(url);
 }
 
 void KFileItemModel::refreshDirectory(const QUrl &url)
 {
+    ngForgetHeld();
     // Refresh all expanded directories first (Bug 295300)
     QHashIterator<QUrl, QUrl> expandedDirs(m_expandedDirs);
     while (expandedDirs.hasNext()) {
@@ -416,7 +422,58 @@ void KFileItemModel::refreshDirectory(const QUrl &url)
 
 void KFileItemModel::ngUpdateDirectory()
 {
+    ngRelease();
+    if (!m_ngHeld.isEmpty()) {
+        return; // (what the last update brought still waits)
+    }
+    m_ngUpdating = true;
+    m_ngUpdateTold = false;
     m_dirLister->updateDirectory(m_dirLister->url());
+}
+
+void KFileItemModel::ngSetBusy(std::function<bool()> busy)
+{
+    m_ngBusy = std::move(busy);
+}
+
+bool KFileItemModel::ngHold(std::function<void()> change)
+{
+    if (!m_ngUpdating) {
+        return false;
+    }
+    if (m_ngHeld.isEmpty() && !(m_ngBusy && m_ngBusy())) {
+        if (!m_ngUpdateTold) {
+            m_ngUpdateTold = true;
+            Q_EMIT ngAboutToUpdate();
+        }
+        return false;
+    }
+    m_ngHeld.append(std::move(change)); // (in the order they came)
+    if (!m_ngHeldTimer->isActive()) {
+        m_ngHeldTimer->start();
+    }
+    return true;
+}
+
+void KFileItemModel::ngRelease()
+{
+    if (m_ngHeld.isEmpty() || (m_ngBusy && m_ngBusy())) {
+        return;
+    }
+    m_ngHeldTimer->stop();
+    const auto held = std::exchange(m_ngHeld, {});
+    m_ngUpdating = false;
+    Q_EMIT ngAboutToUpdate();
+    for (const auto &change : held) {
+        change();
+    }
+}
+
+void KFileItemModel::ngForgetHeld()
+{
+    m_ngHeldTimer->stop();
+    m_ngHeld.clear();
+    m_ngUpdating = false;
 }
 
 KFileItemList KFileItemModel::ngListedItems() const
@@ -1646,6 +1703,12 @@ void KFileItemModel::resortAllItems()
 
 void KFileItemModel::slotCompleted()
 {
+    if (ngHold([this] {
+            slotCompleted();
+        })) {
+        return;
+    }
+    m_ngUpdating = false;
     m_maximumUpdateIntervalTimer->stop();
     dispatchPendingItemsToInsert();
 
@@ -1678,6 +1741,12 @@ void KFileItemModel::slotCompleted()
 
 void KFileItemModel::slotCanceled()
 {
+    if (ngHold([this] {
+            slotCanceled();
+        })) {
+        return;
+    }
+    m_ngUpdating = false;
     m_maximumUpdateIntervalTimer->stop();
     dispatchPendingItemsToInsert();
 
@@ -1687,6 +1756,11 @@ void KFileItemModel::slotCanceled()
 void KFileItemModel::slotItemsAdded(const QUrl &directoryUrl, const KFileItemList &items)
 {
     Q_ASSERT(!items.isEmpty());
+    if (ngHold([this, directoryUrl, items] {
+            slotItemsAdded(directoryUrl, items);
+        })) {
+        return;
+    }
 
     const QUrl parentUrl = m_expandedDirs.value(directoryUrl, directoryUrl.adjusted(QUrl::StripTrailingSlash));
 
@@ -1793,6 +1867,11 @@ int KFileItemModel::filterChildlessParents(KItemRangeList &removedItemRanges, co
 
 void KFileItemModel::slotItemsDeleted(const KFileItemList &items)
 {
+    if (ngHold([this, items] {
+            slotItemsDeleted(items);
+        })) {
+        return;
+    }
     dispatchPendingItemsToInsert();
 
     QVector<int> indexesToRemove;
@@ -1864,6 +1943,11 @@ void KFileItemModel::slotItemsDeleted(const KFileItemList &items)
 
 void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &items)
 {
+    if (ngHold([this, items] {
+            slotRefreshItems(items);
+        })) {
+        return;
+    }
     Q_ASSERT(!items.isEmpty());
 #ifdef KFILEITEMMODEL_DEBUG
     qCDebug(DolphinDebug) << "Refreshing" << items.count() << "items";
@@ -2031,6 +2115,7 @@ void KFileItemModel::slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &
 
 void KFileItemModel::slotClear()
 {
+    ngForgetHeld();
 #ifdef KFILEITEMMODEL_DEBUG
     qCDebug(DolphinDebug) << "Clearing all items";
 #endif

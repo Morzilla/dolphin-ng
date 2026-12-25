@@ -41,6 +41,27 @@ NgRecentWatch::NgRecentWatch(QWidget *widget, std::function<bool()> wanted, std:
     m_calm->start();
 }
 
+NgRecentWatch::~NgRecentWatch()
+{
+    count(m_running, false);
+    count(m_beside, false);
+}
+
+int NgRecentWatch::s_running = 0;
+
+void NgRecentWatch::count(bool &one, bool on)
+{
+    if (one != on) {
+        one = on;
+        s_running += on ? 1 : -1;
+    }
+}
+
+void NgRecentWatch::beside(bool asking)
+{
+    count(m_beside, asking);
+}
+
 bool NgRecentWatch::inSight() const
 {
     // (a window that is minimised, or on another desktop, is not exposed)
@@ -80,7 +101,10 @@ void NgRecentWatch::front()
 
 void NgRecentWatch::started()
 {
-    m_running = true;
+    if (!m_running) {
+        m_queued = s_running > 0;
+    }
+    count(m_running, true);
     m_since.start();
     if (m_soon->isActive()) {
         m_soon->stop();
@@ -93,16 +117,17 @@ void NgRecentWatch::ended()
     if (!m_running) {
         return;
     }
-    m_running = false;
+    count(m_running, false);
     m_took = m_since.elapsed();
     m_calm->start(qBound(m_pace, int(m_took) * 10, 120000));
     // an answer that came at once may be the list as it was up to three seconds ago (another view asked for it): looked
-    // at once more after that. One that took its time was made anew
-    const bool again = m_changedMeanwhile || (m_cameToFront && m_took < 1000);
+    // at once more after that. One that took its time was made anew, unless it had to wait for another's
+    const bool again = m_changedMeanwhile || (m_cameToFront && (m_took < 1000 || m_queued));
     m_cameToFront = false;
     m_changedMeanwhile = false;
     if (again) {
-        m_soon->start(int(qMax<qint64>(s_kept, m_took * 2)));
+        // (of the time a queued one took, part was not its own)
+        m_soon->start(m_queued ? s_kept : int(qMax<qint64>(s_kept, m_took * 2)));
     }
 }
 

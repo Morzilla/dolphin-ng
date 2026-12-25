@@ -4312,7 +4312,7 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
                     setActive(true);
                 }
             });
-            connect(recentView, &NgRecentView::listUpdated, m_view, &DolphinView::ngUpdateRecent);
+            connect(recentView, &NgRecentView::listUpdated, m_view, &DolphinView::ngFollowRecent);
         }
         // (the item view goes on listing underneath: the filters, the status bar and the sidebar count on it)
         if (auto *items = m_view->findChild<KItemListContainer *>()) {

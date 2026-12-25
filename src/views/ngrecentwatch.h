@@ -33,12 +33,15 @@ public:
     /** @p look starts a look at the list, which says so with started() and ended(). @p wanted: whether @p widget
      *  shows that list now */
     NgRecentWatch(QWidget *widget, std::function<bool()> wanted, std::function<void()> look, int pace = 10000);
+    ~NgRecentWatch() override;
 
     /** the view came to the front: looked at now, or in a moment when that was just done */
     void front();
     /** the list is being asked for, whoever wanted it */
     void started();
     void ended();
+    /** the same list is being asked for beside the looks (by the model of the items) */
+    void beside(bool asking);
 
     /** something is held or open that a change underneath would disturb: a button of the mouse (a drag too), a menu */
     static bool busy();
@@ -60,7 +63,11 @@ private:
     QTimer *m_soon; // once more, when the worker does not answer with what it kept any longer
     QElapsedTimer m_since; // since the last look began
     qint64 m_took = 0;
+    void count(bool &one, bool on);
+    static int s_running; // how many are asking for a list in this program: ng-recent answers one after the other
     bool m_running = false;
+    bool m_beside = false;
+    bool m_queued = false; // the look may have waited for another's, and got the list made for that one
     bool m_cameToFront = false; // the look is for that: followed by another when it was answered at once
     bool m_changedMeanwhile = false; // it came to the front during the look: followed by another
 };
