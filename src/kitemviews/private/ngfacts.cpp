@@ -383,18 +383,31 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     // dolphin-ng: open the object that is actually handed to the readers, not only the listing snapshot. Validate
     // the opened descriptor as a regular file and use its real size for the caps below, so a file replaced after the
     // listing or content classification cannot feed an extractor/image reader an object larger than the gate.
-    QFile dataFile(path);
+    QFile dataFile;
     bool regular = false;
     qint64 actualSize = -1;
 #if defined(Q_OS_UNIX)
-    if (dataFile.open(QIODevice::ReadOnly)) {
+    // Open without blocking first: a FIFO without a writer would park the worker before fstat could reject it.
+    const QByteArray encodedPath = QFile::encodeName(path);
+    int fd;
+    do {
+        fd = ::open(encodedPath.constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+    } while (fd < 0 && errno == EINTR);
+    if (fd >= 0) {
         struct stat status;
-        if (dataFile.handle() >= 0 && ::fstat(dataFile.handle(), &status) == 0 && S_ISREG(status.st_mode)) {
-            regular = true;
-            actualSize = qint64(status.st_size);
+        if (::fstat(fd, &status) == 0 && S_ISREG(status.st_mode)) {
+            if (dataFile.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
+                regular = true;
+                actualSize = qint64(status.st_size);
+            } else {
+                ::close(fd);
+            }
+        } else {
+            ::close(fd);
         }
     }
 #else
+    dataFile.setFileName(path);
     if (QFileInfo(path).isFile() && dataFile.open(QIODevice::ReadOnly) && !dataFile.isSequential()) {
         regular = true;
         actualSize = dataFile.size();
@@ -1056,6 +1069,17 @@ static constexpr int NgContentRetryDelayMs = 30 * 1000; // base backoff for a dr
 static constexpr int NgContentRetryMaxMs = 30 * 60 * 1000; // cap for a failed read
 static constexpr int NgContentMaxAutoRetries = 5; // automatic retries of an unreadable version; an explicit request still works
 
+static int ngContentRetryDelayMs(const QString &path, int failures)
+{
+    // Tests shorten the delay through this hook; production keeps the constants above.
+    const bool testDelay = qEnvironmentVariableIsSet("DOLPHIN_NG_TEST_CONTENT_RETRY_MS");
+    const int base = testDelay ? qMax(1, qEnvironmentVariableIntValue("DOLPHIN_NG_TEST_CONTENT_RETRY_MS")) : NgContentRetryDelayMs;
+    const int max = testDelay ? base * 64 : NgContentRetryMaxMs;
+    const int shift = qMin(failures - 1, 4);
+    const int jitter = testDelay ? int(qHash(path) % quint32(base)) : int(qHash(path) % 1000);
+    return qMin(base * (1 << shift) + jitter, max);
+}
+
 static bool ngContentCancelled(const std::shared_ptr<std::atomic_bool> &token)
 {
     return token && token->load(std::memory_order_relaxed);
@@ -1285,7 +1309,8 @@ void NgContentType::request(const QString &path, qint64 modified, qint64 size)
     }
     auto it = m_cache.find(path);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (it != m_cache.end() && it->modified == modified && it->size == size) {
+    const bool sameVersion = it != m_cache.end() && it->modified == modified && it->size == size;
+    if (sameVersion) {
         it->stamp = ++m_stamp;
         if (it->pending || !it->mime.isEmpty() || now < it->retryAfter) {
             return; // being read, read already, or a failed read still in its negative-cache lifetime
@@ -1300,12 +1325,14 @@ void NgContentType::request(const QString &path, qint64 modified, qint64 size)
         if (!it->pending) {
             --m_doneCount;
         }
+        if (!sameVersion) {
+            it->failures = 0; // a new version starts with a fresh retry budget; a retry of this one keeps its count
+        }
         it->modified = modified;
         it->size = size;
         it->pending = true;
         it->mime.clear();
         it->retryAfter = 0;
-        it->failures = 0;
         it->stamp = ++m_stamp;
         it->token = token;
     } else {
@@ -1360,8 +1387,7 @@ void NgContentType::store(const QString &path, qint64 modified, qint64 size, con
         ++it->failures;
         Q_EMIT found(path);
         if (it->failures <= NgContentMaxAutoRetries) {
-            const int shift = qMin(it->failures - 1, 4);
-            const int delay = qMin(NgContentRetryDelayMs * (1 << shift) + int(qHash(path) % 1000), NgContentRetryMaxMs);
+            const int delay = ngContentRetryDelayMs(path, it->failures);
             it->retryAfter = QDateTime::currentMSecsSinceEpoch() + delay;
             scheduleRetry(path, delay);
         } else {

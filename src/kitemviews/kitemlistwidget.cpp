@@ -23,6 +23,7 @@
 #include <KConfigGroup>
 #include <KIO/UDSEntry>
 #include <KLocalizedString>
+#include <kio_version.h>
 #include <KSharedConfig>
 
 #include <QDateTime>
@@ -2430,9 +2431,11 @@ qint64 ngModifiedMs(const KFileItem &item)
 {
     const KIO::UDSEntry entry = item.entry();
     const qint64 secs = entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+#if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
     if (secs >= 0 && entry.contains(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET)) {
         return secs * 1000LL + entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME_NS_OFFSET, 0) / 1000000LL;
     }
+#endif
     const QDateTime when = item.time(KFileItem::ModificationTime);
     if (when.isValid()) {
         return when.toMSecsSinceEpoch();

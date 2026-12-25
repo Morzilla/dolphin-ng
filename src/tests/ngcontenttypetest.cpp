@@ -42,10 +42,12 @@ private Q_SLOTS:
     void readAgainWhenOnlyTheMillisecondChanges();
     void staleResultDroppedOnNewVersion();
     void wrongVersionNotPublished();
+    void failedReadsStopAfterRetryLimit();
     void forgetCancelsPendingRead();
     void forgetRequestsRetry();
     void symlinkToRegularFileIsRead();
     void nonRegularDoesNotBlockThePool();
+    void factsNonRegularDoesNotBlockThePool();
     void factsForgottenForReRead();
     void factsForgetCancelsPendingRead();
     void factsAttributesChangedCancelsRead();
@@ -66,6 +68,7 @@ void NgContentTypeTest::init()
 
 void NgContentTypeTest::cleanup()
 {
+    qunsetenv("DOLPHIN_NG_TEST_CONTENT_RETRY_MS");
     const QStringList names = QDir(m_dir.path()).entryList(QDir::Files | QDir::System | QDir::NoDotAndDotDot);
     for (const QString &name : names) {
         QFile::remove(m_dir.filePath(name));
@@ -270,6 +273,54 @@ void NgContentTypeTest::wrongVersionNotPublished()
     QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
 }
 
+void NgContentTypeTest::failedReadsStopAfterRetryLimit()
+{
+    const QString path = makeFile(QStringLiteral("retry-limit.txt"), "%PDF-1.4\n");
+    QVERIFY(!path.isEmpty());
+    const QFileInfo file(path);
+    const qint64 size = file.size();
+    const qint64 wrongModified = file.lastModified().toMSecsSinceEpoch() + 1;
+    qint64 requestedModified = wrongModified;
+    int retries = 0;
+    int found = 0;
+
+    qputenv("DOLPHIN_NG_TEST_CONTENT_RETRY_MS", "10");
+    QObject context;
+    connect(NgContentType::instance(), &NgContentType::found, &context, [&](const QString &foundPath) {
+        if (foundPath == path) {
+            ++found;
+        }
+    });
+    connect(NgContentType::instance(), &NgContentType::retry, &context, [&](const QString &retriedPath) {
+        if (retriedPath == path) {
+            ++retries;
+            NgContentType::instance()->request(path, requestedModified, size);
+        }
+    });
+
+    // a version-mismatched read fails until the automatic retries are spent; the unchanged file is not refreshed
+    NgContentType::instance()->request(path, wrongModified, size);
+    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5, 5000);
+    QVERIFY(!QTest::qWaitFor([&] {
+        return retries > 5;
+    }, 200));
+    QCOMPARE(retries, 5);
+    QCOMPARE(found, 6);
+    QVERIFY(contentType(file).isEmpty());
+
+    // another version starts with a fresh budget and retries again
+    retries = 0;
+    found = 0;
+    requestedModified = wrongModified + 1;
+    NgContentType::instance()->request(path, requestedModified, size);
+    QTRY_VERIFY_WITH_TIMEOUT(retries >= 5, 5000);
+    QVERIFY(!QTest::qWaitFor([&] {
+        return retries > 5;
+    }, 200));
+    QCOMPARE(retries, 5);
+    QCOMPARE(found, 6);
+}
+
 void NgContentTypeTest::forgetCancelsPendingRead()
 {
     const QString path = makeFile(QStringLiteral("forget-pending.txt"), "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
@@ -337,6 +388,38 @@ void NgContentTypeTest::nonRegularDoesNotBlockThePool()
     QCOMPARE(contentType(file), QStringLiteral("application/pdf"));
     QVERIFY(contentType(fifo).isEmpty());
     QVERIFY(contentType(link).isEmpty());
+#else
+    QSKIP("POSIX FIFO/symlink regression is Unix-only");
+#endif
+}
+
+void NgContentTypeTest::factsNonRegularDoesNotBlockThePool()
+{
+#if defined(Q_OS_UNIX)
+    const QString fifoPath = m_dir.filePath(QStringLiteral("facts-pipe"));
+    QCOMPARE(::mkfifo(QFile::encodeName(fifoPath).constData(), 0600), 0);
+    const QString linkPath = m_dir.filePath(QStringLiteral("facts-link-to-pipe"));
+    QCOMPARE(::symlink(QFile::encodeName(fifoPath).constData(), QFile::encodeName(linkPath).constData()), 0);
+    const QString path = makeFile(QStringLiteral("facts-after-pipes.txt"), "some words\n");
+    QVERIFY(!path.isEmpty());
+    const QFileInfo fifo(fifoPath);
+    const QFileInfo link(linkPath);
+    const QFileInfo file(path);
+    bool readyForFile = false;
+    QObject context;
+    connect(NgFacts::instance(), &NgFacts::ready, &context, [&](const QString &readyPath) {
+        if (readyPath == path) {
+            readyForFile = true;
+        }
+    });
+
+    QVERIFY(!NgFacts::instance()->facts(fifoPath, QString(), false, fifo.lastModified().toMSecsSinceEpoch(), 0));
+    QVERIFY(!NgFacts::instance()->facts(linkPath, QString(), false, link.lastModified().toMSecsSinceEpoch(), 0));
+    QVERIFY(!NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, file.lastModified().toMSecsSinceEpoch(), file.size()));
+
+    // the FIFO and its symlink are rejected without parking a worker; the regular file behind them is read
+    QTRY_VERIFY_WITH_TIMEOUT(readyForFile, 5000);
+    QVERIFY(NgFacts::instance()->facts(path, QStringLiteral("text/plain"), false, file.lastModified().toMSecsSinceEpoch(), file.size()));
 #else
     QSKIP("POSIX FIFO/symlink regression is Unix-only");
 #endif
