@@ -6,6 +6,7 @@
  */
 
 #include "dolphinview.h"
+#include "ngrecentwatch.h"
 
 #include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
@@ -44,6 +45,7 @@
 #include <KIO/DeleteOrTrashJob>
 #include <KIO/DropJob>
 #include <KIO/JobUiDelegateFactory>
+#include <KIO/ListJob>
 #include <KIO/Paste>
 #include <KIO/PasteJob>
 #include <KIO/RenameFileDialog>
@@ -328,32 +330,16 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent)
 
     m_model = new KFileItemModel(this);
     // dolphin-ng: the list of what happened lately is made when it is asked for, and nobody tells when there is
-    // more: while it is on show in the active window it is asked again every few seconds (an update of what
-    // is there, not a new listing: nothing flickers, the selection stays)
-    auto *recentRefresh = new QTimer(this);
-    recentRefresh->setInterval(10000);
-    connect(recentRefresh, &QTimer::timeout, this, [this] {
-        if (m_url.scheme() != QLatin1String("ngrecent") || !isVisible() || !window() || !window()->isActiveWindow() || m_loadingState == LoadingState::Loading) {
-            return;
-        }
-        // (asked first whether anything is different: ng-recent says what the list holds in a few figures. Asking
-        // for the list itself every time made the view flicker for nothing)
-        const QUrl url = m_url;
-        KIO::StatJob *job = KIO::stat(url, KIO::HideProgressInfo);
-        connect(job, &KJob::result, this, [this, job, url] {
-            if (job->error() || url != m_url) {
-                return;
-            }
-            const QString stamp = url.toString() + QLatin1Char(' ') + job->statResult().stringValue(KIO::UDSEntry::UDS_EXTRA + 15);
-            const QString before = property("_ng_recent_stamp").toString();
-            setProperty("_ng_recent_stamp", stamp);
-            // (the first answer for a list is what was just listed)
-            if (before.startsWith(url.toString() + QLatin1Char(' ')) && before != stamp) {
-                m_model->refreshDirectory(m_url);
-            }
+    // more: it is looked at again when the view comes to the front and now and then while it is in sight. (Where it
+    // has the view of its own, NgRecentView, that one looks, and says when this model is to follow)
+    m_ngRecentWatch = new NgRecentWatch(
+        this,
+        [this] {
+            return m_url.scheme() == QLatin1String("ngrecent") && m_container && !m_container->isHidden();
+        },
+        [this] {
+            ngLookAtRecent();
         });
-    });
-    recentRefresh->start();
     m_view = new DolphinItemListView();
     m_view->setEnabledSelectionToggles(DolphinItemListView::SelectionTogglesEnabled::FollowSetting);
     m_view->setVisibleRoles({"text"});
@@ -1540,6 +1526,136 @@ bool DolphinView::event(QEvent *event)
     }
 
     return QWidget::event(event);
+}
+
+static size_t ngFigureOf(const KFileItemList &items)
+{
+    size_t figure = 0;
+    for (const KFileItem &item : items) {
+        figure += NgRecentWatch::figure(item.entry());
+    }
+    return figure;
+}
+
+void DolphinView::ngLookAtRecent()
+{
+    if (m_loadingState == LoadingState::Loading) {
+        return;
+    }
+    // asked for apart and compared with what is listed: the model is told only when there is something for it
+    m_ngRecentWatch->started();
+    auto fresh = std::make_shared<QHash<QString, KIO::UDSEntry>>();
+    const QUrl url = m_url;
+    KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
+    connect(job, &KIO::ListJob::entries, this, [fresh](KIO::Job *, const KIO::UDSEntryList &list) {
+        for (const KIO::UDSEntry &entry : list) {
+            const QString name = entry.stringValue(KIO::UDSEntry::UDS_NAME);
+            if (name != QLatin1String(".")) {
+                fresh->insert(name, entry);
+            }
+        }
+    });
+    connect(job, &KJob::result, this, [this, job, fresh, url] {
+        m_ngRecentWatch->ended();
+        ++m_ngRecentLook;
+        if (!job->error() && url == m_url) {
+            ngTakeRecent(*fresh);
+        }
+    });
+}
+
+void DolphinView::ngTakeRecent(const QHash<QString, KIO::UDSEntry> &fresh)
+{
+    if (m_loadingState == LoadingState::Loading) {
+        return;
+    }
+    size_t figure = 0;
+    for (const KIO::UDSEntry &entry : fresh) {
+        figure += NgRecentWatch::figure(entry);
+    }
+    if (figure == ngFigureOf(m_model->ngListedItems())) {
+        return;
+    }
+    if (NgRecentWatch::busy() || m_view->ngIsEditing()) {
+        // (nothing moves from under a drag, an open menu, a name being edited)
+        QTimer::singleShot(400, this, [this, fresh, url = m_url, look = m_ngRecentLook] {
+            if (url == m_url && look == m_ngRecentLook) { // (else a later look has its own turn)
+                ngTakeRecent(fresh);
+            }
+        });
+        return;
+    }
+    // (what the lister cannot be brought to is not tried at every look)
+    m_ngRecentTimes = figure == m_ngRecentAsked ? m_ngRecentTimes + 1 : 0;
+    m_ngRecentAsked = figure;
+    if (m_ngRecentTimes > 1) {
+        return;
+    }
+    // the first line in sight that stays keeps its place when others come in above it; at the very top the new shows
+    QList<std::pair<QUrl, qreal>> read;
+    const qreal before = m_view->scrollOffset();
+    const bool sideways = m_view->itemLayout() == KFileItemListView::CompactLayout; // (that one scrolls so)
+    if (before > 0) {
+        for (int i = qMax(0, m_view->firstVisibleIndex()); i <= m_view->lastVisibleIndex() && i < m_model->count(); ++i) {
+            const KFileItem item = m_model->fileItem(i);
+            const auto now = fresh.constFind(item.name());
+            if (now != fresh.cend() && NgRecentWatch::figure(*now) == NgRecentWatch::figure(item.entry())) {
+                const QRectF rect = m_view->itemRect(i);
+                read.append({item.url(), sideways ? rect.left() : rect.top()});
+            }
+        }
+    }
+    QElapsedTimer asked;
+    asked.start();
+    connect(
+        m_model,
+        &KFileItemModel::directoryLoadingCompleted,
+        this,
+        [this, fresh, read, sideways, url = m_url, asked] {
+            if (url != m_url || asked.elapsed() > 10000) {
+                return; // (another list, or an update that was given up)
+            }
+            QList<QPair<KFileItem, KFileItem>> others;
+            const KFileItemList listed = m_model->ngListedItems();
+            for (const KFileItem &item : listed) {
+                const auto now = fresh.constFind(item.name());
+                if (now != fresh.cend() && NgRecentWatch::figure(*now) != NgRecentWatch::figure(item.entry())) {
+                    others.append({item, KFileItem(*now, url, true, true)});
+                }
+            }
+            m_model->ngRefreshItems(others);
+            for (const auto &[line, place] : read) {
+                if (const int index = m_model->index(line); index >= 0) {
+                    const QRectF rect = m_view->itemRect(index);
+                    const qreal moved = (sideways ? rect.left() : rect.top()) - place;
+                    if (!qFuzzyIsNull(moved)) {
+                        m_view->setScrollOffset(m_view->scrollOffset() + moved);
+                    }
+                    break;
+                }
+            }
+        },
+        Qt::SingleShotConnection);
+    m_model->ngUpdateDirectory();
+}
+
+bool DolphinView::ngUpdateRecent()
+{
+    if (m_url.scheme() != QLatin1String("ngrecent") || m_loadingState != LoadingState::Completed || m_model->count() == 0) {
+        return false;
+    }
+    if (m_container->isHidden()) {
+        m_model->ngUpdateDirectory(); // (shown by NgRecentView, which looked already)
+    } else {
+        ngLookAtRecent();
+        m_ngRecentWatch->front(); // (once more in a moment, when the answer may be the one kept)
+    }
+    return true;
+}
+
+void DolphinView::ngLookAgain()
+{
+    m_ngRecentWatch->front();
 }
 
 void DolphinView::activate()

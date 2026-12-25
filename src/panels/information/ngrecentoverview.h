@@ -16,6 +16,7 @@
 #include <QUrl>
 
 class NgRecentView;
+class NgRecentWatch;
 
 /**
  * dolphin-ng: what the Information panel shows over the list of what happened lately while nothing is selected
@@ -83,6 +84,7 @@ private:
     void act(const Hit &hit);
 
     QMap<QDate, uint> m_days;
+    QMap<QDate, uint> m_serviceDays; // what the file change service said of them
     QPointer<NgRecentView> m_daysFrom; // the list whose days the calendar counts
     void takeDaysFromList();
     QList<Seen> m_seen; // the latest first
@@ -96,11 +98,13 @@ private:
     bool m_fromService = false;
     bool m_countsFromService = false;
     qint64 m_asked = 0;
+    bool m_askAgain = false; // asked while the last answers were too fresh, or on their way: asked in a moment
     int m_pending = 0;
     QList<Hit> m_hits;
     int m_hover = -1;
     int m_height = 0;
     int m_head = 0;
+    NgRecentWatch *m_watch = nullptr; // beside the item view, which does not say when its list changed
     QPointer<NgRecentView> m_watched; // the list whose narrowing to a folder this panel follows // the height of the title, which does not scroll
 };
 

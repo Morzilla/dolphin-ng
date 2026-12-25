@@ -8,13 +8,14 @@
 
 #include <QAbstractScrollArea>
 #include <QDate>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QMap>
 #include <QPixmap>
 #include <QSet>
 #include <QUrl>
 
-class QTimer;
+class NgRecentWatch;
 
 class QPropertyAnimation;
 
@@ -33,8 +34,10 @@ public:
     explicit NgRecentView(QWidget *parent = nullptr);
 
     void setUrl(const QUrl &url);
-    /** reads the list again (the window's Reload) */
+    /** reads the list again (the window's Reload), the files of its operations too */
     void refresh();
+    /** the list came to the front: looked at again, and what is on show changes only if the list did */
+    void lookAgain();
     /**
      * What to see. @p events: a sum of 1 what is new (made, downloaded, added), 2 what was modified, 4 what was only
      * opened; 0: everything that was made or changed. @p kinds: a sum of 1 << NgKind::Category (pictures, documents…);
@@ -63,6 +66,10 @@ Q_SIGNALS:
     void folderChanged();
     /** the list was read again: other kinds of file may be in it */
     void contentChanged();
+    /** a button of the mouse was pressed over the list */
+    void pressed();
+    /** a list that was on show holds other things now */
+    void listUpdated();
     /** what the list shows changed (read again, or filtered otherwise): see dayCounts() */
     void shownChanged();
 
@@ -115,7 +122,11 @@ private:
         int action = 0; // 1 show all, 2 open the folder, 3 hide this operation, 4 always leave this folder out
     };
 
-    void reload();
+    void reload(bool everything = false);
+    void showFresh();
+    QString keyOf(const Row &row) const;
+    static bool same(const QList<Entry> &a, const QList<Entry> &b);
+    void forgetOldPictures(const QList<Entry> &before, const QList<Entry> &now);
     void loadChildren(const QString &id, const QUrl &url);
     void layoutRows();
     void applyKinds();
@@ -158,6 +169,12 @@ private:
     QHash<QString, QList<Entry>> m_members; // operation -> the files ng-recent lists for it
     QSet<QString> m_membersAsked;
     QList<Entry> m_listed; // what the list holds, before the filter by kind
-    QString m_stamp;
-    QTimer *m_refresh;
+    NgRecentWatch *m_watch; // says when to look at the list again
+    bool m_shown = false; // what is on show is the list asked for (not still the one before, or nothing yet)
+    bool m_changed = false; // what was read differs from what is on show
+    bool m_waiting = false; // it is shown when the pointer is free
+    bool m_again = false; // asked to read the list while it was being read: read once more
+    bool m_everything = false; // … with the files of the operations
+    QDate m_laidOut; // the day the titles ("Today") were written
+    QElapsedTimer m_press; // since the last click, which may be the first of two
 };

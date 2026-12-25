@@ -27,6 +27,7 @@
 #include <memory>
 
 using CommandType = KIO::FileUndoManager::CommandType;
+class NgRecentWatch;
 class QVBoxLayout;
 class DolphinItemListView;
 class KFileItemModel;
@@ -108,6 +109,14 @@ public:
      */
     void setActive(bool active);
     bool isActive() const;
+
+    /**
+     * dolphin-ng: brings the list of what happened lately (ngrecent:/) up to date in place: only what is different
+     * changes, the position and the selection stay. False when that list is not on show here, or not read yet.
+     */
+    bool ngUpdateRecent();
+    /** dolphin-ng: that list came to the front here: looked at again, at most every few seconds */
+    void ngLookAgain();
 
     /**
      * Changes the view mode for the current directory to \a mode.
@@ -1105,6 +1114,12 @@ private:
     int m_ngHoverIndex = -1;
     QTimer *m_ngQuickTimer = nullptr; // dolphin-ng: quick view of a card's picture
     int m_ngQuickIndex = -1;
+    NgRecentWatch *m_ngRecentWatch = nullptr; // when to look again at the list of what happened lately
+    size_t m_ngRecentAsked = 0; // the list last taken over, and how many times
+    int m_ngRecentTimes = 0;
+    int m_ngRecentLook = 0; // which look at it was the last
+    void ngLookAtRecent();
+    void ngTakeRecent(const QHash<QString, KIO::UDSEntry> &fresh);
     bool m_ngActionTip = false; // a tool tip of a quick action is showing
     bool m_ngHoverSuppressed = false; // after a scroll, until the mouse moves again
     bool m_ngOnPreviewButton = false; // the pointer rests on the eye of the row

@@ -63,6 +63,19 @@ public:
     void refreshDirectory(const QUrl &url);
 
     /**
+     * dolphin-ng: lists the directory shown again and changes only what is different: items stay the ones they are,
+     * with the selection and what was found out about them.
+     */
+    void ngUpdateDirectory();
+    /** dolphin-ng: everything listed of the directory shown, also what a filter leaves out */
+    KFileItemList ngListedItems() const;
+    /**
+     * dolphin-ng: gives the items in \a items (old, new) their new data. For what the lister does not take for a
+     * change: when a line of the list of what happened lately happened, and what it says.
+     */
+    void ngRefreshItems(const QList<QPair<KFileItem, KFileItem>> &items);
+
+    /**
      * @return Parent directory of the items that are shown. In case
      *         if a directory tree is shown, KFileItemModel::dir() returns
      *         the root-parent of all items.

@@ -305,6 +305,11 @@ public:
      * Lets the user edit the role \a role for item with the index \a index.
      */
     void editRole(int index, const QByteArray &role);
+    /** dolphin-ng: whether a name is being edited in place */
+    bool ngIsEditing() const
+    {
+        return m_editingRole;
+    }
 
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
 

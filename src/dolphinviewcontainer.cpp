@@ -4306,6 +4306,13 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
             connect(recentView, &NgRecentView::folderRequested, this, [this](const QUrl &folder) {
                 setUrl(folder);
             });
+            // (a click in it chooses its half of a split view, as a click among the items does)
+            connect(recentView, &NgRecentView::pressed, this, [this] {
+                if (!isActive()) {
+                    setActive(true);
+                }
+            });
+            connect(recentView, &NgRecentView::listUpdated, m_view, &DolphinView::ngUpdateRecent);
         }
         // (the item view goes on listing underneath: the filters, the status bar and the sidebar count on it)
         if (auto *items = m_view->findChild<KItemListContainer *>()) {
@@ -4322,6 +4329,17 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     };
     connect(m_view, &DolphinView::urlChanged, this, showRecent);
     QTimer::singleShot(0, this, showRecent);
+    connect(m_view, &DolphinView::activated, this, [this] {
+        // (its half of a split view was chosen: the list is looked at again)
+        if (m_view->url().scheme() != QLatin1String("ngrecent")) {
+            return;
+        }
+        if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly); recentView && recentView->isVisible()) {
+            recentView->lookAgain();
+        } else {
+            m_view->ngLookAgain();
+        }
+    });
     m_topLayout->addWidget(m_filterBar, positionFor.filterBar, 0);
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::FullWidth) {
         m_topLayout->addWidget(m_statusBar, positionFor.statusBar, 0);
@@ -4705,7 +4723,11 @@ QString DolphinViewContainer::placesText() const
 
 void DolphinViewContainer::reload()
 {
-    view()->reload();
+    // dolphin-ng: the list of what happened lately is brought up to date in place: it does not blank, and what was
+    // selected or being read stays
+    if (!m_view->ngUpdateRecent()) {
+        view()->reload();
+    }
     // (the list of what happened lately in its own view: read again too)
     if (auto *recentView = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly); recentView && recentView->isVisible()) {
         recentView->refresh();

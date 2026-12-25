@@ -414,6 +414,23 @@ void KFileItemModel::refreshDirectory(const QUrl &url)
     Q_EMIT directoryRefreshing();
 }
 
+void KFileItemModel::ngUpdateDirectory()
+{
+    m_dirLister->updateDirectory(m_dirLister->url());
+}
+
+KFileItemList KFileItemModel::ngListedItems() const
+{
+    return m_dirLister->itemsForDir(m_dirLister->url(), KCoreDirLister::AllItems);
+}
+
+void KFileItemModel::ngRefreshItems(const QList<QPair<KFileItem, KFileItem>> &items)
+{
+    if (!items.isEmpty()) {
+        slotRefreshItems(items);
+    }
+}
+
 QUrl KFileItemModel::directory() const
 {
     return m_dirLister->url();
