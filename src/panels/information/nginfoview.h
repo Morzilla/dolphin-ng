@@ -138,6 +138,7 @@ private:
     QToolButton *m_madeButton = nullptr; // where the file comes from (a quick action made it): a card under the preview
     QString m_madeFrom; // that file's path
     QLabel *m_lastArrow = nullptr; // its arrow (a file)
+    QString m_lastName, m_lastAgo;
     QToolButton *m_lastOpen = nullptr; // "Open" (a folder) // a folder's "Changed last": a card that selects the item
     QWidget *m_stars = nullptr;
     QList<QToolButton *> m_starButtons;

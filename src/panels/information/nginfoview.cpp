@@ -2305,6 +2305,32 @@ void NgInfoView::layoutTexts()
     m_name->setText(ngBreakable(m_nameText, m_name->fontMetrics(), qMax(40, width - buttons)));
     m_origin->setText(ngBreakable(m_originText, m_origin->fontMetrics(), qMax(40, width - 8)));
     m_who->setText(ngBreakable(m_whoText, m_who->fontMetrics(), qMax(40, width - 8)));
+    if (m_lastName.isEmpty()) {
+        return;
+    }
+    // "Changed last": the name shortened in its middle; what does not fit under it is said shorter before it is cut, and
+    // "Open" gives its word away for it
+    const bool folder = !m_lastOpen->isHidden();
+    const QString changed = m_lastAgo.isEmpty() ? QString() : ngTr("changed %1", "modificato %1").arg(m_lastAgo);
+    QString when = changed;
+    int room = qMax(80, width - 28 - 48);
+    if (folder) {
+        m_lastOpen->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        when = m_lastAgo.isEmpty() ? ngTrc("what it is", "folder", "cartella") : ngTr("folder · changed %1", "cartella · modificata %1").arg(m_lastAgo);
+        const auto folderRoom = [this, width] {
+            return qMax(40, width - 28 - m_lastOpen->sizeHint().width() - 36);
+        };
+        room = folderRoom();
+        if (!m_lastAgo.isEmpty() && fontMetrics().horizontalAdvance(when) > room) {
+            when = ngTr("changed %1", "modificata %1").arg(m_lastAgo);
+            if (fontMetrics().horizontalAdvance(when) > room) {
+                m_lastOpen->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                room = folderRoom();
+            }
+        }
+    }
+    const QString name = fontMetrics().elidedText(m_lastName, Qt::ElideMiddle, room);
+    m_lastButton->setText(when.isEmpty() ? name : name + QLatin1Char('\n') + fontMetrics().elidedText(when, Qt::ElideRight, room));
 }
 
 void NgInfoView::refresh()
@@ -2771,6 +2797,7 @@ void NgInfoView::showFacts()
     m_who->setVisible(!facts->who.isEmpty());
     m_whoLabel->setVisible(!facts->who.isEmpty());
     m_lastChanged = QUrl();
+    m_lastName.clear();
     m_who->setCursor(Qt::ArrowCursor);
     m_who->setToolTip(QString());
     if (m_item.isDir() && !facts->lastName.isEmpty()) {
@@ -2794,12 +2821,8 @@ void NgInfoView::showFacts()
         m_lastButton->setIcon(QIcon::fromTheme(icon, QIcon::fromTheme(QStringLiteral("unknown"))));
         m_lastArrow->setVisible(!folder);
         m_lastOpen->setVisible(folder);
-        const int room = qMax(80, stableWidth() - 32 - 28 - (folder ? m_lastOpen->sizeHint().width() + 20 : 48));
-        const QString name = fontMetrics().elidedText(facts->lastName, Qt::ElideMiddle, room);
-        const QString ago = facts->lastWhen.isValid() ? ngAgoText(facts->lastWhen) : QString();
-        const QString when = ago.isEmpty() ? (folder ? ngTrc("what it is", "folder", "cartella") : QString())
-                                           : folder ? ngTr("folder · changed %1", "cartella · modificata %1").arg(ago) : ngTr("changed %1", "modificato %1").arg(ago);
-        m_lastButton->setText(when.isEmpty() ? name : name + QLatin1Char('\n') + when);
+        m_lastName = facts->lastName;
+        m_lastAgo = facts->lastWhen.isValid() ? ngAgoText(facts->lastWhen) : QString();
         m_lastButton->show();
     } else {
         m_lastButton->hide();
