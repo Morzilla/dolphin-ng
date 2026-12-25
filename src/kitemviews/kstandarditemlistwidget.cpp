@@ -2174,8 +2174,10 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
     updateRoleEditorGeometry();
     m_roleEditor->show();
     m_roleEditor->setFocus();
-    // dolphin-ng: a name longer than the field from its start (the cursor, after the selection, had scrolled to its end)
-    m_roleEditor->horizontalScrollBar()->setValue(0);
+    // dolphin-ng: a name longer than the field from its start (the cursor, after the selection, had scrolled to its end);
+    // the bar counts from the side the field is read from, which is not always the name's
+    QScrollBar *bar = m_roleEditor->horizontalScrollBar();
+    bar->setValue(text.isRightToLeft() == m_roleEditor->isRightToLeft() ? 0 : bar->maximum());
     setHovered(false);
     update();
 }

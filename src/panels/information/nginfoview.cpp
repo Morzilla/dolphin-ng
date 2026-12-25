@@ -293,6 +293,7 @@ public:
         m_pageable = false;
         m_page = 1;
         m_listing = false;
+        m_waiting = false;
         stopMedia();
         showButtons(false);
         update();
@@ -379,6 +380,11 @@ public:
         m_listing = !entries.isEmpty();
         showButtons(underMouse());
         update();
+    }
+    // the facts are being read: the height stays as it is until they come (it jumped down and up at each file)
+    void setWaiting(bool waiting)
+    {
+        m_waiting = waiting;
     }
     void setSizeText(const QString &sizeText)
     {
@@ -523,7 +529,7 @@ protected:
         const bool bare = m_stack.isEmpty() && m_pixmap.isNull() && m_lines.isEmpty();
         const bool band = !m_chips.isEmpty() || (bare && m_bar != NgFileFacts::NoBar); // (it needs its room)
         const int height = qMax(band ? 160 : 110, qRound(width() * (bare ? m_ratio * 0.75 : m_ratio)));
-        if (height != this->height()) {
+        if (height != this->height() && (!m_waiting || !m_chips.isEmpty())) {
             setFixedHeight(height);
         }
         placeButtons();
@@ -830,7 +836,7 @@ protected:
             painter.drawPixmap(target, m_pixmap, QRectF(QPointF(0, 0), QSizeF(m_pixmap.size())));
         } else if (!m_icon.isEmpty()) {
             // (above the band, and under the badge or the size when they would lie over it)
-            const qreal bottom = m_bar == NgFileFacts::NoBar && m_chips.isEmpty() ? 0 : fontMetrics().height() + 34;
+            const qreal bottom = m_bar == NgFileFacts::NoBar && m_chips.isEmpty() && !m_waiting ? 0 : fontMetrics().height() + 34;
             const auto sideFor = [&](qreal top) {
                 return qMax(24, qMin(96, qMin(width(), qRound(height() - top - bottom)) - 24));
             };
@@ -1465,6 +1471,7 @@ private:
     QRectF m_playRect, m_trackRect;
     bool m_seeking = false;
     bool m_listing = false;
+    bool m_waiting = false;
     QPixmap m_pixmap;
     QList<QPixmap> m_stack;
     QStringList m_lines;
@@ -2781,6 +2788,7 @@ void NgInfoView::showFacts()
         m_insideTags->hide();
         m_lastButton->hide();
         m_madeButton->hide();
+        m_hero->setWaiting(true);
         return; // being read: NgFacts::ready brings it here again
     }
     QList<std::pair<QString, QString>> shown;
@@ -2789,6 +2797,7 @@ void NgInfoView::showFacts()
     }
     m_facts->setFacts({}); // (the facts are told over the preview, see updateOverlay)
     m_overlayFacts = shown;
+    m_hero->setWaiting(false);
     m_hero->setBar(facts->bar, facts->detail, facts->entries, facts->whoKind == NgFileFacts::Camera ? facts->who : QString(), m_item.isDir() ? QString() : m_size->text());
     updateOverlay();
     QList<NgInfoMix::Part> parts;
