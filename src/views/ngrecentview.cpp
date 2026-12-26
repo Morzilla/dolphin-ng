@@ -31,6 +31,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QMimeDatabase>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QWheelEvent>
@@ -107,6 +108,22 @@ void paintSign(QPainter &painter, const QRectF &box, int hue, const QColor &ink)
     }
     painter.restore();
 }
+}
+
+// the icon of a file's type (by its name: quick, nothing read from the disk), or of a folder; a null icon when the
+// theme has none
+static QIcon ngTypeIcon(bool folder, const QString &name)
+{
+    if (folder) {
+        return QIcon::fromTheme(QStringLiteral("folder"));
+    }
+    static QMimeDatabase database;
+    const QMimeType type = database.mimeTypeForFile(name, QMimeDatabase::MatchExtension);
+    QIcon icon = QIcon::fromTheme(type.iconName());
+    if (icon.isNull()) {
+        icon = QIcon::fromTheme(type.genericIconName());
+    }
+    return icon;
 }
 
 NgRecentView::NgRecentView(QWidget *parent)
@@ -270,6 +287,7 @@ void NgRecentView::applyKinds()
     }
     requestPreviews(m_entries);
     layoutRows();
+    Q_EMIT shownChanged();
 }
 
 static void readEntries(const KIO::UDSEntryList &list, QList<int> *hues, const std::function<void(const KIO::UDSEntry &, int)> &add)
@@ -350,8 +368,30 @@ void NgRecentView::reload()
         m_members.clear(); // (the operations may hold other files now: read again)
         m_membersAsked.clear();
         ++m_generation;
-        applyKinds();
-        Q_EMIT contentChanged();
+        // the files of every operation are read before the list is shown: shown at once, the list was laid out
+        // again at each operation's answer and moved for seconds on its first opening (2026-12-04). Shown anyway
+        // after a moment and a half if some answers are slow
+        m_childrenPending = 0;
+        for (const Entry &entry : std::as_const(m_listed)) {
+            if (entry.group) {
+                loadChildren(entry.id, entry.url);
+            }
+        }
+        if (m_childrenPending == 0) {
+            m_settling = false;
+            applyKinds();
+            Q_EMIT contentChanged();
+            return;
+        }
+        m_settling = true;
+        const int generation = m_generation;
+        QTimer::singleShot(1500, this, [this, generation] {
+            if (generation == m_generation && m_settling) {
+                m_settling = false;
+                applyKinds();
+                Q_EMIT contentChanged();
+            }
+        });
     });
 }
 
@@ -361,6 +401,7 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         return;
     }
     m_membersAsked.insert(id);
+    ++m_childrenPending;
     const int generation = m_generation; // (an answer to a question of before the last reload is not this list's)
     auto fresh = std::make_shared<QList<Entry>>();
     KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
@@ -385,13 +426,33 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         if (generation != m_generation || !m_membersAsked.contains(id)) {
             return; // (the list was read again meanwhile: asked anew)
         }
+        m_childrenPending = qMax(0, m_childrenPending - 1);
         std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
             return a.name.localeAwareCompare(b.name) < 0;
         });
         m_members.insert(id, *fresh);
+        if (m_settling && m_childrenPending > 0) {
+            return; // (a fresh list: shown once all its operations are in)
+        }
+        m_settling = false;
         applyKinds();
         Q_EMIT contentChanged();
     });
+}
+
+QMap<QDate, uint> NgRecentView::dayCounts() const
+{
+    QMap<QDate, uint> days;
+    for (const Entry &entry : std::as_const(m_entries)) {
+        const QDate day = QDateTime::fromSecsSinceEpoch(entry.when).date();
+        if (!entry.group) {
+            ++days[day];
+        } else {
+            // (its files as the list shows them, once read; until then as many as ng-recent said it holds)
+            days[day] += entry.loaded ? uint(entry.children.size()) : uint(qMax(entry.listed, entry.count));
+        }
+    }
+    return days;
 }
 
 QList<int> NgRecentView::kindCounts() const
@@ -599,6 +660,11 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
             painter.setPen(QPen(faded(ink, 0.18), 1));
             painter.setBrush(Qt::NoBrush);
             painter.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+        } else if (const QIcon typeIcon = ngTypeIcon(entry.folder, entry.name.isEmpty() ? entry.path : entry.name); !typeIcon.isNull()) {
+            // the icon of its type from the icon theme, as everywhere else in Dolphin NG (2026-12-04: the dark sheet
+            // with the extension read as a row of black squares, whatever the type)
+            const qreal side = qMin(tile.width(), tile.height());
+            typeIcon.paint(&painter, QRectF(tile.center().x() - side / 2, tile.center().y() - side / 2, side, side).toRect());
         } else {
             painter.setPen(QPen(faded(ink, 0.14), 1));
             painter.setBrush(dark ? faded(QColor(0, 0, 0), 0.28) : faded(QColor(255, 255, 255), 0.75));

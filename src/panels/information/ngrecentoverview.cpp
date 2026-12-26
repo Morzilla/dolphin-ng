@@ -229,6 +229,29 @@ QString NgRecentOverview::rootOf(const QString &path)
     return root;
 }
 
+void NgRecentOverview::takeDaysFromList()
+{
+    // The calendar counts what the list beside it shows, day by day, with the list's filters: the number under a
+    // day is what clicking it brings into view. It counted every file the service saw changing that day, by any
+    // program (9999+ on a day icons were made by the thousand) while the filters of the list said 1546 (2026-12-04)
+    NgRecentView *view = listView();
+    if (view != m_daysFrom) {
+        if (m_daysFrom) {
+            disconnect(m_daysFrom, nullptr, this, nullptr);
+        }
+        m_daysFrom = view;
+        if (view) {
+            connect(view, &NgRecentView::shownChanged, this, [this] {
+                takeDaysFromList();
+                viewport()->update();
+            });
+        }
+    }
+    if (view) {
+        m_days = view->dayCounts();
+    }
+}
+
 void NgRecentOverview::digest()
 {
     if (!m_countsFromService) {
@@ -288,6 +311,7 @@ void NgRecentOverview::digest()
     if (m_projects.size() > 3) {
         m_projects.resize(3);
     }
+    takeDaysFromList();
     viewport()->update();
 }
 
@@ -601,13 +625,15 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             }
         }
         QStringList lines;
-        if (count == 0 && told == 0) {
+        // (with the list beside it the day says what the list shows: the service's own tale of the day may hold far
+        // more, what other programs did)
+        if (count == 0 && (told == 0 || m_daysFrom)) {
             lines << ngTr("Nothing in the list for this day.", "Niente in lista per questo giorno.");
         } else {
-            const uint files = qMax(count, uint(told));
+            const uint files = m_daysFrom ? count : qMax(count, uint(told));
             // (each file counts on the day of its latest change, as in the list)
             lines << (files == 1 ? ngTr("1 file changed", "1 file modificato") : ngTr("%1 files changed", "%1 file modificati").arg(locale.toString(files)));
-            if (told > 0 && uint(told) >= count) {
+            if (told > 0 && (m_daysFrom ? uint(told) == count : uint(told) >= count)) {
                 lines << ngTr("%1 new, %2 modified", "%1 nuovi, %2 modificati").arg(locale.toString(created), locale.toString(told - created));
             }
             if (!where.isEmpty()) {

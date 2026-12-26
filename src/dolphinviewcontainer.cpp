@@ -166,10 +166,83 @@ public:
     {
         return doLayout(QRect(0, 0, width, 0), true);
     }
+    // Called with the width the layout is about to place its widgets in, before it does: what the owner shortens
+    // to fit (buttons that keep only their icon) is settled in the same pass that places them, as the optional
+    // widgets below are. Settled after the resize, a button that had just got its name back pushed its neighbour
+    // onto a second line for a moment (2026-12-11).
+    std::function<void(int)> beforeLayout;
+    // The width a widget will have at that width of the layout, or -1 for its own: what beforeLayout is about to
+    // make of it. Asked how tall it would be at a width, the layout answers with these too (a review's finding: it
+    // answered with the buttons as they were, and the bar was given a second row for a moment).
+    std::function<int(QWidget *, int)> widthAt;
     void setGeometry(const QRect &rect) override
     {
+        if (beforeLayout && !m_inBefore) {
+            m_inBefore = true;
+            const QMargins margins = contentsMargins();
+            beforeLayout(rect.width() - margins.left() - margins.right());
+            m_inBefore = false;
+        }
+        // (the words that are there only while they fit are shown or hidden first: that invalidates the layout,
+        // which is laid out right below, with them as they are now)
+        if (!m_optional.isEmpty()) {
+            const QMargins margins = contentsMargins();
+            const int fit = optionalFit(rect.width() - margins.left() - margins.right());
+            for (int i = 0; i < m_optional.size(); ++i) {
+                if (m_optional.at(i) && m_optional.at(i)->isHidden() != (i >= fit)) {
+                    m_optional.at(i)->setVisible(i < fit);
+                }
+            }
+            if (fit != m_fit) {
+                m_fit = fit;
+                if (m_onFit) {
+                    m_onFit(fit);
+                }
+            }
+        }
         QLayout::setGeometry(rect);
         doLayout(rect, false);
+    }
+    // Widgets of this layout that are there only while everything fits on one line, the last of them going first;
+    // `keeper` is counted at `keeperWidth` at least (a button whose text may grow). How many are there is decided
+    // by the layout itself, in the same pass that places them, and in heightForWidth(): decided by the owner after
+    // a resize, the window was painted in between with those of the width before, wrapped onto a second line
+    // (the bar of the recent list, 2026-12-11). onFit is told when the number changes.
+    void setOptional(const QList<QWidget *> &widgets, QWidget *keeper, int keeperWidth, std::function<void(int)> onFit)
+    {
+        m_optional.clear();
+        for (QWidget *widget : widgets) {
+            m_optional.append(widget);
+        }
+        m_keeper = keeper;
+        m_keeperWidth = keeperWidth;
+        m_onFit = std::move(onFit);
+        m_fit = -1;
+        invalidate();
+    }
+    int optionalFit(int room) const
+    {
+        int used = -m_hSpacing;
+        for (QLayoutItem *item : m_items) {
+            QWidget *widget = item->widget();
+            if (!widget || m_optional.contains(widget) || widget->isHidden()) {
+                continue;
+            }
+            used += qMax(hintOf(item).width(), widget == m_keeper ? m_keeperWidth : 0) + m_hSpacing;
+        }
+        int fit = 0;
+        for (const QPointer<QWidget> &widget : m_optional) {
+            if (!widget) {
+                break;
+            }
+            const int width = widget->sizeHint().expandedTo(widget->minimumSize()).boundedTo(widget->maximumSize()).width();
+            if (used + m_hSpacing + width > room) {
+                break;
+            }
+            used += m_hSpacing + width;
+            ++fit;
+        }
+        return fit;
     }
     QSize sizeHint() const override
     {
@@ -190,6 +263,12 @@ private:
     {
         const QMargins margins = contentsMargins();
         const QRect area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom());
+        // (asked how tall it would be at a width: with the optional widgets that width would have, shown now or not)
+        const int fit = m_optional.isEmpty() ? -1 : optionalFit(area.width());
+        const auto absent = [this, fit](QLayoutItem *item) {
+            const int optional = fit < 0 || !item->widget() ? -1 : m_optional.indexOf(item->widget());
+            return optional >= 0 ? optional >= fit : item->isEmpty();
+        };
         int y = area.y();
         int i = 0;
         while (i < m_items.size()) {
@@ -198,11 +277,11 @@ private:
             int lineHeight = 0;
             int last = i;
             while (last < m_items.size()) {
-                if (m_items.at(last)->isEmpty()) {
+                if (absent(m_items.at(last))) {
                     ++last; // a hidden widget: no room, no spacing
                     continue;
                 }
-                const QSize hint = hintOf(m_items.at(last));
+                const QSize hint = hintIn(m_items.at(last), area.width());
                 if (last > i && x + hint.width() > area.right() + 1) {
                     break;
                 }
@@ -213,10 +292,10 @@ private:
             if (!testOnly) {
                 x = area.x();
                 for (int k = i; k < last; ++k) {
-                    if (m_items.at(k)->isEmpty()) {
+                    if (absent(m_items.at(k))) {
                         continue;
                     }
-                    const QSize hint = hintOf(m_items.at(k));
+                    const QSize hint = hintIn(m_items.at(k), area.width());
                     m_items.at(k)->setGeometry(QRect(x, y + (lineHeight - hint.height()) / 2, hint.width(), hint.height()));
                     x += hint.width() + m_hSpacing;
                 }
@@ -227,6 +306,17 @@ private:
         return y - m_vSpacing - rect.y() + margins.bottom();
     }
 
+    QSize hintIn(QLayoutItem *item, int room) const
+    {
+        QSize hint = hintOf(item);
+        if (widthAt && item->widget()) {
+            const int width = widthAt(item->widget(), room);
+            if (width >= 0) {
+                hint.setWidth(width);
+            }
+        }
+        return hint;
+    }
     // a widget's own fixed size counts (the item's cached hint missed a height fixed later: the sort pill)
     static QSize hintOf(QLayoutItem *item)
     {
@@ -239,6 +329,12 @@ private:
     QList<QLayoutItem *> m_items;
     int m_hSpacing;
     int m_vSpacing;
+    QList<QPointer<QWidget>> m_optional;
+    QPointer<QWidget> m_keeper;
+    int m_keeperWidth = 0;
+    int m_fit = -1;
+    bool m_inBefore = false;
+    std::function<void(int)> m_onFit;
 };
 
 // dolphin-ng: the bar above the two-line list, which has no column header. On one line (wrapping when narrow):
@@ -250,18 +346,46 @@ private:
 class NgQuickView : public QWidget
 {
 public:
+    // A window of its own, of the kind tool tips are: it may leave Dolphin's window, up to the screen's edges (kept
+    // inside the view it looked cramped, cut at the window's border and pushed to the other side of the pointer,
+    // 2026-12-15). It takes neither the pointer nor the focus. On Wayland such a window is placed by the compositor
+    // at every move, relative to Dolphin's: tried on KWin 6.8.4, it moves and leaves its parent.
+    // CARDS_QUICKVIEW_WINDOW=inside keeps it a part of the view, as it was.
     explicit NgQuickView(QWidget *host)
-        : QWidget(host)
+        : QWidget(host, ngSetting("CARDS_QUICKVIEW_WINDOW").toLower() == QLatin1String("inside")
+                            ? Qt::Widget
+                            : Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus)
         , m_host(host)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_NoSystemBackground);
+        if (isWindow()) {
+            setAttribute(Qt::WA_TranslucentBackground);
+            setAttribute(Qt::WA_ShowWithoutActivating);
+        }
         hide();
         // The view says when the pointer leaves the picture, but only while the pointer moves over the view: leaving
         // towards a panel or the bar, a list that changes under a still pointer, a switch to another window say
         // nothing, and the quick view stayed open. So while it is up it checks for itself that the pointer is still
         // on the item it was opened for.
-        m_watch.setInterval(140);
+        m_follow.setInterval(16);
+        connect(&m_follow, &QTimer::timeout, this, [this] {
+            if (isVisible()) {
+                place();
+            }
+        });
+        connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_shown = value.toReal();
+            update();
+        });
+        connect(&m_fade, &QVariantAnimation::finished, this, [this] {
+            if (m_fade.endValue().toReal() <= 0.0) {
+                m_follow.stop();
+                m_side = 0;
+                hide(); // (it has faded away)
+            }
+        });
+        m_watch.setInterval(50); // (at 140 ms it stayed up visibly after the pointer had left for a panel or the bar)
         connect(&m_watch, &QTimer::timeout, this, [this] {
             const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
             if (m_url.isEmpty() || !m_host->isVisible() || !m_host->window()->isActiveWindow() || !m_anchor.adjusted(-2, -2, 2, 2).contains(pointer)) {
@@ -337,6 +461,13 @@ public:
         m_watch.stop();
         m_url.clear();
         stopMotion();
+        // (It goes at once. It faded out for a while, 80 ms and then 45: a view on its way out stood in the way of
+        // the next one, which came up where the old one was, and the going looked like a stutter, 2026-12-15. It
+        // fades in only.)
+        m_fade.stop();
+        m_follow.stop();
+        m_shown = 0.0;
+        m_side = 0;
         hide();
     }
 
@@ -394,51 +525,88 @@ protected:
         m_pixmap = pixmap;
         const int pad = 8;
         const QSize size = shown + QSize(2 * pad, 2 * pad);
+        m_size = size;
+        place();
+        // (it comes up in a tenth of a second, not at a stroke; one that is up already, for the item before, stays up)
+        if (!isVisible() || m_fade.endValue().toReal() < 1.0) {
+            m_fade.stop();
+            m_fade.setStartValue(isVisible() ? m_shown : 0.0);
+            m_fade.setEndValue(1.0);
+            m_fade.setDuration(110);
+            m_fade.start();
+        }
+        show();
+        raise();
+        place(); // (once more now that it is shown: a window just made takes its place from this)
+        update();
+        m_follow.start();
+    }
+
+    // Where it stands: beside the pointer on the chosen side (CARDS_QUICKVIEW_SIDE left or right), or beside the card
+    // ("auto"). Called again as the pointer moves, so that it follows it.
+    void place()
+    {
+        const QSize size = m_size;
+        if (size.isEmpty()) {
+            return;
+        }
+        // where it may go, in the host's coordinates: the whole screen when it is a window of its own, the host otherwise
+        QRect area(0, 0, m_host->width(), m_host->height());
+        if (isWindow() && QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+            // (On Wayland a program is not told where its window is on the screen: the screen's rectangle "in the
+            // host's coordinates" was reckoned as if Dolphin's window stood in the screen's top left corner, and
+            // the view could never pass the window's left or top edge, the side it opens on by default, 2026-12-15.
+            // No limit of ours there: the compositor, which does know, keeps such a window on the screen.)
+            area = QRect(-100000, -100000, 200000, 200000);
+        } else if (isWindow()) {
+            const QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+            const QRect available = (screen ? screen : m_host->screen())->availableGeometry();
+            area = QRect(m_host->mapFromGlobal(available.topLeft()), available.size());
+        }
+        const int left = area.left() + 6, right = area.right() - 5, top = area.top() + 6, bottom = area.bottom() - 5;
         // beside the card: to its right, else to its left; never over it, so that the pointer stays on the card
         int x = m_anchor.right() + 10;
-        if (x + size.width() > m_host->width() - 6) {
+        if (x + size.width() > right) {
             x = m_anchor.left() - 10 - size.width();
         }
-        if (x < 6) {
-            x = qBound(6, m_anchor.center().x() - size.width() / 2, qMax(6, m_host->width() - 6 - size.width()));
+        if (x < left) {
+            x = qBound(left, m_anchor.center().x() - size.width() / 2, qMax(left, right - size.width()));
         }
         int y = m_anchor.center().y() - size.height() / 2;
         if (x < m_anchor.right() && x + size.width() > m_anchor.left()) {
             y = m_anchor.bottom() + 10; // no room at either side: below the card, or above it
-            if (y + size.height() > m_host->height() - 6) {
+            if (y + size.height() > bottom) {
                 y = m_anchor.top() - 10 - size.height();
             }
         }
         // CARDS_QUICKVIEW_SIDE: left (default) or right of the pointer, or "auto": beside the card, as computed above
         const QString side = ngSetting("CARDS_QUICKVIEW_SIDE", QStringLiteral("left")).toLower();
-        const bool wideAnchor = m_anchor.width() > m_host->width() * 0.6; // a row, not a card
-        if (side != QLatin1String("auto") && !wideAnchor) {
-            // a card: on the chosen side of the card itself, never over it. Its actions and its eye are on the picture,
-            // and a view that opened at the pointer covered them
-            const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
-            const int leftX = m_anchor.left() - 10 - size.width(), rightX = m_anchor.right() + 10;
-            const bool fitsLeft = leftX >= 6, fitsRight = rightX + size.width() <= m_host->width() - 6;
-            const bool wantRight = side == QLatin1String("right");
-            if (fitsLeft || fitsRight) {
-                x = (wantRight ? fitsRight : !fitsLeft) ? rightX : leftX;
-                y = pointer.y() - size.height() / 2;
-            } // neither side has room: below or above the card, as computed above
-        } else if (side != QLatin1String("auto")) {
+        // (cards as rows, since 2026-12-15, asked for: it follows the pointer. Until then a card's view stood beside
+        // the card, not to cover the actions and the eye on its picture: beside the pointer, never under it, it
+        // leaves what the pointer is on in sight.)
+        if (side != QLatin1String("auto")) {
             const QPoint pointer = m_host->mapFromGlobal(QCursor::pos());
             // on the chosen side of the pointer; when it does not fit there, on the other one, so that it never
             // covers what the pointer is on (the small previews of the rows sit at the very left of the view)
             const int leftX = pointer.x() - 18 - size.width(), rightX = pointer.x() + 18;
-            const bool fitsLeft = leftX >= 6, fitsRight = rightX + size.width() <= m_host->width() - 6;
+            const bool fitsLeft = leftX >= left, fitsRight = rightX + size.width() <= right;
             const bool wantRight = side == QLatin1String("right");
-            x = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? rightX : leftX;
-            x = qBound(6, x, qMax(6, m_host->width() - 6 - size.width()));
+            // (The side is chosen when the view comes up, the wanted one if it fits there, and kept for as long as it
+            // is up: chosen again at every move it jumped from one side of the pointer to the other as the pointer
+            // crossed the last pixel where it still fitted, 2026-12-15. At the screen's edge it stops and the pointer
+            // goes on over it, which costs nothing: it does not take the pointer.)
+            if (m_side == 0) {
+                m_side = (wantRight ? (fitsRight || !fitsLeft) : !(fitsLeft || !fitsRight)) ? 1 : -1;
+            }
+            x = m_side > 0 ? rightX : leftX;
+            x = qBound(left, x, qMax(left, right - size.width()));
             y = pointer.y() - size.height() / 2;
         }
-        y = qBound(6, y, qMax(6, m_host->height() - 6 - size.height()));
-        setGeometry(x, y, size.width(), size.height());
-        show();
-        raise();
-        update();
+        y = qBound(top, y, qMax(top, bottom - size.height()));
+        const QRect wanted(isWindow() ? m_host->mapToGlobal(QPoint(x, y)) : QPoint(x, y), size);
+        if (geometry() != wanted) {
+            setGeometry(wanted);
+        }
     }
 
     void paintEvent(QPaintEvent *) override
@@ -446,6 +614,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.setOpacity(m_shown);
         const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         painter.setPen(QPen(QColor(255, 255, 255, 46), 1));
         painter.setBrush(QColor(22, 23, 26, 242));
@@ -462,6 +631,11 @@ private:
     QUrl m_url;
     QTimer m_watch;
     QRect m_anchor;
+    QSize m_size; // of the whole view, frame included
+    QTimer m_follow; // while it is up: where the pointer is now
+    QVariantAnimation m_fade;
+    qreal m_shown = 0.0; // 0 not there, 1 whole
+    int m_side = 0; // of the pointer: -1 left, 1 right, 0 not chosen yet (see place())
     QPixmap m_pixmap;
     QMovie *m_movie = nullptr;
     QMediaPlayer *m_player = nullptr;
@@ -922,6 +1096,18 @@ public:
         m_leading->hide();
         row->addWidget(m_leading, 0, Qt::AlignTop);
         m_flow = new NgFlowLayout(nullptr, 4, 4);
+        m_flow->beforeLayout = [this](int room) {
+            if (!m_recentBar && m_sortCompact) {
+                fitNames(room);
+            }
+        };
+        m_flow->widthAt = [this](QWidget *widget, int room) {
+            auto *button = qobject_cast<QToolButton *>(widget);
+            if (m_recentBar || !m_sortCompact || !button || !namedButtons().contains(button)) {
+                return -1;
+            }
+            return itemWidth(button, !bareAt(room).contains(button));
+        };
         m_flow->setContentsMargins(0, 0, 0, 0);
         row->addLayout(m_flow, 1);
         // this folder has a view of its own (its look of cards, its sorting or groups): an icon on the right says so,
@@ -1089,10 +1275,6 @@ protected:
             QTimer::singleShot(0, this, [this] {
                 m_fitPending = false;
                 fitSorting();
-                // (the recent list's bar: more or fewer of its words fit now)
-                if (m_recentBar && recentStory() && recentFit() != m_recentFit) {
-                    rebuild();
-                }
             });
         }
     }
@@ -1406,25 +1588,40 @@ private:
     }
     bool m_recentBar = false;
     bool m_recentRetry = false;
-    // the recent list's bar: how wide what is always there is, and each of the four kinds that are words while they fit
-    int m_recentFixedWidth = 0;
-    QList<int> m_recentKindWidths;
+    // The recent list's bar: the four kinds one looks for most are words while the bar has the room on one line, and
+    // boxes in the menu of the other kinds where it has not, the last first. Both are always there, one of the two
+    // shown: the layout decides how many words (NgFlowLayout::setOptional), the boxes and the button's title follow.
+    QList<QPointer<QWidget>> m_recentKindChips;
+    QList<QPointer<QAction>> m_recentKindActions;
+    QPointer<QToolButton> m_recentMore;
     int m_recentFit = 4;
-    int recentFit() const
+    QString recentMoreTitle() const
     {
-        const int room = m_flow->geometry().width();
-        if (room <= 0) {
-            return m_recentKindWidths.size(); // (not laid out yet: the resize that follows asks again)
-        }
-        int used = m_recentFixedWidth, fit = 0;
-        for (const int width : m_recentKindWidths) {
-            if (used + width > room) {
-                break;
+        QStringList chosen;
+        if (m_recentMore && m_recentMore->menu()) {
+            const auto actions = m_recentMore->menu()->actions();
+            for (const QAction *action : actions) {
+                if (action->isVisible() && action->isChecked()) {
+                    chosen.append(action->text());
+                }
             }
-            used += width;
-            ++fit;
         }
-        return fit;
+        return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
+    }
+    void applyRecentFit()
+    {
+        if (!m_recentMore) {
+            return;
+        }
+        for (int i = 0; i < m_recentKindActions.size(); ++i) {
+            if (m_recentKindActions.at(i)) {
+                m_recentKindActions.at(i)->setVisible(i >= m_recentFit);
+            }
+        }
+        const QString title = recentMoreTitle();
+        if (m_recentMore->text() != title) {
+            m_recentMore->setText(title);
+        }
     }
     QPointer<NgRecentView> m_recentWatched;
 
@@ -1630,7 +1827,9 @@ public:
             if (!widget || widget == m_sortCompact) {
                 continue;
             }
-            needed += qMax(widget->sizeHint().width(), widget->minimumWidth()) + spacing;
+            // (with every name on, whatever the buttons show now: measured with the names the last pass had taken
+            // away, the answer depended on that pass, which is how a bar comes to flip between two forms)
+            needed += itemWidth(widget, true) + spacing;
         }
         // a margin both ways, so that a width on the edge does not flip between the two forms
         const bool wasCompact = m_sortCompact->isVisible();
@@ -1652,13 +1851,18 @@ public:
                 if (!widget || widget == m_sortPill || widget == m_sortCaption) {
                     continue;
                 }
-                const int width = widget == m_groups ? m_groupsTextWidth : m_gaps.contains(widget) ? 6 : qMax(widget->sizeHint().width(), widget->minimumWidth());
+                const int width = m_gaps.contains(widget) ? 6 : itemWidth(widget, true);
                 compactNeeded += width + spacing;
             }
             // narrower still: the buttons on the right with a name (new folder, split, stash) keep only their icon
             // too; the name stays in the tooltip. (Their width is in the room above: checked with the names on, so
             // that the names come back only when they fit)
-            const bool trailingIcons = compact && (m_trailingIconsOnly ? compactNeeded + m_trailingTextWidth + 20 > room : compactNeeded > room);
+            // (the room there is with all of them shown: while they are hidden, below, `room` counts only the menu.
+            // Asked against that, the names "fitted" as soon as the buttons were hidden, which showed the buttons
+            // again, which did not fit, at every pass: in a band of widths the bar flickered between the two, the
+            // groups button losing and getting its name with them, 2026-12-11)
+            int roomShown = room - (m_trailingOverflow ? m_trailingHiddenWidth : 0);
+            const bool trailingIcons = compact && (m_trailingIconsOnly ? compactNeeded + m_trailingTextWidth + 20 > roomShown : compactNeeded > roomShown);
             if (trailingIcons != m_trailingIconsOnly) {
                 const int before = m_trailing->sizeHint().width();
                 for (QToolButton *button : m_trailing->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly)) {
@@ -1672,12 +1876,13 @@ public:
                 m_trailing->layout()->activate();
                 if (trailingIcons) {
                     m_trailingTextWidth = before - m_trailing->sizeHint().width(); // what the names took
+                    roomShown += m_trailingTextWidth; // (and gave back, for the question below)
                 }
                 m_trailingIconsOnly = trailingIcons;
             }
             // narrowest: the buttons on the right go but the last (the menu, where their actions are still found),
             // so that the bar stays one row and does not wrap into a jumble of buttons
-            const bool overflow = trailingIcons && (m_trailingOverflow ? compactNeeded + m_trailingHiddenWidth + 20 > room : compactNeeded > room);
+            const bool overflow = trailingIcons && (m_trailingOverflow ? compactNeeded + 20 > roomShown : compactNeeded > roomShown);
             if (overflow != m_trailingOverflow) {
                 const int before = m_trailing->sizeHint().width();
                 const auto buttons = m_trailing->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
@@ -1709,39 +1914,89 @@ public:
         if (property("_ng_lead_pill").toBool() != compact) {
             setProperty("_ng_lead_pill", compact);
         }
-        // and if the one line is still too wide: the groups, the filters, the cards and the sorting keep only their
-        // icon, one after the other, until it fits (their names are in the tooltips)
-        const QList<QToolButton *> named = {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())};
-        for (QToolButton *button : named) {
-            if (button) {
-                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        // (and if the one line is still too wide, the groups, the filters, the cards and the sorting keep only their
+        // icon: fitNames(), asked by the layout when it places them, right after this)
+        m_flow->invalidate();
+    }
+
+    // A widget of the bar as wide as the layout will find it; one of the four buttons that can lose their name, with
+    // the name or without, whichever it shows now (the other width is remembered from when it showed it, or looked
+    // at once by switching: a switch at every pass would ask for a layout pass, which would ask here again)
+    QList<QToolButton *> namedButtons() const
+    {
+        return {m_groups.data(), m_filters.data(), m_cards.data(), qobject_cast<QToolButton *>(m_sortCompact.data())};
+    }
+    int itemWidth(QWidget *widget, bool withName)
+    {
+        auto *button = qobject_cast<QToolButton *>(widget);
+        if (!button || !namedButtons().contains(button)) {
+            return widget->sizeHint().expandedTo(widget->minimumSize()).boundedTo(widget->maximumSize()).width();
+        }
+        const char *widthKey = withName ? "_ng_width_named" : "_ng_width_icon";
+        const char *forKey = withName ? "_ng_width_named_for" : "_ng_width_icon_for";
+        const bool showsName = button->toolButtonStyle() != Qt::ToolButtonIconOnly;
+        const QString measuredFor = button->text() + QLatin1Char('\n') + button->font().key(); // (another font: other widths)
+        if (showsName != withName && button->property(forKey).toString() == measuredFor && button->property(widthKey).toInt() > 0) {
+            return button->property(widthKey).toInt();
+        }
+        const Qt::ToolButtonStyle shown = button->toolButtonStyle();
+        if (showsName != withName) {
+            button->setToolButtonStyle(withName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+        }
+        const int width = button->sizeHint().expandedTo(button->minimumSize()).boundedTo(button->maximumSize()).width();
+        if (showsName != withName) {
+            button->setToolButtonStyle(shown);
+        }
+        button->setProperty(widthKey, width);
+        button->setProperty(forKey, measuredFor);
+        return width;
+    }
+    // Which of those buttons keep their name at this width of the bar's flow: all of them while the line fits; in the
+    // narrow form the groups, the filters, the cards and the sorting lose it one after the other until it does
+    // (their names are in the tooltips). Asked by the layout as it places them (NgFlowLayout::beforeLayout).
+    QList<QToolButton *> bareAt(int room)
+    {
+        const QList<QToolButton *> named = namedButtons();
+        const bool compact = m_sortCompact && !m_sortCompact->isHidden();
+        int line = -4; // (m_flow's spacing)
+        for (int i = 0; i < m_flow->count(); ++i) {
+            QWidget *widget = m_flow->itemAt(i)->widget();
+            if (widget && !widget->isHidden()) {
+                line += itemWidth(widget, true) + 4;
             }
         }
+        QList<QToolButton *> bare;
         if (compact) {
-            const int roomNow = room + trailingWidth - (m_trailing->isVisible() ? m_trailing->sizeHint().width() : 0);
-            const auto line = [&] {
-                int width = 12;
-                for (int i = 0; i < m_flow->count(); ++i) {
-                    QWidget *widget = m_flow->itemAt(i)->widget();
-                    if (!widget || widget->isHidden()) {
-                        continue;
-                    }
-                    width += (m_gaps.contains(widget) ? 6 : qMax(widget->sizeHint().width(), widget->minimumWidth())) + spacing;
-                }
-                return width;
-            };
             for (QToolButton *button : named) {
-                if (!button || line() <= roomNow) {
+                if (line <= room) {
                     break;
                 }
-                if (button->toolTip().isEmpty() || button->property("_ng_tip_is_text").toBool()) {
-                    button->setToolTip(button->text());
-                    button->setProperty("_ng_tip_is_text", true);
+                if (button && !button->isHidden()) {
+                    line -= itemWidth(button, true) - itemWidth(button, false);
+                    bare.append(button);
                 }
-                button->setToolButtonStyle(Qt::ToolButtonIconOnly);
             }
         }
-        m_flow->invalidate();
+        return bare;
+    }
+    void fitNames(int room)
+    {
+        const QList<QToolButton *> named = namedButtons();
+        const QList<QToolButton *> bare = bareAt(room);
+        for (QToolButton *button : named) {
+            if (!button) {
+                continue;
+            }
+            const Qt::ToolButtonStyle wanted = bare.contains(button) ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+            if (button->toolButtonStyle() == wanted) {
+                continue;
+            }
+            if (wanted == Qt::ToolButtonIconOnly && (button->toolTip().isEmpty() || button->property("_ng_tip_is_text").toBool())) {
+                button->setToolTip(button->text());
+                button->setProperty("_ng_tip_is_text", true);
+            }
+            button->setToolButtonStyle(wanted);
+        }
     }
 
     void updateOwnView()
@@ -1784,12 +2039,19 @@ private:
         m_sortPill = nullptr;
         m_sortCaption = nullptr;
         m_sortCompact = nullptr;
+        m_recentMore = nullptr;
+        m_flow->setOptional({}, nullptr, 0, {});
+        m_recentKindChips.clear();
+        m_recentKindActions.clear();
         m_gaps.clear();
         QTimer::singleShot(0, this, [this] {
             applyRowHeight(); // (here: the build below returns early in some views)
             alignLeading();
             updateOwnView(); // (the view saves its properties after it changes: looked at a moment later)
             fitSorting();
+            if (m_recentBar) {
+                m_flow->invalidate(); // (measured again now that the words have their style)
+            }
         });
         if (!m_view) {
             m_flow->invalidate();
@@ -1853,50 +2115,32 @@ private:
             const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
                                                            ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
                                                            ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
-            // The kinds one looks for most are words as long as the bar has the room on one line; where it has not,
-            // they go into the menu of the other kinds, the last first, rather than onto a second line
+            // The kinds one looks for most: words, shown while the bar has the room on one line (see NgFlowLayout::setOptional)
             const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
-            m_recentKindWidths.clear();
+            m_recentKindChips.clear();
+            m_recentKindActions.clear();
             for (const NgKind::Category category : frequent) {
-                NgWordChip probe(labels[category], nullptr);
-                probe.setFont(font());
-                probe.setChecked(kinds & (1 << int(category)));
-                m_recentKindWidths.append(probe.sizeHint().width() + 4);
-            }
-            // (what is in the bar so far, each with the space after it; and the button of the menu, with room for a
-            // longer title than "Other kinds")
-            m_recentFixedWidth = 0;
-            for (int i = 0; i < m_flow->count(); ++i) {
-                if (QWidget *widget = m_flow->itemAt(i)->widget()) {
-                    m_recentFixedWidth += widget->sizeHint().width() + 4;
-                }
-            }
-            m_recentFixedWidth += 4 + QFontMetrics(font()).horizontalAdvance(ngTr("Other kinds: 9", "Altri tipi: 9")) + 44;
-            m_recentFit = recentFit();
-            for (int i = 0; i < m_recentFit; ++i) {
-                const int bit = 1 << int(frequent.at(i));
-                connect(word(labels[frequent.at(i)], kinds & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
+                const int bit = 1 << int(category);
+                NgWordChip *chip = word(labels[category], kinds & bit);
+                chip->ensurePolished();
+                m_recentKindChips.append(chip);
+                connect(chip, &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
                     choose(events, kinds ^ bit);
                 });
             }
             // the kinds asked for less often (and those that found no room): a menu of boxes, which says on its button
             // what is chosen
-            const QList<NgKind::Category> rare = frequent.mid(m_recentFit) + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
-            auto rareTitle = [labels, rare](int chosenKinds) {
-                QStringList chosen;
-                for (const NgKind::Category category : rare) {
-                    if (chosenKinds & (1 << int(category))) {
-                        chosen.append(labels[category]);
-                    }
-                }
-                return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
-            };
+            const QList<NgKind::Category> rare = frequent + QList<NgKind::Category>{NgKind::Archive, NgKind::Media, NgKind::Data, NgKind::Package, NgKind::Other};
             auto *more = new QToolButton(this);
             more->setAutoRaise(true);
             more->setProperty("ngPill", true);
             more->setToolButtonStyle(Qt::ToolButtonTextOnly);
             more->setPopupMode(QToolButton::InstantPopup);
-            more->setText(rareTitle(kinds));
+            m_recentMore = more;
+            QStringList titles{ngTr("Other kinds", "Altri tipi"), ngTr("Other kinds: %1", "Altri tipi: %1").arg(9)};
+            for (const NgKind::Category category : rare) {
+                titles.append(labels[category]);
+            }
             auto *menu = new NgStayMenu(more);
             for (const NgKind::Category category : rare) {
                 const int bit = 1 << int(category);
@@ -1904,19 +2148,50 @@ private:
                 action->setCheckable(true);
                 action->setChecked(kinds & bit);
                 // (no rebuild of the bar here: the menu would go with it. The view is told, the button says what is on)
-                connect(action, &QAction::toggled, this, [this, more, rareTitle, bit](bool on) {
+                connect(action, &QAction::toggled, this, [this, more, bit](bool on) {
                     const int now = on ? (m_view->property("_ng_recent_kinds").toInt() | bit) : (m_view->property("_ng_recent_kinds").toInt() & ~bit);
                     m_view->setProperty("_ng_recent_kinds", now);
                     if (auto *view = m_view->findChild<NgRecentView *>(QString(), Qt::FindDirectChildrenOnly)) {
                         view->setFilters(m_view->property("_ng_recent_events").toInt(), now, m_view->property("_ng_recent_who").toInt());
                     }
-                    more->setText(rareTitle(now));
+                    more->setText(recentMoreTitle());
                     more->setChecked(false);
                 });
+                if (frequent.contains(category)) {
+                    m_recentKindActions.append(action);
+                }
             }
             more->setMenu(menu);
             menuButton(more);
             m_flow->addWidget(more);
+            // (its room: with the longest title it can take, measured with its menu on, the arrow being part of it)
+            more->ensurePolished();
+            int moreWidth = 0;
+            for (const QString &title : std::as_const(titles)) {
+                more->setText(title);
+                moreWidth = qMax(moreWidth, more->sizeHint().width());
+            }
+            {
+                QList<QWidget *> chips;
+                for (const QPointer<QWidget> &chip : std::as_const(m_recentKindChips)) {
+                    chips.append(chip);
+                }
+                m_recentFit = chips.size();
+                // (the boxes at once, so that a kind is never without both its word and its box, a review's
+                // finding; the title a moment later: it changes the button's width, not from inside the pass)
+                m_flow->setOptional(chips, more, moreWidth, [this](int fit) {
+                    m_recentFit = fit;
+                    for (int i = 0; i < m_recentKindActions.size(); ++i) {
+                        if (m_recentKindActions.at(i)) {
+                            m_recentKindActions.at(i)->setVisible(i >= fit);
+                        }
+                    }
+                    QTimer::singleShot(0, this, [this] {
+                        applyRecentFit();
+                    });
+                });
+            }
+            applyRecentFit();
             // (the words of "Everything" and the rest follow what the menu did when it closes)
             connect(menu, &QMenu::aboutToHide, this, [this, kinds] {
                 if (m_view && m_view->property("_ng_recent_kinds").toInt() != kinds) {
@@ -2154,7 +2429,6 @@ private:
             groups->setToolTip(groups->text());
             m_flow->addWidget(groups);
             m_groups = groups;
-            m_groupsTextWidth = groups->sizeHint().width();
         }
 
         // ---- the view: one button, one list. The three cards (Tessera, Scheda, Dossier), the list, the Details view
@@ -2594,7 +2868,6 @@ private:
     QColor m_onText; // the colour of text on the fill of a button that is on, as the style sheet has it (and so its icon)
     QPointer<QToolButton> m_filters, m_cards; // the filters and cards buttons (icon only when narrower still)
     QToolButton *m_ownView = nullptr; // "this folder's view", on the right: shown when the folder has one of its own
-    int m_groupsTextWidth = 0;
     QList<QPointer<QWidget>> m_gaps; // the spaces between the groups of the bar (narrower when the bar is)
     DolphinView::Mode m_modeBeforeCards = DolphinView::DetailsView; // the cards button goes back to this
     QPointer<QLineEdit> m_filter; // (null once the tool bar that held it was built anew: made again, see makeFilter)

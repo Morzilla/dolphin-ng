@@ -312,6 +312,11 @@ int main(int argc, char **argv)
     }
 
     mainWindow->show();
+    // dolphin-ng: the launcher script sets RESOURCE_NAME, the name of Dolphin NG's windows on X11 (their window class),
+    // so that the task bar tells them from the stock Dolphin's. Left in the environment it went on to every program
+    // started from here: a film opened in VLC had Dolphin NG's window class, and sat in the task bar under Dolphin
+    // NG's icon (reported 2026-12-02). Qt has read it by now, with the first window: taken out for whoever comes after.
+    qunsetenv("RESOURCE_NAME");
 
     // Allow starting Dolphin on a system that is not running DBus:
     KDBusService::StartupOptions serviceOptions = KDBusService::Multiple;
@@ -359,6 +364,13 @@ int main(int argc, char **argv)
     }
 
     mainWindow->setSessionAutoSaveEnabled(GeneralSettings::rememberOpenedTabs());
+
+    if (qEnvironmentVariableIsSet("DOLPHIN_NG_SETTINGS_SHOTS")) {
+        // dolphin-ng: pictures of the settings dialog, then quit (see DolphinSettingsDialog)
+        QTimer::singleShot(800, mainWindow, [mainWindow] {
+            QMetaObject::invokeMethod(mainWindow, "editSettings");
+        });
+    }
 
     if (adminWorkerInfoWanted) {
         Admin::guideUserTowardsUsingAdminWorker();

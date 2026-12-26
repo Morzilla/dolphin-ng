@@ -154,7 +154,7 @@ const int MaxActivateTabShortcuts = 9;
 // button of the decoration, so it is painted straight into the title row's buttons, without a window of its own.
 // The module is KWin's private API: when it is missing, or the decoration does not load, the title row draws its own
 // buttons (NgWindowButton's fallback). Breeze NG keeps those: they are drawn after its own decoration's.
-// Settings: DOLPHIN_NG_THEME_BUTTONS=on|off forces either way.
+// Settings: THEME_BUTTONS=on|off (or DOLPHIN_NG_THEME_BUTTONS, which wins) forces either way.
 class NgThemeButtons : public QObject
 {
 public:
@@ -176,7 +176,7 @@ public:
     // whether the title row shows the theme's buttons (not yet whether they could be made: see paint)
     static bool wanted()
     {
-        const QString forced = qEnvironmentVariable("DOLPHIN_NG_THEME_BUTTONS").toLower();
+        const QString forced = ngSetting("THEME_BUTTONS").toLower(); // (the setting, or DOLPHIN_NG_THEME_BUTTONS, which wins)
         if (forced == QLatin1String("on") || forced == QLatin1String("off")) {
             return forced == QLatin1String("on");
         }

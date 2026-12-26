@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      726e654fd20377c6a740a120973b6d4c374d5b15
+%global commit      472e99729d9455229b17c91ac94d56be497c75a5
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612032106
+%global snapdate    202612111443
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
 # as Fedora's Dolphin libraries and must not be put on the system's library path
 %global __brp_check_rpaths %{nil}
 
+# The program uses a private header of Qt, so the package requires the Qt minor version it was built with. When a Fedora
+# moves to a new one, the same sources are built again with the macro qtbuilt set to ".qt6.12" before this spec, which gives
+# a newer package (ng-testpc/qt-rebuild-check.sh does it). It must be a fixed text: a value read from the build root
+# changes the source package's name between mock's two passes and the build fails.
+
 Name:           dolphin-ng
 Version:        26.08.1^%{snapdate}git%{shortcommit}
-Release:        1%{?dist}
+Release:        2%{?qtbuilt}%{?dist}
 Summary:        A fork of Dolphin that rethinks how you work with your files
 License:        GPL-2.0-or-later
 URL:            https://github.com/Morzilla/dolphin-ng
@@ -134,6 +139,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612041236gitd7f0ed4-1
+- Recent Files: the icon of its type for a file without a preview; a fresh list shown once, not at each operation's answer; the calendar counts what the list shows
+- Preview panel: the pinned button in the full accent on Aurora
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612032106git726e654-1
 - Aurora's default opacities follow Breeze NG's presets by scheme
 - The text's shadow judged on the airier glass where the theme has it
