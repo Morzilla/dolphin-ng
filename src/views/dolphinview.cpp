@@ -1555,7 +1555,8 @@ static size_t ngFigureOf(const KFileItemList &items)
 
 void DolphinView::ngLookAtRecent()
 {
-    if (m_loadingState == LoadingState::Loading) {
+    // (a look going on: one more follows it, see NgRecentWatch::front, however many times it is asked for)
+    if (m_loadingState == LoadingState::Loading || m_ngRecentWatch->looking()) {
         return;
     }
     // asked for apart and compared with what is listed: the model is told only when there is something for it

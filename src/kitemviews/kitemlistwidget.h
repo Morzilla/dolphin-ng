@@ -186,7 +186,8 @@ public:
     void offerNewFile(const QUrl &url, const QDateTime &modified = QDateTime());
     /** a file that has just appeared: to the desktop's recent files (a few at a time, never a bulk copy) */
     void offerRecent(const QUrl &url);
-    void link(const QUrl &parent, const QUrl &child);
+    /** (\a action: what made it, when the work on \a parent is over already) */
+    void link(const QUrl &parent, const QUrl &child, const QString &action = QString());
     /** the parent of \a child, or an empty URL */
     QUrl parentOf(const QUrl &child) const;
     /** the family \a url belongs to (its parent's key, or its own if it has children), or empty */
@@ -235,14 +236,15 @@ public:
         qint64 endedAt = 0;
         bool stopped = false;
         bool failed = false; // it ended by itself, with an error
+        bool unknown = false; // it ended, and nothing says how (what ran it was killed): not told as done
     };
     /** the quick actions that ended, the last first (kept in the application's data directory) */
     static QList<Done> history(int limit = 200);
     static void clearHistory();
-    /** @p arguments of a built-in action with the name of what it makes changed where a file of that name is already
-     *  in @p folder ("report (1).txt"): what is there is never written over. (For
-     *  bsdtar the folder to unpack into is made too, and ffmpeg is given an encoder it has) */
-    static QStringList withFreeOutput(const QString &program, const QStringList &arguments, const QString &folder);
+    /** @p arguments of a built-in action with the name of what it makes, the last of them, marked as such for ng-job
+     *  ("{output}/report.txt"): it is made apart and gets a name nobody has ("report (1).txt") when it is whole, so
+     *  what is there is never written over. (And ffmpeg is given an encoder it has) */
+    static QStringList withOwnOutput(const QString &program, const QStringList &arguments);
     /** one more line of the history, for work that is not a quick action (a copy, a move, a download seen
      *  arriving); \a id keeps it to one line when more than one Dolphin NG sees it */
     void addToHistory(const QString &id, const Done &done);
@@ -266,7 +268,19 @@ private:
     void startWaiting();
     void notStarted(const Waiting &job, bool failed); // said in the history
     void processEnded(const QString &k, qint64 pid);
-    void remember(const QString &k, qint64 pid);
+    bool remember(const QString &k, qint64 pid);
+    // what the history could not take yet (it was in use, the disk was full): tried again, and what ng-job left of it is
+    // kept meanwhile
+    struct Untold {
+        QStringList fields; // its line of the history
+        QString left; // its line in the list of the work going on, for a later Dolphin NG (a quick action's only)
+        QString progressFile;
+    };
+    QList<Untold> m_untold;
+    bool m_orphansUntold = false; // … and of a Dolphin NG that is gone, in its own list
+    void tellAgain();
+    void tellLater();
+    QTimer m_later;
     static QString key(const QUrl &url);
     void tick();
     void tellChanged(); // changed(), or later (see Batch)

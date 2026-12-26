@@ -119,6 +119,6 @@ private:
     QString m_pattern; // Property set by setPattern().
     QStringList m_mimeTypes; // Property set by setMimeTypes()
     QStringList m_excludeMimeTypes; // Property set by setExcludeMimeTypes()
-    int m_ngKinds = 0; // Property set by setNgKinds()
+    int m_ngKinds = 0; // dolphin-ng: Property set by setNgKinds()
 };
 #endif

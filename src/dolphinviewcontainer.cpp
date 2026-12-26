@@ -36,7 +36,6 @@
 #include <QWidgetAction>
 #include <QFileInfo>
 #include <KMessageBox>
-#include <KIO/CommandLauncherJob>
 #include <KIO/OpenUrlJob>
 #include <KIO/Paste>
 #include <KIO/PreviewJob>
@@ -3756,7 +3755,8 @@ private:
         }
     }
 
-    // Runs a command line tool in the folder of the item; the folder view picks the result up by itself.
+    // Runs a command line tool in the folder of the item, as the quick actions of the rows do: nothing that is there is
+    // written over, and the jobs' list says how it went. The folder view picks the result up by itself.
     void run(const QString &program, const QStringList &arguments)
     {
         if (QStandardPaths::findExecutable(program).isEmpty()) {
@@ -3764,10 +3764,9 @@ private:
             return;
         }
         const QString folder = m_item.url().adjusted(QUrl::RemoveFilename).toLocalFile();
-        auto *job = new KIO::CommandLauncherJob(program, NgActivity::withFreeOutput(program, arguments, folder));
-        job->setWorkingDirectory(folder);
-        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
-        job->start();
+        if (!NgActivity::self()->start(m_item.url(), m_actionName, program, arguments, folder)) {
+            KMessageBox::error(window(), ngTr("“%1” could not be started.", "Impossibile avviare «%1».").arg(program));
+        }
     }
 
     QPushButton *addTypeButton(const QString &text, std::function<void()> action, bool keepOpen = false)
@@ -3776,7 +3775,8 @@ private:
         button->setProperty("kind", QStringLiteral("type"));
         button->setCursor(Qt::PointingHandCursor);
         button->setFocusPolicy(Qt::NoFocus);
-        connect(button, &QPushButton::clicked, this, [this, action, keepOpen] {
+        connect(button, &QPushButton::clicked, this, [this, action, keepOpen, text] {
+            m_actionName = text;
             if (!keepOpen) {
                 hide();
             }
@@ -3792,7 +3792,8 @@ private:
         QPushButton *button = addTypeButton(text, [] {}, true);
         auto *menu = new QMenu(button);
         for (const auto &[label, arguments] : choices) {
-            menu->addAction(label, this, [this, program, arguments] {
+            menu->addAction(label, this, [this, program, arguments, name = text.chopped(1) + QLatin1Char(' ') + label] {
+                m_actionName = name; // ("Resize 50 %")
                 hide();
                 run(program, arguments);
             });
@@ -4149,6 +4150,7 @@ private:
     QWidget *m_divider;
     QWidget *m_typeRow;
     NgFlowLayout *m_typeFlow;
+    QString m_actionName; // of the button pressed last, for the jobs' list
     static constexpr int MinimumWidth = 320;
     static constexpr int MinimumHeight = 260;
     static constexpr int EdgeWidth = 8;

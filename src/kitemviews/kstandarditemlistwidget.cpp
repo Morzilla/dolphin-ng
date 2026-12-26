@@ -3739,13 +3739,19 @@ NgFolderPeek ngFolderPeek(const QString &path)
 QList<QPixmap> ngFolderPictures(const QString &folder, const QStringList &names, QGraphicsWidget *waiting)
 {
     // (by what the pictures weigh, in KiB: up to 1 MiB each and four for a folder, 800 folders of photos took gigabytes)
-    static QCache<QString, QList<QPixmap>> cache(384 * 1024);
+    struct Pictures {
+        quint64 request; // (pushed out and asked for again while the first job is at work: its pictures are not taken twice)
+        QList<QPixmap> list;
+    };
+    static QCache<QString, Pictures> cache(384 * 1024);
+    static quint64 requests = 0;
     const QString key = folder + QLatin1Char('|') + names.join(QLatin1Char('|'));
     if (names.isEmpty()) {
         return {};
     }
     if (!cache.contains(key)) {
-        cache.insert(key, new QList<QPixmap>, 1); // (asked for: also when no picture ever comes)
+        const quint64 request = ++requests;
+        cache.insert(key, new Pictures{request, {}}, 1); // (asked for: also when no picture ever comes)
         KFileItemList items;
         for (const QString &name : names) {
             items.append(KFileItem(QUrl::fromLocalFile(folder + QLatin1Char('/') + name)));
@@ -3753,14 +3759,15 @@ QList<QPixmap> ngFolderPictures(const QString &folder, const QStringList &names,
         auto *job = new KIO::PreviewJob(items, QSize(512, 512));
         job->setIgnoreMaximumSize(false);
         const QPointer<QGraphicsWidget> widget(waiting);
-        QObject::connect(job, &KIO::PreviewJob::gotPreview, qApp, [key, widget](const KFileItem &, const QPixmap &pixmap) {
-            QList<QPixmap> *pictures = cache.take(key);
-            if (!pictures) {
+        QObject::connect(job, &KIO::PreviewJob::gotPreview, qApp, [key, request, widget](const KFileItem &, const QPixmap &pixmap) {
+            const Pictures *known = cache.object(key);
+            if (!known || known->request != request) {
                 return; // (pushed out meanwhile: asked for again when it is painted again)
             }
-            pictures->append(pixmap);
+            Pictures *pictures = cache.take(key);
+            pictures->list.append(pixmap);
             qsizetype cost = 1;
-            for (const QPixmap &picture : std::as_const(*pictures)) {
+            for (const QPixmap &picture : std::as_const(pictures->list)) {
                 cost += qsizetype(picture.width()) * picture.height() * 4 / 1024;
             }
             cache.insert(key, pictures, cost);
@@ -3769,8 +3776,8 @@ QList<QPixmap> ngFolderPictures(const QString &folder, const QStringList &names,
             }
         });
     }
-    const QList<QPixmap> *pictures = cache.object(key);
-    return pictures ? *pictures : QList<QPixmap>();
+    const Pictures *pictures = cache.object(key);
+    return pictures ? pictures->list : QList<QPixmap>();
 }
 
 // dolphin-ng: the band of a card whose file has no preview shows a small drawing of the kind of content: a page of
@@ -4925,7 +4932,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         // | Creato     12/01/26 · 302 giorni fa
         // | Modificato ...
         // | Tipo       ...
-        // | Permessi   -rw-r--r-- · daniele
+        // | Permessi   -rw-r--r-- · anna
         const qreal bandHeight = qRound(qMin(card.width() * 0.40, fh * 9.0)); // follows the width; the view sizes the card around it
         m_ngCardThumb = QRectF(card.left(), card.top(), card.width(), bandHeight);
         m_ngCardIconSide = showPicture ? qMin<qreal>(option.iconSize, bandHeight * 0.56) : 0;

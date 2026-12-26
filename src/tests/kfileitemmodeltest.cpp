@@ -104,6 +104,7 @@ private Q_SLOTS:
     void testNgDisplayMimeType();
     void testNgDisplayMimeFilterReclassification();
     void testNgKindFilter();
+    void testNgRefreshSortsAtOnce();
 
 private:
     [[nodiscard]] QStringList itemsInModel() const;
@@ -3094,6 +3095,27 @@ void KFileItemModelTest::testNgKindFilter()
 
     m_model->setNgKindFilter(0);
     QCOMPARE(m_model->count(), 5);
+    QVERIFY(m_model->isConsistent());
+}
+
+// dolphin-ng: the list of what happened lately is refreshed with a line kept in its place: the others are in order when
+// that is measured, not a moment later
+void KFileItemModelTest::testNgRefreshSortsAtOnce()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    m_model->setSortRole("size");
+    m_testDir->createFile("a.txt", "A");
+    m_testDir->createFile("b.txt", "BB");
+    m_testDir->createFile("c.txt", "CCC");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(itemsInModel(), QStringList() << "a.txt" << "b.txt" << "c.txt");
+
+    m_testDir->createFile("a.txt", "AAAAAAAA");
+    const KFileItem before = m_model->fileItem(0);
+    KFileItem after(before.url());
+    m_model->ngRefreshItems({{before, after}});
+    QCOMPARE(itemsInModel(), QStringList() << "b.txt" << "c.txt" << "a.txt");
     QVERIFY(m_model->isConsistent());
 }
 

@@ -485,6 +485,10 @@ void KFileItemModel::ngRefreshItems(const QList<QPair<KFileItem, KFileItem>> &it
 {
     if (!items.isEmpty()) {
         slotRefreshItems(items);
+        // (in order at once, not in a moment: who asks keeps the line being read in its place, and it would move again)
+        if (m_resortAllItemsTimer->isActive()) {
+            resortAllItems();
+        }
     }
 }
 

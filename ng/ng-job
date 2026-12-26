@@ -7,13 +7,25 @@ Dolphin NG icon in the task manager), with the percentage the program writes to 
 button to stop it. So the work stays visible after Dolphin NG is closed. Dolphin NG runs its quick
 actions through it. Without Plasma it just runs the program.
 
+An argument "{output}/NAME" is what PROGRAM makes in the current folder ("{output}/NAME/": a folder, made
+beforehand for it to fill). It is written in a private folder beside, and takes its place only when it is whole:
+under a name nobody has, "NAME (1)" where NAME is there, and never over a file, also when two jobs make the same name
+at the same time. A job that fails or is stopped leaves nothing.
+
+How it ended is left in $NG_PROGRESS_FILE, where the percentage was: "done", "failed" or "stopped", and after "done"
+the names of what it made, one on each line.
+
 Stopping (from Plasma, or from Dolphin NG, which ends the whole process group) ends PROGRAM and
 everything it started.
 """
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
+import time
 
 try:
     import gi
@@ -29,6 +41,109 @@ def italian():
 
 def tr(english, italian_text):
     return italian_text if italian() else english
+
+
+OUTPUT = '{output}/'
+
+
+def put(source, target):
+    """Gives a finished file or folder its final name; FileExistsError when somebody has that name."""
+    if os.path.isdir(source) and not os.path.islink(source):
+        os.mkdir(target)  # the name is ours from here on
+        try:
+            os.chmod(source, os.stat(source).st_mode | 0o700)  # (an archive can make its folder read-only: not movable)
+            os.rename(source, target)  # (it takes the place of an empty folder only)
+        except OSError:
+            try:
+                os.rmdir(target)
+            except OSError:  # somebody put something in it meanwhile: it is theirs
+                raise FileExistsError(target) from None
+            raise
+        return
+    try:
+        os.link(source, target, follow_symlinks=False)  # (a rename would take the place of a file that is there)
+    except FileExistsError:
+        raise
+    except OSError:  # a file system without links (FAT, some network folders): the name is taken first, empty
+        os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        try:
+            os.replace(source, target)
+        except OSError:
+            os.unlink(target)
+            raise
+
+
+def take_back(source, target):
+    try:
+        if not os.path.lexists(source):
+            os.rename(target, source)
+        elif os.path.samestat(os.lstat(source), os.lstat(target)):
+            os.unlink(target)
+    except OSError:
+        pass
+
+
+def publish(work, wanted):
+    """Moves what is in the private folder beside it, all under the same free number; returns the names it got."""
+    folder = os.path.dirname(work)
+    parts = []  # of each file: what comes before the number, what after, and whether it is one of a series
+    for made in sorted(os.listdir(work)):
+        root, end = (made, '') if os.path.isdir(os.path.join(work, made)) else os.path.splitext(made)
+        series = False
+        if made not in wanted:
+            # one of the many made for one name: "report-1.png", "report-2.png" for "report", or for "report.png"
+            for base in [b for name in wanted for b in (os.path.splitext(name)[0], name)]:
+                if re.fullmatch(re.escape(base) + r'-\d+', root):
+                    root, end, series = base, root[len(base):] + end, True
+                    break
+        parts.append((made, root, end, series))
+
+    def numbered(root, n):
+        if n == 0:
+            return root
+        again = re.fullmatch(r'(.*) \((\d{1,6})\)', root, re.S)
+        return '%s (%d)' % ((again[1], int(again[2]) + n) if again else (root, n))
+
+    number = 0
+    while True:
+        # (pages are not put among the pages of another series of that name, even where the numbers differ)
+        series = {(numbered(root, number) + '-', os.path.splitext(end)[1]) for _, root, end, many in parts if many}
+        if series and any(other.startswith(start) and other.endswith(end) and other[len(start):len(other) - len(end)].isdigit()
+                          for other in os.listdir(folder) for start, end in series):
+            number += 1
+            continue
+        placed = []
+        try:
+            for made, root, end, _ in parts:
+                source, target = os.path.join(work, made), os.path.join(folder, numbered(root, number) + end)
+                put(source, target)
+                placed.append((source, target))
+            return [os.path.basename(target) for _, target in placed]
+        except FileExistsError:
+            number += 1
+        except OSError:
+            for one in placed:
+                take_back(*one)
+            raise
+        for one in placed:
+            take_back(*one)
+
+
+def remove(work):
+    # what a stopped program started may need a moment more to end, and can still write
+    for _ in range(20):
+        for folder, inside, _files in os.walk(work):
+            for name in inside:  # (an archive can hold folders nobody may write in: they could not be emptied)
+                path = os.path.join(folder, name)
+                if not os.path.islink(path):
+                    try:
+                        os.chmod(path, 0o700)
+                    except OSError:
+                        pass
+        shutil.rmtree(work, ignore_errors=True)
+        if not os.path.lexists(work):
+            return
+        time.sleep(0.1)
 
 
 def main():
@@ -53,9 +168,42 @@ def main():
         except OSError:
             pass
     os.environ['NG_JOB'] = '1'  # the program can leave the final notice to the job
-    child = subprocess.Popen(command)
 
+    progress_file = os.environ.get('NG_PROGRESS_FILE', '')
     stopped = {'by': None}
+
+    def leave_outcome(outcome, names=()):
+        # Dolphin NG started this detached and never hears the exit code: how it went takes the place of the percentage
+        # (Dolphin NG reads it for its history, and removes the file)
+        if not progress_file:
+            return
+        try:
+            with open(progress_file, 'w', encoding='utf-8', errors='surrogateescape') as f:
+                f.write('\n'.join([outcome] + [name for name in names if '\n' not in name]))
+        except OSError as error:  # (Dolphin NG then says that it does not know how it ended)
+            print('ng-job: %s' % error, file=sys.stderr)
+
+    # (a stop that comes while the program is being started waits until there is somebody to pass it on)
+    stops = {signal.SIGTERM, signal.SIGINT}
+    signal.pthread_sigmask(signal.SIG_BLOCK, stops)
+    work = None
+    not_started = ''
+    wanted = [os.path.basename(a[len(OUTPUT):].rstrip('/')) for a in command if a.startswith(OUTPUT)]
+    try:
+        if wanted:
+            # (always reached from the current folder, which stays the same one also if it is renamed while the work goes on)
+            work = os.path.join('.', os.path.basename(tempfile.mkdtemp(prefix='.dolphin-ng-', dir=os.getcwd())))
+            for i, argument in enumerate(command):
+                if argument.startswith(OUTPUT):
+                    # (from the current folder: a "%" in the path to it is a pattern to ffmpeg)
+                    command[i] = os.path.join(work, argument[len(OUTPUT):].rstrip('/'))
+                    if argument.endswith('/'):
+                        os.mkdir(command[i])
+        child = subprocess.Popen(command, preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_UNBLOCK, stops))
+    except (OSError, subprocess.SubprocessError) as error:
+        # (a missing program, a folder where nothing can be made: told as any other work that fails)
+        print('ng-job: %s' % error, file=sys.stderr)
+        child, not_started = None, tr('It could not start: %s', 'Impossibile avviarlo: %s') % (getattr(error, 'strerror', None) or error)
 
     def stop_all(*_):
         if stopped['by'] is None:
@@ -64,10 +212,30 @@ def main():
         try:
             os.killpg(0, signal.SIGTERM)
         except OSError:
-            child.terminate()
+            if child:
+                child.terminate()
 
     signal.signal(signal.SIGTERM, stop_all)
     signal.signal(signal.SIGINT, stop_all)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, stops)
+
+    def finish(code):
+        """The program ended: what it made takes its place, or goes. Returns the exit code and what to say of it."""
+        # (from here on it is done or it is not: a stop does not come between the files being put in place)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        names, said = [], not_started or tr('It did not work (exit code %d)', 'Non è riuscito (codice %d)') % code
+        if work and code == 0 and not stopped['by']:
+            try:
+                names = publish(work, wanted)
+                if not names:
+                    code, said = 1, tr('It made nothing', 'Non ha prodotto nulla')
+            except OSError as error:
+                code, said = 1, tr('The result could not be saved: %s', 'Impossibile salvare il risultato: %s') % error.strerror
+        if work:
+            remove(work)
+        leave_outcome('stopped' if stopped['by'] else 'failed' if code else 'done', names)
+        return code, said
 
     view = None
     bus = None
@@ -99,22 +267,9 @@ def main():
         except Exception:
             pass
 
-    progress_file = os.environ.get('NG_PROGRESS_FILE', '')
-
-    def leave_outcome(code):
-        # Dolphin NG started this detached and never hears the exit code: how it went takes the place of the percentage
-        # (Dolphin NG reads it for its history, and removes the file)
-        if progress_file and (stopped['by'] or code != 0):
-            try:
-                with open(progress_file, 'w') as f:
-                    f.write('stopped' if stopped['by'] else 'failed')
-            except OSError:
-                pass
-
     if view is None:
-        code = child.wait()
-        leave_outcome(code)
-        return code
+        code = finish(child.wait() if child else 127)[0]
+        return code if code >= 0 and not stopped['by'] else 1
 
     name = os.path.basename(path.rstrip('/')) if path else ''
     folder = os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
@@ -135,6 +290,7 @@ def main():
 
     loop = GLib.MainLoop()
     last = {'percent': -1}
+    ended = {'code': 1}
 
     def poll():
         if progress_file:
@@ -146,17 +302,18 @@ def main():
                     update({'percent': GLib.Variant('u', percent)})
             except (OSError, ValueError):
                 pass
-        code = child.poll()
+        code = child.poll() if child else 127
         if code is None:
             return True
+        code, said = finish(code)
+        ended['code'] = code if code >= 0 and not stopped['by'] else 1
         if stopped['by']:
             terminate(1, '')  # 1: stopped by the user (KJob::KilledJobError): no error shown
         elif code == 0:
             update({'percent': GLib.Variant('u', 100)})
             terminate(0, '')
         else:
-            terminate(100, tr('It did not work (exit code %d)', 'Non è riuscito (codice %d)') % code)
-        leave_outcome(code)
+            terminate(100, said)
         loop.quit()
         return False
 
@@ -164,7 +321,7 @@ def main():
     # signals from Python handlers are only seen when the loop wakes up: wake it up often enough
     GLib.timeout_add(200, lambda: True)
     loop.run()
-    return child.returncode if child.returncode is not None and child.returncode >= 0 else 1
+    return ended['code']
 
 
 if __name__ == '__main__':

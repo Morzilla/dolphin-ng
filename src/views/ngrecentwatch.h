@@ -40,6 +40,10 @@ public:
     /** the list is being asked for, whoever wanted it */
     void started();
     void ended();
+    bool looking() const
+    {
+        return m_running;
+    }
     /** the same list is being asked for beside the looks (by the model of the items) */
     void beside(bool asking);
 

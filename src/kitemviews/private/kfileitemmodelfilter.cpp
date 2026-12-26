@@ -104,6 +104,7 @@ QStringList KFileItemModelFilter::excludeMimeTypes() const
     return m_excludeMimeTypes;
 }
 
+// dolphin-ng: the kinds, up to ngLooksAtType()
 void KFileItemModelFilter::setNgKinds(int kinds)
 {
     m_ngKinds = kinds;
@@ -121,13 +122,13 @@ bool KFileItemModelFilter::ngLooksAtType() const
 
 bool KFileItemModelFilter::hasSetFilters() const
 {
-    return !m_pattern.isEmpty() || ngLooksAtType();
+    return !m_pattern.isEmpty() || ngLooksAtType(); // dolphin-ng: the kinds too
 }
 
 bool KFileItemModelFilter::matches(const KFileItem &item, const QString &displayMime) const
 {
     const bool hasPatternFilter = !m_pattern.isEmpty();
-    const bool hasMimeTypesFilter = ngLooksAtType();
+    const bool hasMimeTypesFilter = ngLooksAtType(); // dolphin-ng: the kinds too
 
     // If no filter is set, return true.
     if (!hasPatternFilter && !hasMimeTypesFilter) {
@@ -184,6 +185,7 @@ bool KFileItemModelFilter::matchesType(const KFileItem &item, const QString &dis
         }
     }
 
+    // dolphin-ng: the kinds, told as the item's badge tells them
     if (m_ngKinds && !(m_ngKinds & (1 << int(ngKindFor(item.text(), item.isDir(), item.isDir() ? QString() : effective()).category)))) {
         return false;
     }

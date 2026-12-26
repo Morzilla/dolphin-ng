@@ -1047,7 +1047,7 @@ void DolphinMainWindowTest::testGoActions()
     QTRY_COMPARE(m_mainWindow->m_tabWidget->count(), 2);
     QTRY_COMPARE(m_mainWindow->activeViewContainer()->url(), parentDirUrl);
     QTRY_COMPARE(m_mainWindow->m_activeViewContainer->view()->itemsCount(), 3);
-    QTest::qWait(300);
+    QTest::qWait(300); // UNAVOIDABLE: nothing tells that no selection is coming
     QCOMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 0);
 
     // Reloading keeps what is selected.

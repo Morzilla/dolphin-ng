@@ -2948,6 +2948,20 @@ void NgInfoView::showTags()
     m_tagsLayout->invalidate();
 }
 
+// the tags of a file, written; where they cannot be, @p asker says so
+static bool ngWriteTags(const QString &path, const QStringList &tags, QWidget *asker)
+{
+    KFileMetaData::UserMetaData data(path);
+    if (!data.isSupported() || data.setTags(tags) != KFileMetaData::UserMetaData::NoError) {
+        // (a file system without extended attributes: FAT, some network shares)
+        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them.",
+                                                "Le etichette non si possono salvare su questo file: il suo file system non le supporta."),
+                           asker);
+        return false;
+    }
+    return true;
+}
+
 void NgInfoView::editTags()
 {
     if (m_item.isNull() || !m_item.isLocalFile()) {
@@ -2964,8 +2978,9 @@ void NgInfoView::editTags()
         return;
     }
     if (m_item.url() != url) {
-        KFileMetaData::UserMetaData(url.toLocalFile()).setTags(tags + QStringList{tag});
-        NgFacts::instance()->attributesChanged(url.toLocalFile());
+        if (ngWriteTags(url.toLocalFile(), tags + QStringList{tag}, this)) {
+            NgFacts::instance()->attributesChanged(url.toLocalFile());
+        }
         return;
     }
     writeTags(tags + QStringList{tag});
@@ -2977,12 +2992,7 @@ void NgInfoView::writeTags(const QStringList &tags)
         return;
     }
     const QString path = m_item.localPath();
-    KFileMetaData::UserMetaData data(path);
-    if (!data.isSupported() || data.setTags(tags) != KFileMetaData::UserMetaData::NoError) {
-        // (a file system without extended attributes: FAT, some network shares)
-        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them.",
-                                                "Le etichette non si possono salvare su questo file: il suo file system non le supporta."),
-                           this);
+    if (!ngWriteTags(path, tags, this)) {
         return;
     }
     m_tagList = tags;

@@ -53,7 +53,7 @@ QString tookText(qint64 ms)
 
 QString outcomeText(const NgActivity::Done &done)
 {
-    return done.failed ? ngTr("Failed", "Non riuscito") : done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt);
+    return done.failed ? ngTr("Failed", "Non riuscito") : done.unknown ? ngTr("Ended, not known how", "Finito, esito non noto") : done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt);
 }
 
 QLabel *caption(const QString &text, QWidget *parent)
@@ -617,7 +617,7 @@ protected:
         if (dot.hslSaturationF() >= 0.15) {
             dot = QColor::fromHslF(dot.hslHueF(), qMax(dot.hslSaturationF(), 0.75), ngIsDark(palette()) ? 0.64 : 0.50);
         }
-        painter.setBrush(m_done.stopped || m_done.failed ? QColor(0xf0, 0xa0, 0x4b) : dot);
+        painter.setBrush(m_done.stopped || m_done.failed || m_done.unknown ? QColor(0xf0, 0xa0, 0x4b) : dot);
         painter.drawEllipse(QPointF(11, middle), 6.5, 6.5);
         const QDateTime ended = QDateTime::fromMSecsSinceEpoch(m_done.endedAt);
         const QString when = m_withDay ? ngAgoText(ended) + QLatin1Char(' ') + QLocale().toString(ended.time(), QLocale::ShortFormat) : QLocale().toString(ended.time(), QLocale::ShortFormat);
@@ -643,7 +643,7 @@ protected:
         painter.setPen(inkOf(this, 0.60));
         painter.drawText(QRectF(left, 26, right - left, 18), Qt::AlignLeft | Qt::AlignVCenter, QFontMetricsF(small).elidedText(made, Qt::ElideRight, right - left));
         painter.setFont(bold);
-        painter.setPen(m_done.stopped || m_done.failed ? QColor(0xf0, 0xa0, 0x4b) : (ngIsDark(palette()) ? QColor(0x5a, 0xd1, 0x8f) : QColor(0x1f, 0x9a, 0x5c)));
+        painter.setPen(m_done.stopped || m_done.failed || m_done.unknown ? QColor(0xf0, 0xa0, 0x4b) : (ngIsDark(palette()) ? QColor(0x5a, 0xd1, 0x8f) : QColor(0x1f, 0x9a, 0x5c)));
         painter.drawText(QRectF(right, 0, outcomeWidth, height()), Qt::AlignRight | Qt::AlignVCenter, outcome);
     }
     bool event(QEvent *event) override

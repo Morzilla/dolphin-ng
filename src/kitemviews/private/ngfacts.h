@@ -18,6 +18,8 @@
 #include <QThreadPool>
 #include <QVariantMap>
 
+#include <map>
+
 /**
  * dolphin-ng: what the Dossier card tells about a file beyond its name and dates — what is inside it (pages and
  * words, size in pixels and when it was taken, duration and quality...), where it came from and how it is labelled.
@@ -100,6 +102,8 @@ Q_SIGNALS:
 private:
     explicit NgFacts(QObject *parent = nullptr);
     void store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts);
+    void wait(const QString &key);
+    void readNext();
 
     struct Entry {
         QString path;
@@ -107,12 +111,19 @@ private:
         qint64 modified = 0;
         qint64 size = 0;
         bool pending = true;
+        bool isDir = false;
+        std::pair<int, int> place{0, 0}; // in m_waiting, while it waits there
         NgFileFacts facts;
     };
     // keyed by path and type, so one interpretation's result never stands in for another's
     QHash<QString, Entry> m_cache;
     qsizetype m_cleanAt = 3000; // the cache is gone through when it grows past this
-    int m_turn = 0; // the priority of what is asked for now, see facts()
+    // what waits to be read, the latest turn first and in the order asked within it (a pool's own queue cannot be put in
+    // another order when the user goes back to a folder)
+    std::map<std::pair<int, int>, QString> m_waiting;
+    int m_running = 0; // given to the pool
+    int m_turn = 0; // what is asked for now, see facts()
+    int m_serial = 0;
     QString m_folder; // the folder last asked about, and when
     QElapsedTimer m_asked;
     QThreadPool m_pool;
