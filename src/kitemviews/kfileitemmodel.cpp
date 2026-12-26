@@ -889,7 +889,7 @@ bool KFileItemModel::ngSetContentMimeType(int index, const QString &mime)
         changedRoles.insert(roleForType(TypeRole)); // sorting or grouping by type must move it too
     }
     emitItemsChangedAndTriggerResorting(KItemRangeList() << KItemRange(index, 1), changedRoles);
-    if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+    if (m_filter.ngLooksAtType()) {
         ngScheduleFilterReapply();
     }
     // dolphin-ng: the view, the Information panel and the bar hear of the new type once the current turn is over
@@ -916,7 +916,7 @@ void KFileItemModel::ngScheduleFilterReapply()
     // while the roles updater is walking its indexes
     QTimer::singleShot(0, this, [this] {
         m_ngFilterReapplyScheduled = false;
-        if (!m_filter.mimeTypes().isEmpty() || !m_filter.excludeMimeTypes().isEmpty()) {
+        if (m_filter.ngLooksAtType()) {
             ngReapplyFilters();
         }
     });
@@ -1269,6 +1269,15 @@ void KFileItemModel::setMimeTypeFilters(const QStringList &filters)
     if (m_filter.mimeTypes() != filters) {
         dispatchPendingItemsToInsert();
         m_filter.setMimeTypes(filters);
+        applyFilters();
+    }
+}
+
+void KFileItemModel::setNgKindFilter(int kinds)
+{
+    if (m_filter.ngKinds() != kinds) {
+        dispatchPendingItemsToInsert();
+        m_filter.setNgKinds(kinds);
         applyFilters();
     }
 }
@@ -2261,7 +2270,7 @@ void KFileItemModel::insertItems(QList<ItemData *> &newItems)
     const bool ownFolder = m_dirLister && m_dirLister->url().isLocalFile();
     for (const ItemData *data : std::as_const(newItems)) {
         if (ownFolder && data->item.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 7) != QLatin1String("ngrecent")) {
-            NgActivity::self()->offerNewFile(data->item.url());
+            NgActivity::self()->offerNewFile(data->item.url(), data->item.time(KFileItem::ModificationTime));
         }
     }
     if (NgActivity::self()->hasLinks()) {
@@ -2342,16 +2351,31 @@ QList<KFileItemModel::ItemData *> KFileItemModel::createItemDataList(const QUrl 
     QList<ItemData *> itemDataList;
     itemDataList.reserve(items.count());
 
+    // dolphin-ng: asked once per folder (the results of a search come from many)
+    QString ngFolder;
+    bool ngSlow = false;
     for (const KFileItem &item : items) {
         ItemData *itemData = new ItemData();
         itemData->item = item;
         itemData->parent = parentItem;
         if (item.isLocalFile()) {
             // dolphin-ng: pinned to the top? (an extended attribute of the file)
-            KFileMetaData::UserMetaData metadata(item.localPath());
-            itemData->ngPinned = metadata.isSupported() && metadata.hasAttribute(QStringLiteral("ng.pinned"));
-            if (itemData->ngPinned) {
-                NgPins::self()->set(item.localPath(), true); // the sidebar lists it (also after a move or a rename)
+            const QString path = item.localPath();
+            const QString folder = path.left(path.lastIndexOf(QLatin1Char('/')) + 1);
+            if (folder != ngFolder) {
+                ngFolder = folder;
+                ngSlow = KFileItem(QUrl::fromLocalFile(folder)).isSlow();
+            }
+            if (ngSlow) {
+                // (on a network mount every attribute is a question to the server, two for each file of the folder, in
+                // the thread that draws the window: the list of the pinned paths is enough there)
+                itemData->ngPinned = NgPins::self()->contains(path);
+            } else {
+                // (not whether the disk has attributes at all: that is one more question for each file)
+                itemData->ngPinned = KFileMetaData::UserMetaData(path).hasAttribute(QStringLiteral("ng.pinned"));
+                if (itemData->ngPinned) {
+                    NgPins::self()->set(path, true); // the sidebar lists it (also after a move or a rename)
+                }
             }
         }
         itemDataList.append(itemData);

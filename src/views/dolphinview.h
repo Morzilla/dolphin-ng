@@ -314,6 +314,8 @@ public:
      */
     void setMimeTypeFilters(const QStringList &filters);
     QStringList mimeTypeFilters() const;
+    /** dolphin-ng: shows only the items of these kinds (a bit for each NgKind::Category, 0 for all) */
+    void ngSetKindFilter(int kinds);
     /** dolphin-ng: re-evaluates the active MIME filter against the model's display MIME types */
     void ngReapplyMimeTypeFilters();
 

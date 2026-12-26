@@ -51,6 +51,11 @@ QString tookText(qint64 ms)
     return s < 60 ? ngTr("%1 s", "%1 s").arg(s) : s < 3600 ? ngTr("%1 min", "%1 min").arg((s + 30) / 60) : ngTr("%1 h %2 min", "%1 h %2 min").arg(s / 3600).arg((s % 3600) / 60);
 }
 
+QString outcomeText(const NgActivity::Done &done)
+{
+    return done.failed ? ngTr("Failed", "Non riuscito") : done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt);
+}
+
 QLabel *caption(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text.toUpper(), parent);
@@ -323,7 +328,7 @@ void NgJobsButton::rebuild()
             const QString result = done.results.isEmpty() ? QString() : QStringLiteral(" → ") + done.results.join(QStringLiteral(", "));
             const auto [holder, text] = row(done.label, done.url.fileName() + result + QStringLiteral(" · ") + when, done.url.toLocalFile());
             Q_UNUSED(text)
-            auto *outcome = new QLabel(done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt), holder);
+            auto *outcome = new QLabel(outcomeText(done), holder);
             outcome->setEnabled(!done.stopped);
             static_cast<QHBoxLayout *>(holder->layout())->addWidget(outcome);
         }
@@ -612,7 +617,7 @@ protected:
         if (dot.hslSaturationF() >= 0.15) {
             dot = QColor::fromHslF(dot.hslHueF(), qMax(dot.hslSaturationF(), 0.75), ngIsDark(palette()) ? 0.64 : 0.50);
         }
-        painter.setBrush(m_done.stopped ? QColor(0xf0, 0xa0, 0x4b) : dot);
+        painter.setBrush(m_done.stopped || m_done.failed ? QColor(0xf0, 0xa0, 0x4b) : dot);
         painter.drawEllipse(QPointF(11, middle), 6.5, 6.5);
         const QDateTime ended = QDateTime::fromMSecsSinceEpoch(m_done.endedAt);
         const QString when = m_withDay ? ngAgoText(ended) + QLatin1Char(' ') + QLocale().toString(ended.time(), QLocale::ShortFormat) : QLocale().toString(ended.time(), QLocale::ShortFormat);
@@ -622,7 +627,7 @@ protected:
         painter.drawText(QRectF(36, 0, timeWidth, height()), Qt::AlignLeft | Qt::AlignVCenter, when);
         const qreal chip = 36 + timeWidth + 8;
         paintFile(&painter, QRectF(chip, middle - 18, 36, 36), m_done.url, font());
-        const QString outcome = m_done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(m_done.endedAt - m_done.startedAt);
+        const QString outcome = outcomeText(m_done);
         QFont bold = font();
         bold.setWeight(QFont::DemiBold);
         const qreal outcomeWidth = QFontMetricsF(bold).horizontalAdvance(outcome) + 8;
@@ -638,7 +643,7 @@ protected:
         painter.setPen(inkOf(this, 0.60));
         painter.drawText(QRectF(left, 26, right - left, 18), Qt::AlignLeft | Qt::AlignVCenter, QFontMetricsF(small).elidedText(made, Qt::ElideRight, right - left));
         painter.setFont(bold);
-        painter.setPen(m_done.stopped ? QColor(0xf0, 0xa0, 0x4b) : (ngIsDark(palette()) ? QColor(0x5a, 0xd1, 0x8f) : QColor(0x1f, 0x9a, 0x5c)));
+        painter.setPen(m_done.stopped || m_done.failed ? QColor(0xf0, 0xa0, 0x4b) : (ngIsDark(palette()) ? QColor(0x5a, 0xd1, 0x8f) : QColor(0x1f, 0x9a, 0x5c)));
         painter.drawText(QRectF(right, 0, outcomeWidth, height()), Qt::AlignRight | Qt::AlignVCenter, outcome);
     }
     bool event(QEvent *event) override

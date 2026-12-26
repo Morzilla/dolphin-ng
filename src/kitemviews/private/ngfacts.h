@@ -11,6 +11,7 @@
 
 #include <QColor>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QStringList>
@@ -110,6 +111,10 @@ private:
     };
     // keyed by path and type, so one interpretation's result never stands in for another's
     QHash<QString, Entry> m_cache;
+    qsizetype m_cleanAt = 3000; // the cache is gone through when it grows past this
+    int m_turn = 0; // the priority of what is asked for now, see facts()
+    QString m_folder; // the folder last asked about, and when
+    QElapsedTimer m_asked;
     QThreadPool m_pool;
 };
 

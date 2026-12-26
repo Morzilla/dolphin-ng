@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ng-transcribe FILE: writes the spoken text of an audio or video file next to it, as FILE-base.txt (and, for
-# videos, FILE-base.srt subtitles). Runs on this computer with whisper.cpp: nothing is uploaded.
+# videos, FILE-base.srt subtitles; "FILE-base (1)" where a file of that name is there). Runs on this computer with
+# whisper.cpp: nothing is uploaded.
 #
 # It looks for whisper.cpp's whisper-cli in $NG_WHISPER, ~/.local/src/whisper.cpp/build/bin, then $PATH, and for a
 # model in $NG_WHISPER_MODEL or ~/.local/share/ng-transcribe/ggml-*.bin. First time:
@@ -63,8 +64,12 @@ nice -n 15 ffmpeg -nostdin -loglevel error -y -i "$IN" -vn -ac 1 -ar 16000 -c:a 
 threads=$(( ($(nproc) + 1) / 2 ))
 outputs=(-otxt); case "$(file -b --mime-type "$IN")" in video/*) outputs+=(-osrt) ;; esac
 start=$(date +%s)
+# never over a file that is there: one's own notes easily have that name ("talk.txt" beside "talk.ogg")
+taken() { [ -e "$1.txt" ] || [ -L "$1.txt" ] || { [ ${#outputs[@]} -gt 1 ] && { [ -e "$1.srt" ] || [ -L "$1.srt" ]; }; }; }
+out="$base"; n=0
+while taken "$dir/$out"; do n=$((n + 1)); out="$base ($n)"; done
 # the transcription file exists from the start (empty), so a file manager can show it next to the audio
-[ -e "$dir/$base.txt" ] || { : > "$dir/$base.txt" && fresh="$dir/$base.txt"; }
+: > "$dir/$out.txt" && fresh="$dir/$out.txt"
 P="${NG_PROGRESS_FILE:-}"
 # whisper tells how far it is only once per 30 s of audio, so between those steps the figure is estimated
 # from the time taken so far and how fast the last transcriptions went (seconds of work per second of audio)
@@ -86,7 +91,7 @@ if [ -n "$P" ]; then
 else
     progress=()
 fi
-if nice -n 15 "$W" -m "$M" -f "$tmp" -l auto -t "$threads" -np "${progress[@]}" "${outputs[@]}" -of "$dir/$base" 2> >(
+if nice -n 15 "$W" -m "$M" -f "$tmp" -l auto -t "$threads" -np "${progress[@]}" "${outputs[@]}" -of "$dir/$out" 2> >(
         while IFS= read -r line; do
             case "$line" in *"progress ="*) n=${line##*= }; n=${n%%%*}; echo $(( ${n// /} )) > "${real:-/dev/null}" ;; esac
         done) >/dev/null; then
@@ -94,7 +99,7 @@ if nice -n 15 "$W" -m "$M" -f "$tmp" -l auto -t "$threads" -np "${progress[@]}" 
     [ -n "$P" ] && echo 100 > "$P"
     mkdir -p "$(dirname "$SPEED")"; awk -v s="$secs" -v a="$audio" 'BEGIN { if (a >= 10) printf "%.2f\n", s / a }' > "$SPEED.new" && [ -s "$SPEED.new" ] && mv "$SPEED.new" "$SPEED"; rm -f "$SPEED.new"
     # run by ng-job (Dolphin NG), Plasma already shows the job as finished
-    [ -n "${NG_JOB:-}" ] || note "$(say 'Transcribed' 'Trascritto')" "$base.txt · ${secs} s" text-plain
+    [ -n "${NG_JOB:-}" ] || note "$(say 'Transcribed' 'Trascritto')" "$out.txt · ${secs} s" text-plain
 else
     note "$(say 'Transcription failed' 'Trascrizione non riuscita')" "$name" dialog-error; exit 1
 fi

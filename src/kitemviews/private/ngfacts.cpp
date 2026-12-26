@@ -15,6 +15,7 @@
 #include <KFileMetaData/UserMetaData>
 #include <KIO/Global>
 
+#include <QCoreApplication>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -784,6 +785,13 @@ NgFacts::NgFacts(QObject *parent)
     m_pool.setMaxThreadCount(2);
     m_pool.setThreadPriority(QThread::LowPriority);
     m_pool.setExpiryTimeout(20000);
+    if (QCoreApplication::instance()) {
+        // (what waits is not read for nobody, and no reading goes on while the program takes its libraries apart)
+        connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
+            m_pool.clear();
+            m_pool.waitForDone(1500);
+        });
+    }
 }
 
 const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool isDir, qint64 modified, qint64 size)
@@ -800,12 +808,22 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
     if (it != m_cache.end() && it->modified >= modified && it->size == size) {
         return it->pending ? nullptr : &it->facts;
     }
-    if (m_cache.size() > 3000) {
+    if (m_cache.size() > m_cleanAt) {
         // forget what is done; what is being read stays, its result is awaited
         for (auto entry = m_cache.begin(); entry != m_cache.end();) {
             entry = entry->pending ? std::next(entry) : m_cache.erase(entry);
         }
+        // (a big folder sorted by Content waits for more than that: not gone through again at each file of it)
+        m_cleanAt = m_cache.size() + 3000;
     }
+    // what is asked for last is read first: a folder left before its thousands of files were read kept the cards of
+    // the next one waiting behind them
+    const QStringView folder = QStringView(path).left(path.lastIndexOf(QLatin1Char('/')));
+    if (folder != m_folder || !m_asked.isValid() || m_asked.elapsed() > 250) {
+        m_folder = folder.toString();
+        ++m_turn;
+    }
+    m_asked.start();
     Entry &entry = m_cache[key];
     entry.path = path;
     entry.mime = mime;
@@ -820,7 +838,7 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
                 store(path, mime, modified, size, facts);
             },
             Qt::QueuedConnection);
-    });
+    }, m_turn);
     return nullptr;
 }
 

@@ -99,8 +99,22 @@ def main():
         except Exception:
             pass
 
+    progress_file = os.environ.get('NG_PROGRESS_FILE', '')
+
+    def leave_outcome(code):
+        # Dolphin NG started this detached and never hears the exit code: how it went takes the place of the percentage
+        # (Dolphin NG reads it for its history, and removes the file)
+        if progress_file and (stopped['by'] or code != 0):
+            try:
+                with open(progress_file, 'w') as f:
+                    f.write('stopped' if stopped['by'] else 'failed')
+            except OSError:
+                pass
+
     if view is None:
-        return child.wait()
+        code = child.wait()
+        leave_outcome(code)
+        return code
 
     name = os.path.basename(path.rstrip('/')) if path else ''
     folder = os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
@@ -120,7 +134,6 @@ def main():
                          Gio.DBusSignalFlags.NONE, cancel_requested)
 
     loop = GLib.MainLoop()
-    progress_file = os.environ.get('NG_PROGRESS_FILE', '')
     last = {'percent': -1}
 
     def poll():
@@ -143,6 +156,7 @@ def main():
             terminate(0, '')
         else:
             terminate(100, tr('It did not work (exit code %d)', 'Non è riuscito (codice %d)') % code)
+        leave_outcome(code)
         loop.quit()
         return False
 

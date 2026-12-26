@@ -76,6 +76,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThreadPool>
 #include <QLocale>
 #include <QStackedLayout>
 #include <QWheelEvent>
@@ -1267,7 +1268,7 @@ public:
             // a new folder starts unfiltered
             if (m_active != All) {
                 m_active = All;
-                m_view->setMimeTypeFilters({});
+                m_view->ngSetKindFilter(0);
             }
             updatePaste();
         });
@@ -2900,7 +2901,6 @@ private:
         const KFileItemList items = m_view->items();
         for (int i = 0; i < NgKind::CategoryCount; ++i) {
             m_counts[i] = 0;
-            m_mimeTypes[i].clear();
         }
         m_total = items.count();
         if (m_total <= 4000) { // asking thousands of files for their type would stall the window
@@ -2908,9 +2908,6 @@ private:
                 const QString mimeType = m_view->ngDisplayMime(item);
                 const NgKind::Category category = ngKindFor(item.text(), item.isDir(), mimeType).category;
                 ++m_counts[category];
-                if (!m_mimeTypes[category].contains(mimeType)) {
-                    m_mimeTypes[category].append(mimeType);
-                }
             }
         }
         rebuild();
@@ -2919,18 +2916,10 @@ private:
     void setActive(int what)
     {
         m_active = what;
-        QStringList mimeTypes;
-        if (what == FilesOnly) {
-            for (int i = 0; i < NgKind::CategoryCount; ++i) {
-                if (i != NgKind::Folder) {
-                    mimeTypes += m_mimeTypes[i];
-                }
-            }
-            mimeTypes.removeDuplicates();
-        } else if (what != All) {
-            mimeTypes = m_mimeTypes[what];
-        }
-        m_view->setMimeTypeFilters(mimeTypes);
+        const int every = (1 << NgKind::CategoryCount) - 1;
+        // (by kind, as they were counted: the types met while counting also belong to files of another kind, a .conf
+        // is "text/plain" as a .txt is, and leave out a new file of a type not met yet)
+        m_view->ngSetKindFilter(what == All ? 0 : what == FilesOnly ? every & ~(1 << NgKind::Folder) : 1 << what);
         rebuild();
     }
 
@@ -2959,8 +2948,37 @@ private:
     int m_active = All;
     int m_total = 0;
     int m_counts[NgKind::CategoryCount] = {};
-    QStringList m_mimeTypes[NgKind::CategoryCount];
 };
+
+// dolphin-ng: reads a picture away from the window's thread, which a photo of a camera stops for a good part of a second.
+// At most \a longest pixels a side. \a done is called in the window's thread, with the picture (null: not readable) and
+// its own size, unless \a context is gone by then
+static void ngReadPicture(const QString &path, int longest, QObject *context, const std::function<void(const QImage &, const QSize &)> &done)
+{
+    QThreadPool::globalInstance()->start([path, longest, guard = QPointer<QObject>(context), done] {
+        QImageReader reader(path);
+        reader.setAutoTransform(true);
+        QSize size = reader.size();
+        if (size.isValid() && qMax(size.width(), size.height()) > longest) {
+            reader.setScaledSize(size.scaled(longest, longest, Qt::KeepAspectRatio));
+        }
+        if (reader.transformation() & QImageIOHandler::TransformationRotate90) {
+            size.transpose();
+        }
+        const QImage image = reader.read();
+        if (!size.isValid()) {
+            size = image.size();
+        }
+        QMetaObject::invokeMethod(
+            qApp,
+            [guard, done, image, size] {
+                if (guard) {
+                    done(image, size);
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
 
 // dolphin-ng: a picture that fits its area, zooms with the mouse wheel around the pointer and pans by dragging
 class NgZoomImage : public QWidget
@@ -3010,7 +3028,7 @@ public:
     {
         stopMovie();
         m_movie = new QMovie(path, QByteArray(), this);
-        m_movie->setCacheMode(QMovie::CacheAll);
+        // (no frame kept: all of a long one, at 8 MB each in full HD, took gigabytes)
         connect(m_movie, &QMovie::frameChanged, this, [this] {
             m_pixmap = m_movie->currentPixmap();
             update();
@@ -3567,8 +3585,10 @@ protected:
             } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
                 close();
                 return true;
-            } else if (isWindow() && watched == m_view->window() && (event->type() == QEvent::Move || event->type() == QEvent::Resize || event->type() == QEvent::Hide)) {
+            } else if (isWindow() && m_view && watched == m_view->window() && (event->type() == QEvent::Move || event->type() == QEvent::Resize || event->type() == QEvent::Hide)) {
                 hide(); // the floating card is tied to the row's place on screen
+            } else if (isWindow() && watched == parentWidget() && event->type() == QEvent::Hide) {
+                hide(); // (its tab was left or closed with the keyboard)
             } else if (isWindow() && event->type() == QEvent::ApplicationDeactivate) {
                 hide(); // another application took over
             }
@@ -3743,8 +3763,9 @@ private:
             KMessageBox::error(window(), ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.").arg(program));
             return;
         }
-        auto *job = new KIO::CommandLauncherJob(program, arguments);
-        job->setWorkingDirectory(m_item.url().adjusted(QUrl::RemoveFilename).toLocalFile());
+        const QString folder = m_item.url().adjusted(QUrl::RemoveFilename).toLocalFile();
+        auto *job = new KIO::CommandLauncherJob(program, NgActivity::withFreeOutput(program, arguments, folder));
+        job->setWorkingDirectory(folder);
         job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
         job->start();
     }
@@ -3826,9 +3847,7 @@ private:
                 if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
                     run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
                 } else {
-                    const QString folder = QFileInfo(path).completeBaseName();
-                    QDir(QFileInfo(path).absolutePath()).mkdir(folder);
-                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), folder});
+                    run(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), path, QStringLiteral("-C"), QFileInfo(path).completeBaseName()});
                 }
             });
         }
@@ -3982,12 +4001,24 @@ private:
         const QString path = m_item.localPath();
 
         if (m_kind == Folder && !path.isEmpty()) {
-            const QStringList entries = QDir(path).entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
-            QStringList lines = entries.mid(0, 9);
-            if (entries.size() > lines.size()) {
-                lines.append(ngTr("… %1 more", "… altri %1").arg(entries.size() - lines.size()));
-            }
-            m_preview->setText(lines.isEmpty() ? ngTr("(empty folder)", "(cartella vuota)") : lines.join(QLatin1Char('\n')));
+            // (listed away from the window's thread: a folder of a hundred thousand files takes a second or two)
+            m_preview->clear();
+            QThreadPool::globalInstance()->start([path, generation, guard = QPointer<NgPreviewCard>(this)] {
+                const QStringList entries = QDir(path).entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
+                QMetaObject::invokeMethod(
+                    qApp,
+                    [guard, generation, first = entries.mid(0, 9), more = entries.size() - 9] {
+                        if (!guard || generation != guard->m_previewGeneration) {
+                            return;
+                        }
+                        QStringList lines = first;
+                        if (more > 0) {
+                            lines.append(ngTr("… %1 more", "… altri %1").arg(more));
+                        }
+                        guard->m_preview->setText(lines.isEmpty() ? ngTr("(empty folder)", "(cartella vuota)") : lines.join(QLatin1Char('\n')));
+                    },
+                    Qt::QueuedConnection);
+            });
             updateVideoBar();
             return;
         }
@@ -4080,22 +4111,18 @@ private:
                 if (!isVisible() || m_item.url() != url || generation != m_previewGeneration) {
                     return;
                 }
-                QImageReader reader(path);
-                reader.setAutoTransform(true);
-                const QSize original = reader.size();
-                if (original.isValid() && qMax(original.width(), original.height()) > 3200) {
-                    reader.setScaledSize(original.scaled(3200, 3200, Qt::KeepAspectRatio)); // enough to zoom, without eating memory
-                }
-                const QImage image = reader.read();
-                if (!image.isNull()) {
-                    m_fullPicture = true;
-                    m_image->setPixmap(QPixmap::fromImage(image), true);
-                }
+                // (3200: enough to zoom, without eating memory)
+                ngReadPicture(path, 3200, this, [this, url, generation](const QImage &image, const QSize &) {
+                    if (!image.isNull() && isVisible() && m_item.url() == url && generation == m_previewGeneration) {
+                        m_fullPicture = true;
+                        m_image->setPixmap(QPixmap::fromImage(image), true);
+                    }
+                });
             });
         }
     }
 
-    DolphinView *m_view;
+    QPointer<DolphinView> m_view; // (it goes before the card when a tab is closed)
     KFileItem m_item;
     QRect m_rowRect;
     Kind m_kind = Other;
@@ -5435,17 +5462,30 @@ protected:
         // (the type shown was cached when the lightbox opened: navigating after the view is gone must not touch it)
         const QString mime = m_pictureMimes.value(item.url(), item.mimetype());
         m_image->stopMovie();
+        m_again = false;
         if (mime == QLatin1String("image/gif") || mime == QLatin1String("image/apng") || mime == QLatin1String("image/webp")) {
             m_image->setMovie(path);
         } else {
-            QImageReader reader(path);
-            reader.setAutoTransform(true);
-            const QImage image = reader.read();
-            m_image->setPixmap(QPixmap::fromImage(image));
-            m_caption->setText(image.isNull() ? item.text() : QStringLiteral("%1  ·  %2 × %3").arg(item.text()).arg(image.width()).arg(image.height()));
-            if (m_pictures.count() > 1) {
-                m_caption->setText(m_caption->text() + QStringLiteral("  ·  %1 / %2").arg(m_current + 1).arg(m_pictures.count()));
+            if (m_reading) {
+                m_again = true; // (one at a time: an arrow key held down goes through many)
+                return;
             }
+            m_reading = true;
+            // (8000: a larger one needs more memory than Qt gives a picture, and was not shown at all)
+            ngReadPicture(path, 8000, this, [this, item, number = m_current](const QImage &image, const QSize &size) {
+                m_reading = false;
+                if (number != m_current) {
+                    if (m_again) {
+                        load();
+                    }
+                    return;
+                }
+                m_image->setPixmap(QPixmap::fromImage(image));
+                m_caption->setText(image.isNull() ? item.text() : QStringLiteral("%1  ·  %2 × %3").arg(item.text()).arg(size.width()).arg(size.height()));
+                if (m_pictures.count() > 1) {
+                    m_caption->setText(m_caption->text() + QStringLiteral("  ·  %1 / %2").arg(m_current + 1).arg(m_pictures.count()));
+                }
+            });
             return;
         }
         m_caption->setText(item.text());
@@ -5509,6 +5549,8 @@ private:
     KFileItemList m_pictures;
     QHash<QUrl, QString> m_pictureMimes; // the display type of each picture, read while the view was alive
     int m_current = 0;
+    bool m_reading = false; // a picture is being read
+    bool m_again = false; // another one was asked for meanwhile
 };
 
 static void ngOpenLightbox(DolphinView *view, const KFileItem &item)
@@ -5569,9 +5611,22 @@ public:
         m_pins.clear();
         if (ngSetting("SIDEBAR_PINNED").toLower() != QLatin1String("hide") && m_part != 2) {
             const QStringList paths = NgPins::self()->paths();
+            const QSet<QString> slow = NgPins::self()->onSlowMounts();
             QMimeDatabase mimes;
             for (const QString &path : paths) {
                 const QFileInfo info(path);
+                if (slow.contains(path)) {
+                    // (not asked for: a server that does not answer would stop the window here. A name without an
+                    // extension is taken for a folder)
+                    const QMimeType byName = mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension);
+                    Pin pin;
+                    pin.path = path;
+                    pin.name = info.fileName();
+                    pin.isDir = byName.isDefault();
+                    pin.icon = pin.isDir ? QStringLiteral("folder") : byName.iconName();
+                    m_pins.append(pin);
+                    continue;
+                }
                 if (!info.exists()) {
                     continue;
                 }

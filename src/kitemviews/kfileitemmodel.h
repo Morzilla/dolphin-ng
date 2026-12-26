@@ -216,6 +216,7 @@ public:
     QString nameFilter() const;
 
     void setMimeTypeFilters(const QStringList &filters);
+    void setNgKindFilter(int kinds); // dolphin-ng: a bit for each NgKind::Category, 0 for all
     QStringList mimeTypeFilters() const;
 
     void setFilterMode(KFileItemModelFilter::FilterMode mode);

@@ -115,6 +115,7 @@ public:
             // deleting: the files being deleted, from the start
             m_label.insert(job, ngTr("Deleting", "Eliminazione"));
             const QPointer<KJob> guard(job);
+            const NgActivity::Batch batch; // (told for each of 10,000 files, the jobs button went through all of them each time)
             for (const QUrl &url : del->urls()) {
                 m_urls[job].insert(url);
                 NgActivity::self()->set(url, 0, m_label.value(job));
@@ -191,6 +192,7 @@ protected:
     void percent(KJob *job, unsigned long value) override
     {
         m_percent.insert(job, int(value));
+        const NgActivity::Batch batch;
         for (const QUrl &url : m_urls.value(job)) {
             NgActivity::self()->set(url, int(value), m_label.value(job));
         }
@@ -207,7 +209,8 @@ private:
         NgActivity::Done done;
         done.startedAt = m_started.take(job);
         done.endedAt = QDateTime::currentMSecsSinceEpoch();
-        done.stopped = job->error() != KJob::NoError;
+        done.stopped = job->error() == KJob::KilledJobError;
+        done.failed = job->error() != KJob::NoError && !done.stopped;
         QList<QUrl> sources;
         if (auto *copy = qobject_cast<KIO::CopyJob *>(job)) {
             sources = copy->srcUrls();
@@ -216,7 +219,7 @@ private:
             done.label = toTrash ? ngTr("To the trash", "Nel cestino") : copy->operationMode() == KIO::CopyJob::Move ? ngTr("Move", "Sposta") : ngTr("Copy", "Copia");
             if (!toTrash) {
                 QString folder = to.isLocalFile() ? to.toLocalFile() : to.toDisplayString();
-                if (folder.startsWith(QDir::homePath())) {
+                if (folder == QDir::homePath() || folder.startsWith(QDir::homePath() + QLatin1Char('/'))) {
                     folder = QStringLiteral("Home") + folder.mid(QDir::homePath().size());
                 }
                 done.results = {folder};
@@ -241,6 +244,7 @@ private:
     void forget(KJob *job)
     {
         m_started.remove(job);
+        const NgActivity::Batch batch;
         for (const QUrl &url : m_urls.value(job) + m_children.value(job)) {
             NgActivity::self()->clear(url);
         }
@@ -1019,6 +1023,11 @@ void DolphinView::setMimeTypeFilters(const QStringList &filters)
 QStringList DolphinView::mimeTypeFilters() const
 {
     return m_model->mimeTypeFilters();
+}
+
+void DolphinView::ngSetKindFilter(int kinds)
+{
+    m_model->setNgKindFilter(kinds);
 }
 
 void DolphinView::ngReapplyMimeTypeFilters()

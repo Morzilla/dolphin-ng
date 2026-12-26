@@ -2953,12 +2953,22 @@ void NgInfoView::editTags()
     if (m_item.isNull() || !m_item.isLocalFile()) {
         return;
     }
+    // (the panel can come to show another file while the name is being written, and the window can go: the tag is for the
+    // file it was asked on, with the tags that file had)
+    const QPointer<NgInfoView> self(this);
+    const QUrl url = m_item.url();
+    const QStringList tags = m_tagList;
     bool ok = false;
     const QString tag = QInputDialog::getText(this, ngTr("New tag", "Nuova etichetta"), ngTr("Tag:", "Etichetta:"), QLineEdit::Normal, QString(), &ok).trimmed();
-    if (!ok || tag.isEmpty() || m_tagList.contains(tag)) {
+    if (!self || !ok || tag.isEmpty() || tags.contains(tag)) {
         return;
     }
-    writeTags(m_tagList + QStringList{tag});
+    if (m_item.url() != url) {
+        KFileMetaData::UserMetaData(url.toLocalFile()).setTags(tags + QStringList{tag});
+        NgFacts::instance()->attributesChanged(url.toLocalFile());
+        return;
+    }
+    writeTags(tags + QStringList{tag});
 }
 
 void NgInfoView::writeTags(const QStringList &tags)

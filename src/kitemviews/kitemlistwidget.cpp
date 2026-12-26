@@ -53,7 +53,12 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <KFileMetaData/UserMetaData>
+#include <KFileUtils>
+#include <KMountPoint>
 #include <KRecentDocument>
+#include <QImageReader>
+#include <QLockFile>
+#include <QSaveFile>
 #include <QTimer>
 #include <QMimeDatabase>
 #include <QRegularExpression>
@@ -544,12 +549,75 @@ void NgPins::unpin(const QString &path)
     set(path, false);
 }
 
+// the network file systems: a server that does not answer stops whoever looks at a file of theirs
+static bool ngNetworkMount(const KMountPoint::Ptr &mount)
+{
+    static const QSet<QString> types{QStringLiteral("nfs"), QStringLiteral("nfs4"), QStringLiteral("cifs"), QStringLiteral("smb3"), QStringLiteral("smbfs"),
+                                     QStringLiteral("autofs"), QStringLiteral("davfs"), QStringLiteral("ceph"), QStringLiteral("9p"), QStringLiteral("fuse.sshfs"),
+                                     QStringLiteral("fuse.curlftpfs"), QStringLiteral("fuse.rclone"), QStringLiteral("fuse.davfs"), QStringLiteral("fuse.kio-fuse")};
+    return mount && types.contains(mount->mountType());
+}
+
+// the mount a path lies on, by its name alone (KMountPoint's findByPath() follows the links of the path: it asks the
+// very disk that may not answer)
+static KMountPoint::Ptr ngMountOf(const KMountPoint::List &mounts, const QString &path)
+{
+    KMountPoint::Ptr found;
+    for (const KMountPoint::Ptr &mount : mounts) {
+        const QString root = mount->mountPoint();
+        if ((root == QLatin1String("/") || path == root || path.startsWith(root + QLatin1Char('/'))) && (!found || root.size() >= found->mountPoint().size())) {
+            found = mount;
+        }
+    }
+    return found;
+}
+
+// whether a pinned path that is not there may come back: its disk is not mounted now
+static bool ngDiskIsAway(const KMountPoint::List &mounts, const KMountPoint::List &fstab, const QString &path)
+{
+    const KMountPoint::Ptr mount = ngMountOf(mounts, path);
+    for (const QLatin1String area : {QLatin1String("/run/media/"), QLatin1String("/media/"), QLatin1String("/mnt/")}) {
+        if (path.startsWith(area) && (!mount || !mount->mountPoint().startsWith(area.chopped(1)))) {
+            // (a plain folder made there by hand is not a disk: it is still there, with the other files)
+            const QDir folder = QFileInfo(path).dir();
+            return !folder.exists() || folder.isEmpty(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        }
+    }
+    // a disk of fstab that is mounted elsewhere, or not at all
+    const KMountPoint::Ptr usual = ngMountOf(fstab, path);
+    return usual && usual->mountPoint() != QLatin1String("/") && (!mount || mount->mountPoint().size() < usual->mountPoint().size());
+}
+
+QSet<QString> NgPins::onSlowMounts() const
+{
+    QSet<QString> slow;
+    if (m_paths.isEmpty()) {
+        return slow;
+    }
+    const KMountPoint::List mounts = KMountPoint::currentMountPoints();
+    for (const QString &path : m_paths) {
+        if (ngNetworkMount(ngMountOf(mounts, path))) {
+            slow.insert(path);
+        }
+    }
+    return slow;
+}
+
 void NgPins::prune()
 {
+    if (m_paths.isEmpty()) {
+        return;
+    }
+    const QSet<QString> slow = onSlowMounts();
+    const KMountPoint::List mounts = KMountPoint::currentMountPoints(), fstab = KMountPoint::possibleMountPoints();
     bool dropped = false;
     for (auto it = m_paths.begin(); it != m_paths.end();) {
-        const KFileMetaData::UserMetaData metadata(*it);
-        if (!QFileInfo::exists(*it) || !metadata.hasAttribute(QStringLiteral("ng.pinned"))) {
+        if (slow.contains(*it)) {
+            ++it;
+            continue;
+        }
+        const bool there = QFileInfo::exists(*it);
+        if (there ? !KFileMetaData::UserMetaData(*it).hasAttribute(QStringLiteral("ng.pinned")) : !ngDiskIsAway(mounts, fstab, *it)) {
             it = m_paths.erase(it);
             dropped = true;
         } else {
@@ -573,6 +641,16 @@ NgActivity::NgActivity()
     connect(&m_timer, &QTimer::timeout, this, &NgActivity::tick);
     m_sweep.setInterval(1000);
     connect(&m_sweep, &QTimer::timeout, this, &NgActivity::sweepFamilies);
+    if (QCoreApplication::instance()) {
+        // the work already started goes on without this Dolphin NG; what still waited is in nobody's list any more, and
+        // it was gone without a word
+        connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
+            for (const Waiting &job : std::as_const(m_queue)) {
+                notStarted(job, false);
+            }
+            m_queue.clear();
+        });
+    }
     QTimer::singleShot(0, this, &NgActivity::loadProcesses);
     // Every Dolphin NG sees the work of the others: each keeps its list in a file of the runtime directory, and reads
     // the others' again whenever one of them changes (a moment later: a file is written in more than one step)
@@ -662,6 +740,26 @@ void NgActivity::loadProcesses()
             }
             const qint64 pid = f.value(0).toLongLong();
             if (f.size() < 5 || pid <= 0 || ::kill(static_cast<pid_t>(pid), 0) != 0) {
+                if (!file.exists() && f.value(3).contains(QLatin1String("/dolphin-ng-progress-"))) {
+                    // (it ended after its Dolphin: nobody else takes its progress away, or says that it did not work)
+                    QFile progress(f.at(3));
+                    const QByteArray outcome = progress.open(QIODevice::ReadOnly) ? progress.read(16).trimmed() : QByteArray();
+                    if (outcome == "failed" || outcome == "stopped") {
+                        Done done;
+                        done.url = QUrl(f.at(1));
+                        done.label = f.at(2);
+                        while (done.label.endsWith(QChar(0x2026)) || done.label.endsWith(QLatin1Char('.'))) {
+                            done.label.chop(1);
+                        }
+                        done.startedAt = f.value(6).toLongLong();
+                        done.endedAt = QFileInfo(progress).lastModified().toMSecsSinceEpoch();
+                        done.failed = outcome == "failed";
+                        done.stopped = !done.failed;
+                        addToHistory(QStringLiteral("%1-%2").arg(pid).arg(done.startedAt / 1000), done);
+                    }
+                    progress.close();
+                    QFile::remove(f.at(3));
+                }
                 continue;
             }
             const QUrl url(f.at(1));
@@ -694,6 +792,29 @@ QString NgActivity::key(const QUrl &url)
     return url.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments).toString();
 }
 
+NgActivity::Batch::Batch()
+{
+    ++NgActivity::self()->m_batches;
+}
+
+NgActivity::Batch::~Batch()
+{
+    NgActivity *activity = NgActivity::self();
+    if (--activity->m_batches == 0 && activity->m_changedInBatch) {
+        activity->m_changedInBatch = false;
+        Q_EMIT activity->changed();
+    }
+}
+
+void NgActivity::tellChanged()
+{
+    if (m_batches > 0) {
+        m_changedInBatch = true;
+    } else {
+        Q_EMIT changed();
+    }
+}
+
 void NgActivity::set(const QUrl &url, int percent, const QString &text)
 {
     if (!url.isValid()) {
@@ -711,7 +832,7 @@ void NgActivity::set(const QUrl &url, int percent, const QString &text)
     if (!m_timer.isActive()) {
         m_timer.start();
     }
-    Q_EMIT changed();
+    tellChanged();
 }
 
 void NgActivity::clear(const QUrl &url)
@@ -723,7 +844,7 @@ void NgActivity::clear(const QUrl &url)
     }
     if (m_entries.remove(k)) {
         parentDone(k);
-        Q_EMIT changed();
+        tellChanged();
     }
 }
 
@@ -734,11 +855,13 @@ void NgActivity::watchForChildren(const QUrl &parent)
     }
 }
 
-void NgActivity::offerNewFile(const QUrl &url)
+void NgActivity::offerNewFile(const QUrl &url, const QDateTime &modified)
 {
     // a download seen arriving: a file made in the last minutes that says where it was downloaded from (browsers write
     // that when the download is complete). It goes to the history, once
-    if (url.isLocalFile()) {
+    // (the time the listing gave leaves out the old files without looking at them on the disk again: a folder just
+    // opened offers all it has)
+    if (url.isLocalFile() && (!modified.isValid() || modified.toMSecsSinceEpoch() > QDateTime::currentMSecsSinceEpoch() - 120000)) {
         const QFileInfo info(url.toLocalFile());
         const qint64 now = QDateTime::currentMSecsSinceEpoch(), made = info.lastModified().toMSecsSinceEpoch();
         if (info.isFile() && now - made < 120000 && now - made >= 0) {
@@ -1072,6 +1195,43 @@ static QString ngHistoryFile()
     return dir + QStringLiteral("/ng-history.tsv");
 }
 
+// one more line of the history, unless its id is there already (another Dolphin NG saw the same work end). A long
+// history loses its older half: it is read whole at each new line and at each look
+static bool ngWriteHistory(const QString &id, const QStringList &fields)
+{
+    constexpr qint64 kLongest = 1024 * 1024;
+    const QString path = ngHistoryFile();
+    QLockFile lock(path + QStringLiteral(".lock"));
+    lock.setStaleLockTime(5000);
+    lock.tryLock(1000); // (not had: written all the same)
+    QFile file(path);
+    QByteArray known;
+    if (file.open(QIODevice::ReadOnly)) {
+        known = file.readAll();
+        file.close();
+        const QByteArray mark = id.toUtf8() + '\t';
+        const QByteArray later = QByteArray("\n").append(mark);
+        if (known.startsWith(mark) || known.contains(later)) {
+            return false;
+        }
+    }
+    const QByteArray line = fields.join(QLatin1Char('\t')).toUtf8() + '\n';
+    if (known.size() > kLongest) {
+        QSaveFile shorter(path);
+        if (shorter.open(QIODevice::WriteOnly)) {
+            shorter.write(known.mid(known.indexOf('\n', known.size() / 2) + 1) + line);
+            return shorter.commit();
+        }
+    }
+    return file.open(QIODevice::WriteOnly | QIODevice::Append) && file.write(line) == line.size();
+}
+
+// how the work ended, in the history's fourth field
+static QString ngHistoryOutcome(bool stopped, bool failed)
+{
+    return failed ? QStringLiteral("2") : stopped ? QStringLiteral("1") : QStringLiteral("0");
+}
+
 void NgActivity::remember(const QString &k, qint64 pid)
 {
     // one line for each ended work: id, started, ended, stopped, label, url, results. Every Dolphin NG sees the work
@@ -1088,44 +1248,24 @@ void NgActivity::remember(const QString &k, qint64 pid)
         }
     }
     const QString id = QStringLiteral("%1-%2").arg(pid).arg(entry.startedAt / 1000);
-    QFile file(ngHistoryFile());
-    if (file.open(QIODevice::ReadOnly)) {
-        const QByteArray known = file.readAll();
-        file.close();
-        const QByteArray mark = id.toUtf8() + '\t';
-        const QByteArray later = QByteArray("\n").append(mark);
-        if (known.startsWith(mark) || known.contains(later)) {
-            return;
-        }
+    // (ng-job leaves how it went where the percentage was: this Dolphin NG started it detached and never hears its
+    // exit code)
+    QByteArray outcome;
+    if (QFile progress(m_progressFiles.value(k)); !progress.fileName().isEmpty() && progress.open(QIODevice::ReadOnly)) {
+        outcome = progress.read(16).trimmed();
     }
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
-        return;
-    }
-    const QStringList fields{id, QString::number(entry.startedAt), QString::number(QDateTime::currentMSecsSinceEpoch()), m_stopped.remove(k) ? QStringLiteral("1") : QStringLiteral("0"),
-                             label.simplified(), k, results.join(QLatin1Char('|'))};
-    file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
+    const bool stopped = m_stopped.remove(k) || outcome == "stopped";
+    ngWriteHistory(id, {id, QString::number(entry.startedAt), QString::number(QDateTime::currentMSecsSinceEpoch()), ngHistoryOutcome(stopped, !stopped && outcome == "failed"),
+                        label.simplified(), k, results.join(QLatin1Char('|'))});
 }
 
 void NgActivity::addToHistory(const QString &id, const Done &done)
 {
-    QFile file(ngHistoryFile());
-    const QByteArray mark = id.toUtf8() + '\t';
-    if (file.open(QIODevice::ReadOnly)) {
-        const QByteArray known = file.readAll();
-        file.close();
-        const QByteArray later = QByteArray("\n").append(mark);
-        if (known.startsWith(mark) || known.contains(later)) {
-            return;
-        }
+    // (no tab or new line from a translation: they part the fields; and no password of a server in a plain file)
+    if (ngWriteHistory(id, {id, QString::number(done.startedAt), QString::number(done.endedAt), ngHistoryOutcome(done.stopped, done.failed), done.label.simplified(),
+                            key(done.url.adjusted(QUrl::RemovePassword)), done.results.join(QLatin1Char('|')), done.where.toString(QUrl::RemovePassword)})) {
+        Q_EMIT changed();
     }
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
-        return;
-    }
-    const QStringList fields{id, QString::number(done.startedAt), QString::number(done.endedAt), done.stopped ? QStringLiteral("1") : QStringLiteral("0"), done.label.simplified() /* (no tab or new line from a translation: they part the fields) */, key(done.url),
-                             done.results.join(QLatin1Char('|')), done.where.toString()};
-    file.write(fields.join(QLatin1Char('\t')).toUtf8() + '\n');
-    file.close();
-    Q_EMIT changed();
 }
 
 QList<NgActivity::Done> NgActivity::history(int limit)
@@ -1152,6 +1292,7 @@ QList<NgActivity::Done> NgActivity::history(int limit)
                 done.startedAt = f.at(1).toLongLong();
                 done.endedAt = f.at(2).toLongLong();
                 done.stopped = f.at(3) == QLatin1String("1");
+                done.failed = f.at(3) == QLatin1String("2");
                 done.label = f.at(4);
                 done.url = QUrl(f.at(5));
                 done.results = f.at(6).split(QLatin1Char('|'), Qt::SkipEmptyParts);
@@ -1208,6 +1349,18 @@ bool NgActivity::start(const QUrl &url, const QString &label, const QString &pro
     return launch(job);
 }
 
+void NgActivity::notStarted(const Waiting &job, bool failed)
+{
+    static int count = 0;
+    Done done;
+    done.url = job.url;
+    done.label = job.label + (failed ? ngTr(" (could not start)", " (non avviata)") : ngTr(" (closed while it was in the queue)", " (chiuso mentre era in coda)"));
+    done.startedAt = done.endedAt = QDateTime::currentMSecsSinceEpoch();
+    done.failed = failed;
+    done.stopped = !failed;
+    addToHistory(QStringLiteral("no-%1-%2-%3").arg(QCoreApplication::applicationPid()).arg(done.endedAt).arg(++count), done);
+}
+
 void NgActivity::startWaiting()
 {
     // one at a time: the next when nothing is at work; switched back to parallel meanwhile: all that waits
@@ -1224,15 +1377,83 @@ void NgActivity::startWaiting()
         m_entries.remove(key(job.url)); // (its "queued" entry: the work starts with a fresh one)
         if (!launch(job)) {
             // (nobody waits for the answer any more: the history says it did not start)
-            Done failed;
-            failed.url = job.url;
-            failed.label = job.label + ngTr(" (could not start)", " (non avviata)");
-            failed.startedAt = failed.endedAt = QDateTime::currentMSecsSinceEpoch();
-            failed.stopped = true;
-            addToHistory(QStringLiteral("no-%1-%2").arg(QCoreApplication::applicationPid()).arg(failed.endedAt), failed);
+            notStarted(job, true);
             Q_EMIT changed();
         }
     }
+}
+
+// "To MP4" where ffmpeg comes without x264 (Fedora's own): with the H.264 encoder that is there, at a like quality.
+// It ended at once with an error, on every video
+static QStringList ngWithEncoder(const QString &program, QStringList arguments)
+{
+    const int at = arguments.indexOf(QLatin1String("libx264"));
+    if (program != QLatin1String("ffmpeg") || at < 0) {
+        return arguments;
+    }
+    static const QByteArray encoders = [] {
+        QProcess ask;
+        ask.start(QStringLiteral("ffmpeg"), {QStringLiteral("-hide_banner"), QStringLiteral("-encoders")}, QIODevice::ReadOnly);
+        return ask.waitForFinished(3000) ? ask.readAllStandardOutput() : QByteArray();
+    }();
+    if (!encoders.contains(" libx264 ") && encoders.contains(" libopenh264 ")) {
+        arguments[at] = QStringLiteral("libopenh264");
+        const int quality = arguments.indexOf(QLatin1String("-crf"));
+        if (quality >= 0 && quality + 1 < arguments.size()) {
+            // (it has no such setting, and makes 2 Mbit/s of any film, however large, unless the quantiser is held: 26 is
+            // the value it takes itself where nothing is asked)
+            arguments.remove(quality, 2);
+            for (const char *word : {"26", "-qmax", "26", "-qmin"}) {
+                arguments.insert(quality, QString::fromLatin1(word));
+            }
+        }
+    }
+    return arguments;
+}
+
+QStringList NgActivity::withFreeOutput(const QString &program, const QStringList &arguments, const QString &folder)
+{
+    // (the programs of the built-in actions, which are given the name to write last: some write over a file of that
+    // name, "report.pdf" lost the user's own "report.txt", some refuse and make nothing. The user's own actions run
+    // as "sh" and are left as they are written)
+    static const QStringList known{QStringLiteral("magick"), QStringLiteral("ffmpeg"), QStringLiteral("pdftotext"), QStringLiteral("pdftoppm"),
+                                   QStringLiteral("bsdtar")};
+    if (!known.contains(program) || arguments.isEmpty() || arguments.constLast().contains(QLatin1Char('/'))) {
+        return arguments;
+    }
+    const QDir dir(folder);
+    const bool pages = program == QLatin1String("pdftoppm"); // (it adds "-1.png", "-2.png"... to the name)
+    // (and so does magick, "-0.png", "-1.png"..., where the format made holds one picture and the file has several: an
+    // animation, a scan of many pages. Not known for a format that is not read here: taken for one that has them)
+    const bool several = pages || (program == QLatin1String("magick") && QImageReader(arguments.constFirst()).imageCount() != 1);
+    const auto taken = [&dir, pages, several](const QString &name) {
+        if (!pages) {
+            const QFileInfo info(dir.filePath(name));
+            if (info.exists() || info.isSymLink() || !several) {
+                return info.exists() || info.isSymLink();
+            }
+        }
+        const qsizetype point = pages ? -1 : name.lastIndexOf(QLatin1Char('.')), dot = point < 0 ? name.size() : point;
+        const QString start = name.left(dot) + QLatin1Char('-'), end = pages ? QStringLiteral(".png") : name.mid(dot);
+        const QStringList others = dir.entryList(QDir::Files | QDir::Hidden | QDir::System); // (System: links that lead nowhere)
+        return std::any_of(others.cbegin(), others.cend(), [&start, &end](const QString &other) {
+            const bool alike = other.size() > start.size() + end.size() && other.startsWith(start) && other.endsWith(end);
+            const QStringView number = alike ? QStringView(other).mid(start.size()).chopped(end.size()) : QStringView();
+            return !number.isEmpty() && std::all_of(number.cbegin(), number.cend(), [](QChar c) {
+                return c.isDigit();
+            });
+        });
+    };
+    QString name = arguments.constLast();
+    while (taken(name)) {
+        name = KFileUtils::makeSuggestedName(name);
+    }
+    QStringList free = arguments;
+    free.last() = QStringLiteral("./") + name; // (a name that begins with "-" or has a ":" is an option or an address to them)
+    if (program == QLatin1String("bsdtar")) {
+        dir.mkdir(name); // (it unpacks into a folder that is there, over what is in it: always one of its own)
+    }
+    return ngWithEncoder(program, free);
 }
 
 bool NgActivity::launch(const Waiting &job)
@@ -1243,6 +1464,7 @@ bool NgActivity::launch(const Waiting &job)
     static int count = 0;
     const QString progressFile = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
         + QStringLiteral("/dolphin-ng-progress-%1-%2").arg(QCoreApplication::applicationPid()).arg(++count);
+    const QStringList arguments = withFreeOutput(job.program, job.arguments, job.folder);
     QProcess process;
     // through ng-job, when there: Plasma shows the work (with its percentage and a stop button) in the notifications
     // and on the Dolphin NG icon, also after Dolphin NG is closed
@@ -1253,10 +1475,10 @@ bool NgActivity::launch(const Waiting &job)
     }();
     if (jobRunner.isEmpty()) {
         process.setProgram(job.program);
-        process.setArguments(job.arguments);
+        process.setArguments(arguments);
     } else {
         process.setProgram(jobRunner);
-        process.setArguments(QStringList{QStringLiteral("--title"), job.label, QStringLiteral("--file"), job.url.toLocalFile(), QStringLiteral("--"), job.program} + job.arguments);
+        process.setArguments(QStringList{QStringLiteral("--title"), job.label, QStringLiteral("--file"), job.url.toLocalFile(), QStringLiteral("--"), job.program} + arguments);
     }
     process.setWorkingDirectory(job.folder);
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -1827,7 +2049,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
             extract.arguments = {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), localPath};
         } else {
             extract.program = QStringLiteral("bsdtar");
-            extract.arguments = {QStringLiteral("-xf"), localPath, QStringLiteral("--one-top-level=%1").arg(base)};
+            extract.arguments = {QStringLiteral("-xf"), localPath, QStringLiteral("-C"), base};
         }
         archiveActions.append(extract);
     }
