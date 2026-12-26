@@ -1003,6 +1003,8 @@ void DolphinMainWindowTest::testGoActions()
     QCOMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 0); // There was no action in this view yet that would warrant a selection.
     QCOMPARE(currentItemUrl(), QUrl(QDir::cleanPath(testDir->url().toString() + "/b/b-1"))); // The first item in the view should have keyboard focus.
 
+    // dolphin-ng: each folder keeps a view of its own, and with icons side by side there is nothing below the first one.
+    m_mainWindow->actionCollection()->action(QStringLiteral("compact"))->trigger();
     // Press the 'Down' key in the child folder.
     QTest::keyClick(m_mainWindow->activeViewContainer()->view()->m_container, Qt::Key::Key_Down, Qt::NoModifier);
     // The second item in the view should have keyboard focus and be selected.
@@ -1028,6 +1030,9 @@ void DolphinMainWindowTest::testGoActions()
     QCOMPARE(m_mainWindow->activeViewContainer()->url(), parentDirUrl);
     QVERIFY(m_mainWindow->isUrlOpen(parentDirUrl.toString()));
 
+    m_mainWindow->m_activeViewContainer->view()->selectAll();
+    QCOMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 3);
+
     // Close current tab and see if the "go" actions are correctly disabled in the remaining tab that was never active until now and shows the "b" dir
     m_mainWindow->actionCollection()->action(KStandardAction::name(KStandardAction::Close))->trigger(); // Close current tab
     QVERIFY(m_mainWindow->m_tabWidget->count() == 1);
@@ -1036,6 +1041,20 @@ void DolphinMainWindowTest::testGoActions()
     QVERIFY(!m_mainWindow->actionCollection()->action(KStandardAction::name(KStandardAction::Back))->isEnabled());
     QVERIFY(!m_mainWindow->actionCollection()->action(KStandardAction::name(KStandardAction::Forward))->isEnabled());
     QVERIFY(m_mainWindow->actionCollection()->action(QStringLiteral("undo_close_tab"))->isEnabled());
+
+    // dolphin-ng: the closed tab comes back without the selection it had (RESTORE_SELECTION is off)
+    m_mainWindow->actionCollection()->action(QStringLiteral("undo_close_tab"))->trigger();
+    QTRY_COMPARE(m_mainWindow->m_tabWidget->count(), 2);
+    QTRY_COMPARE(m_mainWindow->activeViewContainer()->url(), parentDirUrl);
+    QTRY_COMPARE(m_mainWindow->m_activeViewContainer->view()->itemsCount(), 3);
+    QTest::qWait(300);
+    QCOMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 0);
+
+    // Reloading keeps what is selected.
+    m_mainWindow->m_activeViewContainer->view()->selectAll();
+    QCOMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 3);
+    m_mainWindow->m_activeViewContainer->view()->reload();
+    QTRY_COMPARE(m_mainWindow->m_activeViewContainer->view()->selectedItems().count(), 3);
 }
 
 void DolphinMainWindowTest::testOpenFiles()

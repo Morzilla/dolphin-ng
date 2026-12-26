@@ -381,6 +381,11 @@ public:
     void restoreState(QDataStream &stream);
 
     /**
+     * dolphin-ng: after restoreState(), leaves out the files that were selected
+     */
+    void forgetRestoredSelection();
+
+    /**
      * Saves the view state (current item, contents position, details view expansion state)
      */
     void saveState(QDataStream &stream);
