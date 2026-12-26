@@ -93,6 +93,7 @@ private:
     void writeTags(const QStringList &tags);
     void restyle();
     void layoutActions();
+    void layoutTexts();
     void updateOverlay();
     void updatePinTip();
     void renderSharper(int side);
@@ -114,6 +115,7 @@ private:
     NgInfoHero *m_hero = nullptr;
     MediaWidget *m_media = nullptr;
     QLabel *m_name = nullptr;
+    QString m_nameText, m_originText, m_whoText; // (whole: the labels have break points in them)
     QToolButton *m_copyName = nullptr;
     QLabel *m_kind = nullptr;
     QLabel *m_size = nullptr;
@@ -136,6 +138,7 @@ private:
     QToolButton *m_madeButton = nullptr; // where the file comes from (a quick action made it): a card under the preview
     QString m_madeFrom; // that file's path
     QLabel *m_lastArrow = nullptr; // its arrow (a file)
+    QString m_lastName, m_lastAgo;
     QToolButton *m_lastOpen = nullptr; // "Open" (a folder) // a folder's "Changed last": a card that selects the item
     QWidget *m_stars = nullptr;
     QList<QToolButton *> m_starButtons;

@@ -17,6 +17,12 @@ ecm_add_test(ngkindtest.cpp
 TEST_NAME ngkindtest
 LINK_LIBRARIES dolphinprivate Qt6::Test)
 
+# NgActivityTest (the quick actions' results, the history of the jobs, the pinned files)
+ecm_add_test(ngactivitytest.cpp
+TEST_NAME ngactivitytest
+LINK_LIBRARIES dolphinprivate KF6::FileMetaData Qt6::Test)
+target_compile_definitions(ngactivitytest PRIVATE NG_JOB_FOLDER="${CMAKE_SOURCE_DIR}/ng")
+
 # KItemRangeTest
 ecm_add_test(kitemrangetest.cpp LINK_LIBRARIES dolphinprivate Qt6::Test)
 

@@ -14,6 +14,7 @@
 
 #include <QBitArray>
 #include <QColor>
+#include <QDateTime>
 #include <QPalette>
 #include <QGraphicsWidget>
 #include <QStyle>
@@ -132,8 +133,10 @@ public:
     void set(const QString &path, bool pinned);
     /** unpins for good: takes the attribute off the file and forgets it */
     void unpin(const QString &path);
-    /** forgets what no longer exists or is no longer pinned */
+    /** forgets what no longer exists or is no longer pinned (not what lies on a disk that is not there now) */
     void prune();
+    /** the pinned paths on a network mount: not to be looked at from the thread that draws the window */
+    QSet<QString> onSlowMounts() const;
 
 Q_SIGNALS:
     void changed();
@@ -156,6 +159,15 @@ public:
     static NgActivity *self();
     void set(const QUrl &url, int percent, const QString &text);
     void clear(const QUrl &url);
+    /** while one of these lives changed() waits, and is told once at the end: for a job that marks thousands of files */
+    class DOLPHIN_EXPORT Batch
+    {
+    public:
+        Batch();
+        ~Batch();
+        Batch(const Batch &) = delete;
+        Batch &operator=(const Batch &) = delete;
+    };
     bool contains(const QUrl &url) const;
     Entry entry(const QUrl &url) const;
     bool isEmpty() const;
@@ -171,10 +183,11 @@ public:
     /** files that appear in \a parent's folder, named like it, while it is busy are tied to it */
     void watchForChildren(const QUrl &parent);
     /** told by the model about every file that appears: ties it to a watched parent, if it is one of its children */
-    void offerNewFile(const QUrl &url);
+    void offerNewFile(const QUrl &url, const QDateTime &modified = QDateTime());
     /** a file that has just appeared: to the desktop's recent files (a few at a time, never a bulk copy) */
     void offerRecent(const QUrl &url);
-    void link(const QUrl &parent, const QUrl &child);
+    /** (\a action: what made it, when the work on \a parent is over already) */
+    void link(const QUrl &parent, const QUrl &child, const QString &action = QString());
     /** the parent of \a child, or an empty URL */
     QUrl parentOf(const QUrl &child) const;
     /** the family \a url belongs to (its parent's key, or its own if it has children), or empty */
@@ -222,10 +235,16 @@ public:
         qint64 startedAt = 0;
         qint64 endedAt = 0;
         bool stopped = false;
+        bool failed = false; // it ended by itself, with an error
+        bool unknown = false; // it ended, and nothing says how (what ran it was killed): not told as done
     };
     /** the quick actions that ended, the last first (kept in the application's data directory) */
     static QList<Done> history(int limit = 200);
     static void clearHistory();
+    /** @p arguments of a built-in action with the name of what it makes, the last of them, marked as such for ng-job
+     *  ("{output}/report.txt"): it is made apart and gets a name nobody has ("report (1).txt") when it is whole, so
+     *  what is there is never written over. (And ffmpeg is given an encoder it has) */
+    static QStringList withOwnOutput(const QString &program, const QStringList &arguments);
     /** one more line of the history, for work that is not a quick action (a copy, a move, a download seen
      *  arriving); \a id keeps it to one line when more than one Dolphin NG sees it */
     void addToHistory(const QString &id, const Done &done);
@@ -247,10 +266,26 @@ private:
     QSet<QString> m_stopped; // stopped by the user: said so in the history
     bool launch(const Waiting &job);
     void startWaiting();
+    void notStarted(const Waiting &job, bool failed); // said in the history
     void processEnded(const QString &k, qint64 pid);
-    void remember(const QString &k, qint64 pid);
+    bool remember(const QString &k, qint64 pid);
+    // what the history could not take yet (it was in use, the disk was full): tried again, and what ng-job left of it is
+    // kept meanwhile
+    struct Untold {
+        QStringList fields; // its line of the history
+        QString left; // its line in the list of the work going on, for a later Dolphin NG (a quick action's only)
+        QString progressFile;
+    };
+    QList<Untold> m_untold;
+    bool m_orphansUntold = false; // … and of a Dolphin NG that is gone, in its own list
+    void tellAgain();
+    void tellLater();
+    QTimer m_later;
     static QString key(const QUrl &url);
     void tick();
+    void tellChanged(); // changed(), or later (see Batch)
+    int m_batches = 0;
+    bool m_changedInBatch = false;
     QHash<QString, Entry> m_entries;
     QHash<QString, qint64> m_pids;
     QHash<QString, QString> m_progressFiles;

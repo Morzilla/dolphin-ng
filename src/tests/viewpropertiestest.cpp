@@ -591,7 +591,7 @@ void ViewPropertiesTest::testRestoreViewProps()
     // First visit: customize the view mode to DetailsView
     {
         ViewProperties props(testDirUrl);
-        QCOMPARE(props.viewMode(), DolphinView::IconsView); // default
+        QCOMPARE(props.viewMode(), DolphinView::CardsView); // default (dolphin-ng: the cards)
         props.setViewMode(DolphinView::DetailsView);
     }
     {
@@ -603,7 +603,7 @@ void ViewPropertiesTest::testRestoreViewProps()
         ViewProperties props(testDirUrl);
         props.restoreToDefaults();
         QVERIFY(props.isDefaults());
-        QCOMPARE(props.viewMode(), DolphinView::IconsView);
+        QCOMPARE(props.viewMode(), DolphinView::CardsView);
     }
 }
 

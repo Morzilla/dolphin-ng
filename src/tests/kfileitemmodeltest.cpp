@@ -16,6 +16,7 @@
 #include <KIO/SimpleJob>
 
 #include "kitemviews/kfileitemmodel.h"
+#include "kitemviews/kitemlistwidget.h" // dolphin-ng: NgKind
 #include "testdir.h"
 
 void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QString &msg)
@@ -102,6 +103,8 @@ private Q_SLOTS:
     // dolphin-ng: the content MIME type is display-only (the KFileItem keeps the type the name gives)
     void testNgDisplayMimeType();
     void testNgDisplayMimeFilterReclassification();
+    void testNgKindFilter();
+    void testNgRefreshSortsAtOnce();
 
 private:
     [[nodiscard]] QStringList itemsInModel() const;
@@ -3053,6 +3056,66 @@ void KFileItemModelTest::testNgDisplayMimeFilterReclassification()
     QCOMPARE(m_model->count(), 1);
     m_model->setMimeTypeFilters({});
     QCOMPARE(m_model->count(), 1);
+    QVERIFY(m_model->isConsistent());
+}
+
+// dolphin-ng: the filters of the bar take the files of a kind as they were counted: a .conf and a .txt are both
+// "text/plain", and only one of them is a document; and a file of a type not met before is taken as well
+void KFileItemModelTest::testNgKindFilter()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    QVERIFY(itemsInsertedSpy.isValid());
+    m_testDir->createFile("letter.txt", "Dear all\n");
+    m_testDir->createFile("server.conf", "port = 1\n");
+    m_testDir->createDir("folder");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(m_model->count(), 3);
+
+    const int documents = 1 << int(NgKind::Document), folders = 1 << int(NgKind::Folder);
+    m_model->setNgKindFilter(documents);
+    QCOMPARE(itemsInModel(), QStringList() << "letter.txt");
+    m_model->setNgKindFilter(folders);
+    QCOMPARE(itemsInModel(), QStringList() << "folder");
+    m_model->setNgKindFilter(~folders);
+    QCOMPARE(m_model->count(), 2);
+    m_model->setNgKindFilter(documents);
+
+    // a document of another type arrives while the filter is on
+    itemsInsertedSpy.clear();
+    m_testDir->createFile("paper.pdf", "%PDF-1.4\n");
+    m_testDir->createFile("table.csv", "a,b\n");
+    m_model->m_dirLister->updateDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(itemsInModel(), QStringList() << "letter.txt" << "paper.pdf");
+
+    // a file whose contents say it is something else leaves the filter
+    QVERIFY(m_model->ngSetContentMimeType(0, QStringLiteral("image/png")));
+    QTRY_COMPARE(itemsInModel(), QStringList() << "paper.pdf");
+
+    m_model->setNgKindFilter(0);
+    QCOMPARE(m_model->count(), 5);
+    QVERIFY(m_model->isConsistent());
+}
+
+// dolphin-ng: the list of what happened lately is refreshed with a line kept in its place: the others are in order when
+// that is measured, not a moment later
+void KFileItemModelTest::testNgRefreshSortsAtOnce()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    m_model->setSortRole("size");
+    m_testDir->createFile("a.txt", "A");
+    m_testDir->createFile("b.txt", "BB");
+    m_testDir->createFile("c.txt", "CCC");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+    QCOMPARE(itemsInModel(), QStringList() << "a.txt" << "b.txt" << "c.txt");
+
+    m_testDir->createFile("a.txt", "AAAAAAAA");
+    const KFileItem before = m_model->fileItem(0);
+    KFileItem after(before.url());
+    m_model->ngRefreshItems({{before, after}});
+    QCOMPARE(itemsInModel(), QStringList() << "b.txt" << "c.txt" << "a.txt");
     QVERIFY(m_model->isConsistent());
 }
 

@@ -75,6 +75,15 @@ public:
     QStringList excludeMimeTypes() const;
 
     /**
+     * dolphin-ng: only the items of these kinds (a bit for each NgKind::Category, 0 for all of them), told as the
+     * badge of the item tells its kind: from the name and the type together, so that a list of types is not enough.
+     */
+    void setNgKinds(int kinds);
+    int ngKinds() const;
+    /** dolphin-ng: whether a filter that looks at the item's type is set */
+    bool ngLooksAtType() const;
+
+    /**
      * @return True if either the pattern or mimetype filters has been set.
      */
     bool hasSetFilters() const;
@@ -110,5 +119,6 @@ private:
     QString m_pattern; // Property set by setPattern().
     QStringList m_mimeTypes; // Property set by setMimeTypes()
     QStringList m_excludeMimeTypes; // Property set by setExcludeMimeTypes()
+    int m_ngKinds = 0; // dolphin-ng: Property set by setNgKinds()
 };
 #endif

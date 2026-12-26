@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "ngrecentview.h"
+#include "ngrecentwatch.h"
 
 #include "kitemviews/kitemlistwidget.h"
 
@@ -11,11 +12,11 @@
 #include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
 #include <KIO/PreviewJob>
-#include <KIO/StatJob>
 
 #include <QApplication>
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QCursor>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -140,32 +141,21 @@ static QIcon ngTypeIcon(bool folder, const QString &name)
 
 NgRecentView::NgRecentView(QWidget *parent)
     : QAbstractScrollArea(parent)
-    , m_refresh(new QTimer(this))
 {
     setFrameShape(QFrame::NoFrame);
     viewport()->setAutoFillBackground(false);
     viewport()->setMouseTracking(true);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    // asked every few seconds what the list holds (a few figures), and listed again only when that changed
-    m_refresh->setInterval(10000);
-    connect(m_refresh, &QTimer::timeout, this, [this] {
-        if (!isVisible() || !window()->isActiveWindow() || m_loading || !m_url.isValid()) {
-            return;
-        }
-        const QUrl url = listUrl();
-        KIO::StatJob *job = KIO::stat(url, KIO::HideProgressInfo);
-        connect(job, &KJob::result, this, [this, job, url] {
-            if (job->error() || url != listUrl()) {
-                return;
-            }
-            const QString stamp = job->statResult().stringValue(KIO::UDSEntry::UDS_EXTRA + 15);
-            if (!m_stamp.isEmpty() && stamp != m_stamp) {
-                reload();
-            }
-            m_stamp = stamp;
+    // The list itself is asked for and compared with the one on show: what makes it is the work, and that is the same
+    // for the few figures ng-recent sums it up in, which say nothing of what happened before they were first asked for
+    m_watch = new NgRecentWatch(
+        this,
+        [this] {
+            return m_url.isValid();
+        },
+        [this] {
+            reload();
         });
-    });
-    m_refresh->start();
 }
 
 QUrl NgRecentView::url() const
@@ -175,14 +165,15 @@ QUrl NgRecentView::url() const
 
 void NgRecentView::setUrl(const QUrl &url)
 {
-    if (url == m_url && !m_entries.isEmpty()) {
+    if (url == m_url) {
+        lookAgain(); // (back to the list, or its place clicked: it stays as it was left, with what is new)
         return;
     }
     m_url = url;
     if (!m_whoChosen) {
         m_who = whoOf(url); // (nobody chose whose changes to show: the address asked for says it)
     }
-    m_stamp.clear();
+    m_shown = false;
     m_selected.clear();
     verticalScrollBar()->setValue(0);
     reload();
@@ -190,8 +181,13 @@ void NgRecentView::setUrl(const QUrl &url)
 
 void NgRecentView::refresh()
 {
-    m_stamp.clear();
-    reload();
+    reload(true);
+    m_watch->front(); // (ng-recent may have answered with the list of a moment ago: once more after that)
+}
+
+void NgRecentView::lookAgain()
+{
+    m_watch->front();
 }
 
 bool NgRecentView::isOpen(const QString &id) const
@@ -237,7 +233,7 @@ void NgRecentView::setFilters(int events, int kinds, int who)
     m_who = who;
     verticalScrollBar()->setValue(0);
     if (again) {
-        m_stamp.clear();
+        m_shown = false;
         if (m_url.isValid()) {
             reload();
         }
@@ -274,6 +270,7 @@ void NgRecentView::applyKinds()
         }
     }
     m_hover = -1;
+    m_buttons.clear(); // (by number of entry: none until they are drawn again)
     // (the files of every operation are read once, open or not: the filter by kind and the numbers of each kind
     // need them all)
     for (Entry &entry : m_entries) {
@@ -318,12 +315,43 @@ static void readEntries(const KIO::UDSEntryList &list, QList<int> *hues, const s
     }
 }
 
-void NgRecentView::reload()
+bool NgRecentView::same(const QList<Entry> &a, const QList<Entry> &b)
 {
-    if (m_loading || !m_url.isValid()) {
+    return std::equal(a.cbegin(), a.cend(), b.cbegin(), b.cend(), [](const Entry &x, const Entry &y) {
+        return x.path == y.path && x.url == y.url && x.when == y.when && x.size == y.size && x.hue == y.hue && x.count == y.count && x.made == y.made && x.what == y.what && x.name == y.name
+            && x.folder == y.folder;
+    });
+}
+
+void NgRecentView::forgetOldPictures(const QList<Entry> &before, const QList<Entry> &now)
+{
+    // a file that changed gets its picture anew; the old one stays until the new one is there
+    QHash<QString, std::pair<qint64, qint64>> known;
+    for (const Entry &entry : before) {
+        known.insert(entry.path, {entry.when, entry.size});
+    }
+    for (const Entry &entry : now) {
+        const auto it = known.constFind(entry.path);
+        if (it != known.cend() && *it != std::pair(entry.when, entry.size)) {
+            m_previewAsked.remove(entry.path);
+        }
+    }
+}
+
+void NgRecentView::reload(bool everything)
+{
+    if (!m_url.isValid()) {
+        return;
+    }
+    if (m_loading) {
+        m_again = true;
+        m_everything |= everything;
         return;
     }
     m_loading = true;
+    m_again = false;
+    m_everything = everything;
+    m_watch->started();
     auto fresh = std::make_shared<QList<Entry>>();
     // (what was only opened is not in the list unless asked for: ng-recent adds it with "opened=1")
     QUrl asked = listUrl();
@@ -358,11 +386,16 @@ void NgRecentView::reload()
     });
     connect(job, &KJob::result, this, [this, job, fresh, url, filter] {
         m_loading = false;
-        if (url != m_url || filter != (m_events | (m_who << 8))) {
-            reload();
+        m_watch->ended();
+        if (m_again || url != m_url || filter != (m_events | (m_who << 8))) {
+            reload(m_everything);
             return;
         }
         if (job->error()) {
+            if (!m_shown) {
+                m_shown = true;
+                viewport()->update();
+            }
             return;
         }
         // the hues: 0 new, 1 added, 2 modified, 3 downloaded, 4 made by an action, 5 opened, 7 on its own
@@ -377,8 +410,27 @@ void NgRecentView::reload()
         std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
             return a.when > b.when;
         });
-        m_listed = *fresh;
-        m_members.clear(); // (the operations may hold other files now: read again)
+        const bool unchanged = m_shown && m_laidOut == QDate::currentDate() && same(*fresh, m_listed);
+        if (unchanged && !m_everything) {
+            return; // (nothing is drawn again)
+        }
+        if (!unchanged) {
+            m_changed = true;
+            forgetOldPictures(m_listed, *fresh);
+            m_listed = *fresh;
+        }
+        // (the operations may hold other files now: read again. Of a list on show the ones known stay meanwhile)
+        if (!m_shown) {
+            m_members.clear();
+        } else {
+            QSet<QString> operations;
+            for (const Entry &entry : std::as_const(m_listed)) {
+                operations.insert(entry.id);
+            }
+            m_members.removeIf([&operations](const auto &it) {
+                return !operations.contains(it.key());
+            });
+        }
         m_membersAsked.clear();
         ++m_generation;
         // the files of every operation are read before the list is shown: shown at once, the list was laid out
@@ -392,8 +444,7 @@ void NgRecentView::reload()
         }
         if (m_childrenPending == 0) {
             m_settling = false;
-            applyKinds();
-            Q_EMIT contentChanged();
+            showFresh();
             return;
         }
         m_settling = true;
@@ -401,11 +452,82 @@ void NgRecentView::reload()
         QTimer::singleShot(1500, this, [this, generation] {
             if (generation == m_generation && m_settling) {
                 m_settling = false;
-                applyKinds();
-                Q_EMIT contentChanged();
+                showFresh();
             }
         });
     });
+}
+
+QString NgRecentView::keyOf(const Row &row) const
+{
+    const Entry *entry = entryOf(row);
+    if (!entry || row.type == Row::Day || row.type == Row::Banner) {
+        return QString();
+    }
+    // (with the times: what changed again goes to the top, and what is read does not go there with it)
+    const Entry &owner = m_entries.at(row.entry);
+    return QStringList{QString::number(row.type), owner.id, QString::number(owner.when), entry->path, QString::number(entry->when)}.join(QLatin1Char('\n'));
+}
+
+void NgRecentView::showFresh()
+{
+    if (!m_changed) {
+        return;
+    }
+    const bool first = !m_shown;
+    if (!first
+        && (NgRecentWatch::busy() || (m_glide && m_glide->state() == QAbstractAnimation::Running)
+            || (m_press.isValid() && m_press.elapsed() < QApplication::doubleClickInterval()))) {
+        // (a line must not move from under a click, a drag or an open menu)
+        if (!m_waiting) {
+            m_waiting = true;
+            QTimer::singleShot(300, this, [this] {
+                m_waiting = false;
+                showFresh();
+            });
+        }
+        return;
+    }
+    m_changed = false;
+    m_shown = true;
+    // What is being read stays where it is when lines come in above it: the first line in sight that is still there
+    // keeps its place. At the very top the list stays at the top, and shows what is new
+    QScrollBar *bar = verticalScrollBar();
+    const int before = bar->value();
+    QList<std::pair<QString, int>> read;
+    if (before > 0) {
+        for (const Row &row : std::as_const(m_rows)) {
+            if (row.rect.bottom() > before && row.rect.top() < before + viewport()->height()) {
+                if (const QString key = keyOf(row); !key.isEmpty()) {
+                    read.append({key, row.rect.top() - before});
+                }
+            }
+        }
+    }
+    applyKinds();
+    if (before > 0) {
+        QHash<QString, int> places;
+        for (const Row &row : std::as_const(m_rows)) {
+            if (const QString key = keyOf(row); !key.isEmpty()) {
+                places.insert(key, row.rect.top());
+            }
+        }
+        int target = before;
+        for (const auto &[key, offset] : std::as_const(read)) {
+            if (const auto place = places.constFind(key); place != places.cend()) {
+                target = qMax(1, *place - offset);
+                break;
+            }
+        }
+        bar->setValue(target);
+    }
+    if (viewport()->underMouse()) {
+        m_hover = rowAt(viewport()->mapFromGlobal(QCursor::pos()));
+    }
+    Q_EMIT contentChanged();
+    if (!first) {
+        Q_EMIT listUpdated();
+    }
 }
 
 void NgRecentView::loadChildren(const QString &id, const QUrl &url)
@@ -436,7 +558,7 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
             fresh->append(e);
         });
     });
-    connect(job, &KJob::result, this, [this, fresh, id, generation] {
+    connect(job, &KJob::result, this, [this, job, fresh, id, generation] {
         if (generation != m_generation || !m_membersAsked.contains(id)) {
             return; // (the list was read again meanwhile: asked anew)
         }
@@ -444,13 +566,17 @@ void NgRecentView::loadChildren(const QString &id, const QUrl &url)
         std::stable_sort(fresh->begin(), fresh->end(), [](const Entry &a, const Entry &b) {
             return a.name.localeAwareCompare(b.name) < 0;
         });
-        m_members.insert(id, *fresh);
+        const auto known = m_members.constFind(id);
+        if (known == m_members.cend() || (!job->error() && !same(*known, *fresh))) {
+            m_changed = true;
+            forgetOldPictures(m_members.value(id), *fresh);
+            m_members.insert(id, *fresh);
+        }
         if (m_settling && m_childrenPending > 0) {
             return; // (a fresh list: shown once all its operations are in)
         }
         m_settling = false;
-        applyKinds();
-        Q_EMIT contentChanged();
+        showFresh();
     });
 }
 
@@ -515,6 +641,8 @@ void NgRecentView::requestPreviews(const QList<Entry> &entries)
 void NgRecentView::layoutRows()
 {
     m_rows.clear();
+    m_buttons.clear();
+    m_laidOut = QDate::currentDate();
     m_hover = -1; // (rows by number: none is under the pointer until it moves)
     m_hoverButton = -1;
     const QFontMetrics metrics(font());
@@ -840,7 +968,7 @@ void NgRecentView::paintEvent(QPaintEvent *)
     if (m_rows.isEmpty()) { // (no entries, or only operations none of whose files is of the kinds asked for)
         painter.setPen(faded(pal.color(QPalette::Text), 0.6));
         painter.drawText(QRect(0, offset, viewport()->width(), viewport()->height()), Qt::AlignCenter,
-                         m_loading ? ngTr("Reading what happened lately…", "Lettura di ciò che è successo di recente…")
+                         !m_shown ? ngTr("Reading what happened lately…", "Lettura di ciò che è successo di recente…")
                              : m_events == 0 && m_kinds == 0 ? ngTr("Nothing happened lately", "Non è successo nulla di recente")
                                              : ngTr("Nothing of this kind lately", "Niente di questo tipo di recente"));
         return;
@@ -1069,9 +1197,11 @@ void NgRecentView::wheelEvent(QWheelEvent *event)
 
 void NgRecentView::mousePressEvent(QMouseEvent *event)
 {
+    Q_EMIT pressed();
     if (event->button() != Qt::LeftButton) {
         return;
     }
+    m_press.start();
     const QPoint at = event->pos() + QPoint(0, verticalScrollBar()->value());
     for (const Button &button : std::as_const(m_buttons)) {
         if (button.rect.contains(at)) {
@@ -1136,7 +1266,9 @@ void NgRecentView::leaveOut(const QString &line)
         file.write((QLatin1Char('\n') + line + QLatin1Char('\n')).toUtf8());
         file.close();
     }
-    QTimer::singleShot(3500, this, &NgRecentView::reload); // (the service reads the file again, and ng-recent keeps its list for three seconds)
+    QTimer::singleShot(3500, this, [this] {
+        reload();
+    }); // (the service reads the file again, and ng-recent keeps its list for three seconds)
 }
 
 void NgRecentView::contextMenuEvent(QContextMenuEvent *event)

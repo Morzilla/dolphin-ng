@@ -8,6 +8,7 @@
 
 #include "kitemviews/kitemlistwidget.h"
 #include "views/ngrecentview.h"
+#include "views/ngrecentwatch.h"
 
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/ListJob>
@@ -28,6 +29,7 @@
 #include <QPainterPath>
 #include <QScrollBar>
 #include <QSet>
+#include <QTimer>
 
 namespace
 {
@@ -77,15 +79,36 @@ NgRecentOverview::NgRecentOverview(QWidget *parent)
     const QDate today = QDate::currentDate();
     m_month = QDate(today.year(), today.month(), 1);
     m_selected = today;
+    // (three times calmer than the list: these are figures of whole days)
+    m_watch = new NgRecentWatch(
+        this,
+        [this] {
+            return !listView();
+        },
+        [this] {
+            refresh();
+        },
+        30000);
 }
 
 void NgRecentOverview::refresh()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (now - m_asked < 5000 || m_pending > 0) {
+        // (not forgotten: what changed since the last answer is asked for when it is due)
+        if (!m_askAgain) {
+            m_askAgain = true;
+            QTimer::singleShot(int(qBound(qint64(500), 5000 - (now - m_asked), qint64(5000))), this, [this] {
+                m_askAgain = false;
+                if (isVisible()) {
+                    refresh();
+                }
+            });
+        }
         return;
     }
     m_asked = now;
+    m_watch->started();
     // two sources, put together when both have answered: the service knows every file it saw change, but only since
     // it runs; the list also has what the dates of the files tell, further back
     m_pending = 4;
@@ -143,12 +166,12 @@ void NgRecentOverview::askService()
         const QDBusPendingReply<QVariantMap> reply = *days;
         m_countsFromService = !reply.isError();
         if (m_countsFromService) {
-            m_days.clear();
+            m_serviceDays.clear();
             const QVariantMap counts = reply.value();
             for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
                 const QDate date = QDate::fromString(it.key(), Qt::ISODate);
                 if (date.isValid()) {
-                    m_days.insert(date, it.value().toUInt());
+                    m_serviceDays.insert(date, it.value().toUInt());
                 }
             }
         }
@@ -245,6 +268,11 @@ void NgRecentOverview::takeDaysFromList()
                 takeDaysFromList();
                 viewport()->update();
             });
+            connect(view, &NgRecentView::listUpdated, this, [this] {
+                if (isVisible()) {
+                    refresh();
+                }
+            });
         }
     }
     if (view) {
@@ -254,7 +282,10 @@ void NgRecentOverview::takeDaysFromList()
 
 void NgRecentOverview::digest()
 {
-    if (!m_countsFromService) {
+    m_watch->ended();
+    if (m_countsFromService) {
+        m_days = m_serviceDays;
+    } else {
         // (no service, or one of before the days were counted: the days of what it told, as far as that goes)
         m_days.clear();
         for (const Seen &seen : std::as_const(m_seen)) {

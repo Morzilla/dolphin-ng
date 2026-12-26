@@ -104,6 +104,10 @@ their progress on the file (see below).
 
 While Ctrl or Shift is held (making a selection) the actions stay hidden and the click selects.
 
+What a built-in action makes never takes the place of a file that is there: it is made apart, and gets a free name
+("report (1).txt") when it is whole. One that fails or is stopped leaves nothing. Your own actions, and built-in ones
+whose command you changed, run exactly as they are written: they can write over a file.
+
 **Your own actions.** Settings → Configure Dolphin → **NG quick actions** lists the kinds of files and their actions:
 drag to change the order (the first one shows its name in the pill), untick to switch one off, mark another one as
 the main action. *Add* makes an action of your own from a command, from one of the service menus already installed

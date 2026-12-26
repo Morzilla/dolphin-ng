@@ -9,6 +9,7 @@
 
 #include "dolphin_generalsettings.h"
 #include "dolphinviewcontainer.h"
+#include "kitemviews/kitemlistwidget.h" // ngSetting()
 
 #include <QFrame>
 #include <QGridLayout>
@@ -366,6 +367,16 @@ void DolphinTabPage::restoreState(const QByteArray &state)
         stream >> secondaryUrlEditable;
         m_secondaryViewContainer->urlNavigatorInternalWithHistory()->setUrlEditable(secondaryUrlEditable);
         m_secondaryViewContainer->view()->restoreState(stream);
+    }
+
+    // dolphin-ng: the files that were selected only when asked for (NG settings, Window: "…and the files that were
+    // selected"): in a tab that is opened again an old selection looked like a choice just made, and the next action took
+    // it. Going back and reloading are not concerned: there the selection is the one just left
+    if (ngSetting("RESTORE_SELECTION").toLower() != QLatin1String("on")) {
+        m_primaryViewContainer->view()->forgetRestoredSelection();
+        if (isSplitViewEnabled) {
+            m_secondaryViewContainer->view()->forgetRestoredSelection();
+        }
     }
 
     stream >> m_primaryViewActive;

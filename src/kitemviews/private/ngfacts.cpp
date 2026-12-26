@@ -15,6 +15,7 @@
 #include <KFileMetaData/UserMetaData>
 #include <KIO/Global>
 
+#include <QCoreApplication>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -784,6 +785,14 @@ NgFacts::NgFacts(QObject *parent)
     m_pool.setMaxThreadCount(2);
     m_pool.setThreadPriority(QThread::LowPriority);
     m_pool.setExpiryTimeout(20000);
+    if (QCoreApplication::instance()) {
+        // (what waits is not read for nobody, and no reading goes on while the program takes its libraries apart)
+        connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
+            m_waiting.clear();
+            m_pool.clear();
+            m_pool.waitForDone(1500);
+        });
+    }
 }
 
 const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool isDir, qint64 modified, qint64 size)
@@ -797,31 +806,77 @@ const NgFileFacts *NgFacts::facts(const QString &path, const QString &mime, bool
     // date of what it holds, the Information panel with the folder's own, and with an exact match each asking threw the
     // other's facts away and read the folder again, in a loop: the panel's "Changed last" flickered; the key holds
     // the type too, so a content type and the name's never share an answer)
-    if (it != m_cache.end() && it->modified >= modified && it->size == size) {
-        return it->pending ? nullptr : &it->facts;
+    const bool known = it != m_cache.end() && it->modified >= modified && it->size == size;
+    if (known && !it->pending) {
+        return &it->facts;
     }
-    if (m_cache.size() > 3000) {
+    // what is asked for last is read first: a folder left before its thousands of files were read kept the cards of
+    // the next one waiting behind them
+    const QStringView folder = QStringView(path).left(path.lastIndexOf(QLatin1Char('/')));
+    if (folder != m_folder || !m_asked.isValid() || m_asked.elapsed() > 250) {
+        m_folder = folder.toString();
+        ++m_turn;
+    }
+    m_asked.start();
+    if (known) {
+        if (it->place.second && it->place.first != -m_turn) {
+            wait(key); // (asked for again, as when one goes back to its folder: before what was asked for meanwhile)
+        }
+        return nullptr;
+    }
+    if (m_cache.size() > m_cleanAt) {
         // forget what is done; what is being read stays, its result is awaited
         for (auto entry = m_cache.begin(); entry != m_cache.end();) {
             entry = entry->pending ? std::next(entry) : m_cache.erase(entry);
         }
+        // (a big folder sorted by Content waits for more than that: not gone through again at each file of it)
+        m_cleanAt = m_cache.size() + 3000;
     }
     Entry &entry = m_cache[key];
     entry.path = path;
     entry.mime = mime;
     entry.modified = modified;
     entry.size = size;
+    entry.isDir = isDir;
     entry.pending = true;
-    m_pool.start([this, path, mime, isDir, modified, size]() {
-        const NgFileFacts facts = readFacts(path, mime, isDir, size);
-        QMetaObject::invokeMethod(
-            this,
-            [this, path, mime, modified, size, facts]() {
-                store(path, mime, modified, size, facts);
-            },
-            Qt::QueuedConnection);
-    });
+    wait(key);
+    readNext();
     return nullptr;
+}
+
+void NgFacts::wait(const QString &key)
+{
+    Entry &entry = m_cache[key];
+    if (entry.place.second) {
+        m_waiting.erase(entry.place);
+    }
+    entry.place = {-m_turn, ++m_serial};
+    m_waiting.emplace(entry.place, key);
+}
+
+void NgFacts::readNext()
+{
+    // (two more than are read at a time, so that none waits for the window's thread)
+    while (m_running < m_pool.maxThreadCount() + 2 && !m_waiting.empty()) {
+        const auto it = m_cache.find(m_waiting.begin()->second);
+        m_waiting.erase(m_waiting.begin());
+        if (it == m_cache.end()) {
+            continue;
+        }
+        it->place = {0, 0};
+        ++m_running;
+        m_pool.start([this, path = it->path, mime = it->mime, isDir = it->isDir, modified = it->modified, size = it->size]() {
+            const NgFileFacts facts = readFacts(path, mime, isDir, size);
+            QMetaObject::invokeMethod(
+                this,
+                [this, path, mime, modified, size, facts]() {
+                    --m_running;
+                    readNext();
+                    store(path, mime, modified, size, facts);
+                },
+                Qt::QueuedConnection);
+        });
+    }
 }
 
 void NgFacts::store(const QString &path, const QString &mime, qint64 modified, qint64 size, const NgFileFacts &facts)

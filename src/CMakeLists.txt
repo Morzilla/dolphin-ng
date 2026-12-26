@@ -118,6 +118,7 @@ target_sources(dolphinprivate PRIVATE
     views/dolphinremoteencoding.cpp
     views/dolphinview.cpp
     views/ngrecentview.cpp
+    views/ngrecentwatch.cpp
     views/dolphinviewactionhandler.cpp
     views/draganddrophelper.cpp
     views/versioncontrol/updateitemstatesthread.cpp

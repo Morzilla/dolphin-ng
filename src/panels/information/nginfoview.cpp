@@ -73,17 +73,50 @@ QColor ngVeil(const QPalette &palette)
     return dark ? QColor(255, 255, 255, 18) : QColor(0, 0, 0, 13);
 }
 
-// a name that can break anywhere: a label cannot wrap inside a word, and a long file name without spaces
-// ("186851_2026-AE_-_09_Studio_Legale…") made the panel as wide as the name. A zero width space after every letter
-// lets it wrap at the panel's edge, wherever that falls
-QString ngBreakable(const QString &text)
+// a name wrapped to @p room: between its words, as any text. A word wider than the room could not wrap, and a long file
+// name without spaces ("186851_2026-AE_-_09_Studio_Legale…") made the panel as wide as the name: zero width spaces let
+// it break after its hyphens and underscores, and at every letter only in a piece that is still too wide
+QString ngBreakable(const QString &text, const QFontMetrics &metrics, int room)
 {
-    QString out;
-    out.reserve(text.size() * 2);
-    for (const QChar c : text) {
-        out.append(c);
-        if (!c.isSpace() && !c.isHighSurrogate()) {
-            out.append(QChar(0x200B));
+    const QChar breakHere(0x200B);
+    QString out, word, piece;
+    auto endPiece = [&] {
+        if (metrics.horizontalAdvance(piece) <= room) {
+            word += piece;
+        } else {
+            for (const QChar c : std::as_const(piece)) {
+                word += c;
+                if (!c.isHighSurrogate()) {
+                    word += breakHere;
+                }
+            }
+        }
+        piece.clear();
+    };
+    auto endWord = [&](const QString &whole) {
+        if (metrics.horizontalAdvance(whole) <= room) {
+            out += whole;
+            return;
+        }
+        for (const QChar c : whole) {
+            piece += c;
+            if (c == QLatin1Char('_') || c == QLatin1Char('-')) {
+                endPiece();
+                word += breakHere;
+            }
+        }
+        endPiece();
+        out += word;
+        word.clear();
+    };
+    int start = 0;
+    for (int i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text.at(i).isSpace()) {
+            endWord(text.mid(start, i - start));
+            if (i < text.size()) {
+                out += text.at(i);
+            }
+            start = i + 1;
         }
     }
     return out;
@@ -260,6 +293,7 @@ public:
         m_pageable = false;
         m_page = 1;
         m_listing = false;
+        m_waiting = false;
         stopMedia();
         showButtons(false);
         update();
@@ -336,6 +370,7 @@ public:
         }
         m_camera = camera;
         m_sizeText = sizeText;
+        resizeEvent(nullptr);
         update();
     }
     // a folder: its first items in place of its picture (folders first, with how many items each holds, then files)
@@ -345,6 +380,11 @@ public:
         m_listing = !entries.isEmpty();
         showButtons(underMouse());
         update();
+    }
+    // the facts are being read: the height stays as it is until they come (it jumped down and up at each file)
+    void setWaiting(bool waiting)
+    {
+        m_waiting = waiting;
     }
     void setSizeText(const QString &sizeText)
     {
@@ -487,9 +527,10 @@ protected:
         }
         // (an icon alone, with nothing to show, a little lower)
         const bool bare = m_stack.isEmpty() && m_pixmap.isNull() && m_lines.isEmpty();
-        const int height = qRound(width() * (bare ? m_ratio * 0.75 : m_ratio));
-        if (height != this->height()) {
-            setFixedHeight(qMax(m_chips.isEmpty() ? 110 : 160, height));
+        const bool band = !m_chips.isEmpty() || (bare && m_bar != NgFileFacts::NoBar); // (it needs its room)
+        const int height = qMax(band ? 160 : 110, qRound(width() * (bare ? m_ratio * 0.75 : m_ratio)));
+        if (height != this->height() && (!m_waiting || !m_chips.isEmpty())) {
+            setFixedHeight(height);
         }
         placeButtons();
     }
@@ -794,8 +835,17 @@ protected:
             painter.setClipPath(picture, Qt::IntersectClip);
             painter.drawPixmap(target, m_pixmap, QRectF(QPointF(0, 0), QSizeF(m_pixmap.size())));
         } else if (!m_icon.isEmpty()) {
-            const int side = qMin(96, qMin(width(), height()) - 24);
-            QIcon::fromTheme(m_icon, QIcon::fromTheme(QStringLiteral("unknown"))).paint(&painter, QRect((width() - side) / 2, (height() - side) / 2, side, side));
+            // (above the band, and under the badge or the size when they would lie over it)
+            const qreal bottom = m_bar == NgFileFacts::NoBar && m_chips.isEmpty() && !m_waiting ? 0 : fontMetrics().height() + 34;
+            const auto sideFor = [&](qreal top) {
+                return qMax(24, qMin(96, qMin(width(), qRound(height() - top - bottom)) - 24));
+            };
+            qreal top = 0;
+            if (const QRectF badge = badgeRect(); !badge.isNull() && badge.right() + 8 > (width() - sideFor(0)) / 2.0) {
+                top = badge.bottom() - 6;
+            }
+            const int side = sideFor(top);
+            QIcon::fromTheme(m_icon, QIcon::fromTheme(QStringLiteral("unknown"))).paint(&painter, QRect((width() - side) / 2, qRound(top + (height() - top - bottom - side) / 2), side, side));
         }
         paintOverlay(painter, shape);
         painter.restore();
@@ -805,6 +855,30 @@ protected:
             painter.setBrush(QColor(255, 255, 255, m_dragFrom >= 0 ? 230 : 170));
             painter.drawRoundedRect(QRectF(width() / 2.0 - 18, height() - 7, 36, 4), 2, 2);
         }
+    }
+
+    QFont badgeFont() const
+    {
+        QFont bold = font();
+        bold.setPointSizeF(bold.pointSizeF() * 0.9);
+        bold.setWeight(QFont::Bold);
+        return bold;
+    }
+    QFont badgeSizeFont() const
+    {
+        QFont small = font();
+        small.setPointSizeF(small.pointSizeF() * 0.78);
+        return small;
+    }
+    // the badge at the top left: the kind and the size, or the size alone
+    QRectF badgeRect() const
+    {
+        const QFontMetricsF boldFm(badgeFont()), smallFm(badgeSizeFont());
+        if (!m_badge.isEmpty()) {
+            const QString size = m_sizeText.isEmpty() ? QString() : QStringLiteral(" · ") + m_sizeText;
+            return QRectF(10, 10, 26 + boldFm.horizontalAdvance(m_badge) + smallFm.horizontalAdvance(size) + 10, boldFm.height() + 8);
+        }
+        return m_sizeText.isEmpty() ? QRectF() : QRectF(10, 10, smallFm.horizontalAdvance(m_sizeText) + 18, boldFm.height() + 6);
     }
 
     void paintOverlay(QPainter &painter, const QPainterPath &shape)
@@ -834,16 +908,12 @@ protected:
             return;
         }
         painter.setClipPath(shape);
-        QFont bold = font();
-        bold.setPointSizeF(bold.pointSizeF() * 0.9);
-        bold.setWeight(QFont::Bold);
-        QFont small = font();
-        small.setPointSizeF(small.pointSizeF() * 0.78);
+        const QFont bold = badgeFont(), small = badgeSizeFont();
         const QFontMetricsF boldFm(bold), smallFm(small);
         // the kind and the size, top left: one badge, a dot of the kind's colour
         if (m_badge.isEmpty() && !m_sizeText.isEmpty()) {
             // (the kind is in the panel's title: the size alone, top left)
-            const QRectF pill(10, 10, smallFm.horizontalAdvance(m_sizeText) + 18, boldFm.height() + 6);
+            const QRectF pill = badgeRect();
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(10, 12, 18, 150));
             painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
@@ -853,8 +923,7 @@ protected:
         }
         if (!m_badge.isEmpty()) {
             const QString size = m_sizeText.isEmpty() ? QString() : QStringLiteral(" · ") + m_sizeText;
-            const qreal w = 26 + boldFm.horizontalAdvance(m_badge) + smallFm.horizontalAdvance(size) + 10;
-            const QRectF badge(10, 10, w, boldFm.height() + 8);
+            const QRectF badge = badgeRect();
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(10, 12, 18, 168));
             painter.drawRoundedRect(badge, badge.height() / 2, badge.height() / 2);
@@ -1402,6 +1471,7 @@ private:
     QRectF m_playRect, m_trackRect;
     bool m_seeking = false;
     bool m_listing = false;
+    bool m_waiting = false;
     QPixmap m_pixmap;
     QList<QPixmap> m_stack;
     QStringList m_lines;
@@ -1539,8 +1609,55 @@ protected:
         QPainterPath card;
         card.addRoundedRect(QRectF(rect()), 12, 12);
         painter.fillPath(card, ngVeil(palette()));
+        QFont small = font();
+        small.setPointSizeF(small.pointSizeF() * 0.74);
+        QFont big = font();
+        big.setPointSizeF(big.pointSizeF() * 1.15);
+        big.setWeight(QFont::Bold);
+        QFont bold = font();
+        bold.setWeight(QFont::DemiBold);
+        bold.setFeature(QFont::Tag("tnum"), 1);
+        QFont label = font();
+        label.setPointSizeF(label.pointSizeF() * 0.94);
+        const QFontMetricsF bigFm(big), smallFm(small), boldFm(bold), labelFm(label);
+        const QString totalText = QLocale().toString(total);
+        const QString itemsText = ngTrn(total, "item", "items", "elemento", "elementi");
+        // the first kinds, the rest together
+        QList<Part> rows = m_parts.mid(0, kMaxRows);
+        if (m_parts.count() > kMaxRows) {
+            rows.removeLast();
+            int rest = 0;
+            for (int i = kMaxRows - 1; i < m_parts.count(); ++i) {
+                rest += m_parts.at(i).count;
+            }
+            QColor grey = ink;
+            grey.setAlphaF(0.30);
+            const int kinds = int(m_parts.count()) - kMaxRows + 1;
+            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds", "altri %1 tipi").arg(kinds)});
+        }
+        const auto wordOf = [](const Part &part) {
+            QString word = part.label.section(QLatin1Char(' '), 1);
+            if (!word.isEmpty()) {
+                word[0] = word.at(0).toUpper();
+            }
+            return word;
+        };
+        // a narrow panel: the words of the legend come first, the percentages go, then the ring gets smaller
+        qreal percentWidth = smallFm.horizontalAdvance(QStringLiteral("100%")) + 4 + 8;
+        qreal missing = 0;
+        for (const Part &part : std::as_const(rows)) {
+            const qreal needed = 15 + labelFm.horizontalAdvance(wordOf(part)) + 1 + 8 + boldFm.horizontalAdvance(QLocale().toString(part.count));
+            missing = qMax(missing, needed + percentWidth - (width() - 2 * kPad - kRing - 16));
+        }
+        qreal ring = kRing;
+        if (missing > 0) {
+            missing -= percentWidth;
+            percentWidth = 0;
+            const qreal inside = qMax(bigFm.horizontalAdvance(totalText), smallFm.horizontalAdvance(itemsText));
+            ring = qBound(qMin<qreal>(kRing, qMax<qreal>(58, inside + 2 * kStroke + 4)), kRing - missing, qreal(kRing));
+        }
         // the ring: thin, round ends, a little air between the kinds, from the top clockwise
-        const QRectF ringBox(kPad + kStroke / 2.0, (height() - kRing) / 2.0 + kStroke / 2.0, kRing - kStroke, kRing - kStroke);
+        const QRectF ringBox(kPad + kStroke / 2.0, (height() - ring) / 2.0 + kStroke / 2.0, ring - kStroke, ring - kStroke);
         const qreal radius = ringBox.width() / 2.0;
         const qreal capDegrees = qRadiansToDegrees((kStroke / 2.0) / radius); // (how far a round end reaches)
         const qreal gap = m_parts.count() > 1 ? 3.0 : 0.0;
@@ -1566,13 +1683,6 @@ protected:
             start -= share;
         }
         // the total in the middle
-        QFont big = font();
-        big.setPointSizeF(big.pointSizeF() * 1.15);
-        big.setWeight(QFont::Bold);
-        QFont small = font();
-        small.setPointSizeF(small.pointSizeF() * 0.74);
-        const QFontMetricsF bigFm(big), smallFm(small);
-        const QString totalText = QLocale().toString(total);
         const qreal block = bigFm.height() + smallFm.height() - 4;
         painter.setPen(ink);
         painter.setFont(big);
@@ -1582,28 +1692,8 @@ protected:
         dim.setAlphaF(0.55);
         painter.setPen(dim);
         painter.drawText(QRectF(ringBox.left() - 8, ringBox.center().y() - block / 2 + bigFm.height() - 4, ringBox.width() + 16, smallFm.height()), Qt::AlignCenter,
-                         ngTrn(total, "item", "items", "elemento", "elementi"));
-        // the first kinds, the rest together
-        QList<Part> rows = m_parts.mid(0, kMaxRows);
-        if (m_parts.count() > kMaxRows) {
-            rows.removeLast();
-            int rest = 0;
-            for (int i = kMaxRows - 1; i < m_parts.count(); ++i) {
-                rest += m_parts.at(i).count;
-            }
-            QColor grey = ink;
-            grey.setAlphaF(0.30);
-            const int kinds = int(m_parts.count()) - kMaxRows + 1;
-            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds", "altri %1 tipi").arg(kinds)});
-        }
-        QFont bold = font();
-        bold.setWeight(QFont::DemiBold);
-        bold.setFeature(QFont::Tag("tnum"), 1);
-        QFont label = font();
-        label.setPointSizeF(label.pointSizeF() * 0.94);
-        const QFontMetricsF boldFm(bold), labelFm(label);
-        const qreal left = kPad + kRing + 16, right = width() - kPad;
-        const qreal percentWidth = smallFm.horizontalAdvance(QStringLiteral("100%")) + 4;
+                         itemsText);
+        const qreal left = kPad + ring + 16, right = width() - kPad;
         qreal y = (height() - rows.count() * rowHeight()) / 2.0;
         for (const Part &part : std::as_const(rows)) {
             const QRectF row(left, y, right - left, rowHeight());
@@ -1612,19 +1702,18 @@ protected:
             painter.drawRoundedRect(QRectF(row.left(), row.center().y() - 4, 8, 8), 2.5, 2.5);
             const QString number = QLocale().toString(part.count);
             const QString percent = QStringLiteral("%1%").arg(qRound(100.0 * part.count / qMax(1, total)));
-            QString word = part.label.section(QLatin1Char(' '), 1);
-            if (!word.isEmpty()) {
-                word[0] = word.at(0).toUpper();
+            const QString word = wordOf(part);
+            if (percentWidth > 0) {
+                painter.setFont(small);
+                painter.setPen(dim);
+                painter.drawText(QRectF(row.right() - percentWidth, row.top(), percentWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, percent);
             }
-            painter.setFont(small);
-            painter.setPen(dim);
-            painter.drawText(QRectF(row.right() - percentWidth, row.top(), percentWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, percent);
             const qreal numberWidth = boldFm.horizontalAdvance(number);
             painter.setFont(bold);
             painter.setPen(ink);
-            ngInfoText(painter, QRectF(row.right() - percentWidth - 8 - numberWidth, row.top(), numberWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, number);
+            ngInfoText(painter, QRectF(row.right() - percentWidth - numberWidth, row.top(), numberWidth, row.height()), Qt::AlignRight | Qt::AlignVCenter, number);
             painter.setFont(label);
-            const QRectF wordRect(row.left() + 15, row.top(), row.width() - 15 - percentWidth - 16 - numberWidth, row.height());
+            const QRectF wordRect(row.left() + 15, row.top(), row.width() - 15 - percentWidth - 8 - numberWidth, row.height());
             ngInfoText(painter, wordRect, Qt::AlignLeft | Qt::AlignVCenter, labelFm.elidedText(word, Qt::ElideRight, wordRect.width()));
             y += rowHeight();
         }
@@ -1741,6 +1830,7 @@ bool NgInfoView::eventFilter(QObject *watched, QEvent *event)
     }
     if (watched == viewport() && event->type() == QEvent::Resize && m_body) {
         m_body->setFixedWidth(stableWidth());
+        layoutTexts();
         layoutActions();
     }
     // the name of the quick action under the pointer, under the pill
@@ -1803,6 +1893,7 @@ void NgInfoView::build()
 
     // the name, then the kind, the size and pinning on one line
     m_name = new QLabel(m_body);
+    m_name->setTextFormat(Qt::PlainText);
     m_name->setWordWrap(true);
     QFont nameFont = m_name->font();
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.12);
@@ -1922,9 +2013,11 @@ void NgInfoView::build()
     };
     m_originLabel = caption(ngTr("Downloaded from", "Scaricato da"));
     m_origin = new QLabel(m_lines);
+    m_origin->setTextFormat(Qt::PlainText);
     m_origin->setWordWrap(true);
     m_whoLabel = caption(QString());
     m_who = new QLabel(m_lines);
+    m_who->setTextFormat(Qt::PlainText);
     m_who->setWordWrap(true);
     m_who->installEventFilter(this); // (a folder's "Changed last": a click selects the item, see eventFilter)
     m_stars = new QWidget(m_lines);
@@ -2256,7 +2349,44 @@ void NgInfoView::resizeEvent(QResizeEvent *event)
     m_body->setFixedWidth(stableWidth());
     const int width = qMax(120, stableWidth() - 32);
     m_media->setVideoSize(QSize(width, width * 9 / 16));
+    layoutTexts();
     layoutActions();
+}
+
+// the texts that are cut or wrapped to the width of the panel
+void NgInfoView::layoutTexts()
+{
+    const int width = stableWidth() - 32;
+    const int buttons = m_pin->sizeHint().width() + m_copyName->sizeHint().width() + 2 * 6;
+    m_name->setText(ngBreakable(m_nameText, m_name->fontMetrics(), qMax(40, width - buttons)));
+    m_origin->setText(ngBreakable(m_originText, m_origin->fontMetrics(), qMax(40, width - 8)));
+    m_who->setText(ngBreakable(m_whoText, m_who->fontMetrics(), qMax(40, width - 8)));
+    if (m_lastName.isEmpty()) {
+        return;
+    }
+    // "Changed last": the name shortened in its middle; what does not fit under it is said shorter before it is cut, and
+    // "Open" gives its word away for it
+    const bool folder = !m_lastOpen->isHidden();
+    const QString changed = m_lastAgo.isEmpty() ? QString() : ngTr("changed %1", "modificato %1").arg(m_lastAgo);
+    QString when = changed;
+    int room = qMax(80, width - 28 - 48);
+    if (folder) {
+        m_lastOpen->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        when = m_lastAgo.isEmpty() ? ngTrc("what it is", "folder", "cartella") : ngTr("folder · changed %1", "cartella · modificata %1").arg(m_lastAgo);
+        const auto folderRoom = [this, width] {
+            return qMax(40, width - 28 - m_lastOpen->sizeHint().width() - 36);
+        };
+        room = folderRoom();
+        if (!m_lastAgo.isEmpty() && fontMetrics().horizontalAdvance(when) > room) {
+            when = ngTr("changed %1", "modificata %1").arg(m_lastAgo);
+            if (fontMetrics().horizontalAdvance(when) > room) {
+                m_lastOpen->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                room = folderRoom();
+            }
+        }
+    }
+    const QString name = fontMetrics().elidedText(m_lastName, Qt::ElideMiddle, room);
+    m_lastButton->setText(when.isEmpty() ? name : name + QLatin1Char('\n') + fontMetrics().elidedText(when, Qt::ElideRight, room));
 }
 
 void NgInfoView::refresh()
@@ -2525,7 +2655,8 @@ void NgInfoView::showOne()
     }
 
     // ---- name, kind, size, pinned
-    m_name->setText(ngBreakable(item.text()));
+    m_nameText = item.text();
+    layoutTexts();
     m_copyName->show();
     m_kind->setText(kind.sigla.isEmpty() ? (mime.isEmpty() ? item.mimeComment() : ngMimeComment(mime)) : kind.sigla);
     m_kind->hide(); // (told over the preview, see updateOverlay)
@@ -2657,6 +2788,7 @@ void NgInfoView::showFacts()
         m_insideTags->hide();
         m_lastButton->hide();
         m_madeButton->hide();
+        m_hero->setWaiting(true);
         return; // being read: NgFacts::ready brings it here again
     }
     QList<std::pair<QString, QString>> shown;
@@ -2665,6 +2797,7 @@ void NgInfoView::showFacts()
     }
     m_facts->setFacts({}); // (the facts are told over the preview, see updateOverlay)
     m_overlayFacts = shown;
+    m_hero->setWaiting(false);
     m_hero->setBar(facts->bar, facts->detail, facts->entries, facts->whoKind == NgFileFacts::Camera ? facts->who : QString(), m_item.isDir() ? QString() : m_size->text());
     updateOverlay();
     QList<NgInfoMix::Part> parts;
@@ -2708,8 +2841,7 @@ void NgInfoView::showFacts()
     m_madeButton->setVisible(made);
     m_originLabel->setText(made ? (facts->madeBy.isEmpty() ? ngTr("Made from", "Generato da") : facts->madeBy + ngTr(" · from", " · da"))
                                 : ngTr("Downloaded from", "Scaricato da"));
-    m_origin->setText(ngBreakable(made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)", " (non c'è più)"))
-                                       : facts->origin));
+    m_originText = made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)", " (non c'è più)")) : facts->origin;
     m_origin->setToolTip(made ? facts->madeFrom : QString());
     m_origin->setVisible(!made && !facts->origin.isEmpty());
     m_originLabel->setVisible(!made && !facts->origin.isEmpty());
@@ -2719,15 +2851,16 @@ void NgInfoView::showFacts()
         : facts->whoKind == NgFileFacts::Program                     ? ngTr("Made with", "Creato con")
                                                                      : QString();
     m_whoLabel->setText(whoCaption);
-    m_who->setText(ngBreakable(facts->who));
+    m_whoText = facts->who;
     m_who->setVisible(!facts->who.isEmpty());
     m_whoLabel->setVisible(!facts->who.isEmpty());
     m_lastChanged = QUrl();
+    m_lastName.clear();
     m_who->setCursor(Qt::ArrowCursor);
     m_who->setToolTip(QString());
     if (m_item.isDir() && !facts->lastName.isEmpty()) {
         m_whoLabel->setText(ngTr("Changed last", "Cambiato per ultimo"));
-        m_who->setText(ngBreakable(facts->lastName));
+        m_whoText = facts->lastName;
         m_who->setVisible(true);
         m_whoLabel->setVisible(true);
         // a click on its name selects it in the view (opening the folder first when it is not the one shown)
@@ -2746,16 +2879,13 @@ void NgInfoView::showFacts()
         m_lastButton->setIcon(QIcon::fromTheme(icon, QIcon::fromTheme(QStringLiteral("unknown"))));
         m_lastArrow->setVisible(!folder);
         m_lastOpen->setVisible(folder);
-        const int room = qMax(80, stableWidth() - 32 - 28 - (folder ? m_lastOpen->sizeHint().width() + 20 : 48));
-        const QString name = fontMetrics().elidedText(facts->lastName, Qt::ElideMiddle, room);
-        const QString ago = facts->lastWhen.isValid() ? ngAgoText(facts->lastWhen) : QString();
-        const QString when = ago.isEmpty() ? (folder ? ngTrc("what it is", "folder", "cartella") : QString())
-                                           : folder ? ngTr("folder · changed %1", "cartella · modificata %1").arg(ago) : ngTr("changed %1", "modificato %1").arg(ago);
-        m_lastButton->setText(when.isEmpty() ? name : name + QLatin1Char('\n') + when);
+        m_lastName = facts->lastName;
+        m_lastAgo = facts->lastWhen.isValid() ? ngAgoText(facts->lastWhen) : QString();
         m_lastButton->show();
     } else {
         m_lastButton->hide();
     }
+    layoutTexts();
 }
 
 void NgInfoView::showRating(int rating)
@@ -2818,17 +2948,42 @@ void NgInfoView::showTags()
     m_tagsLayout->invalidate();
 }
 
+// the tags of a file, written; where they cannot be, @p asker says so
+static bool ngWriteTags(const QString &path, const QStringList &tags, QWidget *asker)
+{
+    KFileMetaData::UserMetaData data(path);
+    if (!data.isSupported() || data.setTags(tags) != KFileMetaData::UserMetaData::NoError) {
+        // (a file system without extended attributes: FAT, some network shares)
+        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them.",
+                                                "Le etichette non si possono salvare su questo file: il suo file system non le supporta."),
+                           asker);
+        return false;
+    }
+    return true;
+}
+
 void NgInfoView::editTags()
 {
     if (m_item.isNull() || !m_item.isLocalFile()) {
         return;
     }
+    // (the panel can come to show another file while the name is being written, and the window can go: the tag is for the
+    // file it was asked on, with the tags that file had)
+    const QPointer<NgInfoView> self(this);
+    const QUrl url = m_item.url();
+    const QStringList tags = m_tagList;
     bool ok = false;
     const QString tag = QInputDialog::getText(this, ngTr("New tag", "Nuova etichetta"), ngTr("Tag:", "Etichetta:"), QLineEdit::Normal, QString(), &ok).trimmed();
-    if (!ok || tag.isEmpty() || m_tagList.contains(tag)) {
+    if (!self || !ok || tag.isEmpty() || tags.contains(tag)) {
         return;
     }
-    writeTags(m_tagList + QStringList{tag});
+    if (m_item.url() != url) {
+        if (ngWriteTags(url.toLocalFile(), tags + QStringList{tag}, this)) {
+            NgFacts::instance()->attributesChanged(url.toLocalFile());
+        }
+        return;
+    }
+    writeTags(tags + QStringList{tag});
 }
 
 void NgInfoView::writeTags(const QStringList &tags)
@@ -2837,12 +2992,7 @@ void NgInfoView::writeTags(const QStringList &tags)
         return;
     }
     const QString path = m_item.localPath();
-    KFileMetaData::UserMetaData data(path);
-    if (!data.isSupported() || data.setTags(tags) != KFileMetaData::UserMetaData::NoError) {
-        // (a file system without extended attributes: FAT, some network shares)
-        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them.",
-                                                "Le etichette non si possono salvare su questo file: il suo file system non le supporta."),
-                           this);
+    if (!ngWriteTags(path, tags, this)) {
         return;
     }
     m_tagList = tags;
@@ -2894,7 +3044,8 @@ void NgInfoView::showMany()
         const QString mime = mimeOf(item);
         ++kinds[int(ngKindFor(item.text(), item.isDir(), mime).category)];
     }
-    m_name->setText(ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count()));
+    m_nameText = ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count());
+    layoutTexts();
     m_copyName->hide();
     m_kind->hide();
     m_overlayFacts.clear();

@@ -43,6 +43,7 @@
 #include <QTimer>
 #include <QGraphicsView>
 #include <QPixmapCache>
+#include <QScrollBar>
 #include <QStyleOption>
 #include <QTextBoundaryFinder>
 #include <QVariantAnimation>
@@ -51,6 +52,7 @@
 #include <KIO/PreviewJob>
 #include <QFileInfo>
 #include <QDirIterator>
+#include <QCache>
 #include <QCollator>
 
 #include <cmath>
@@ -1407,12 +1409,15 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
 
     // dolphin-ng: on glass a soft shadow around the text (Breeze NG's "Shadow around text on glass")
     const bool ngHalo = ngTextHalo();
-    if (ngHalo) {
-        ngPaintTextHalo(painter, painter->pen().color(), [&](const QPointF &offset) {
-            painter->drawStaticText(textInfo->pos + offset, textInfo->staticText);
-        });
+    // (not while it is being renamed: on glass the field is see-through, and the name showed under it)
+    if (editedRole() != "text") {
+        if (ngHalo) {
+            ngPaintTextHalo(painter, painter->pen().color(), [&](const QPointF &offset) {
+                painter->drawStaticText(textInfo->pos + offset, textInfo->staticText);
+            });
+        }
+        painter->drawStaticText(textInfo->pos, textInfo->staticText);
     }
-    painter->drawStaticText(textInfo->pos, textInfo->staticText);
 
     bool clipAdditionalInfoBounds = false;
     if (m_supportsItemExpanding && m_sortedVisibleRoles.count() > 1 && !(m_layout == DetailsLayout && ngTwoLineList(this))) {
@@ -2135,6 +2140,7 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
             Q_EMIT roleEditingCanceled(index(), current, data().value(current));
             closeRoleEditor();
         }
+        update(); // dolphin-ng: the name is not painted while it is edited
         return;
     }
 
@@ -2169,6 +2175,10 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
     updateRoleEditorGeometry();
     m_roleEditor->show();
     m_roleEditor->setFocus();
+    // dolphin-ng: a name longer than the field from its start (the cursor, after the selection, had scrolled to its end);
+    // the bar counts from the side the field is read from, which is not always the name's
+    QScrollBar *bar = m_roleEditor->horizontalScrollBar();
+    bar->setValue(text.isRightToLeft() == m_roleEditor->isRightToLeft() ? 0 : bar->maximum());
     setHovered(false);
     update();
 }
@@ -3160,6 +3170,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 }
             }
         }
+        m_ngNameRight = textRight;
 
         if (noIcons) {
             const NgKind kind = ngKindFor(values.value("text").toString(), isDir, values.value("ngMime").toString());
@@ -3727,18 +3738,20 @@ NgFolderPeek ngFolderPeek(const QString &path)
 // once per folder and kept. Until they arrive the list is empty; `waiting` is repainted when one does.
 QList<QPixmap> ngFolderPictures(const QString &folder, const QStringList &names, QGraphicsWidget *waiting)
 {
-    static QHash<QString, QList<QPixmap>> cache;
-    static QSet<QString> asked;
+    // (by what the pictures weigh, in KiB: up to 1 MiB each and four for a folder, 800 folders of photos took gigabytes)
+    struct Pictures {
+        quint64 request; // (pushed out and asked for again while the first job is at work: its pictures are not taken twice)
+        QList<QPixmap> list;
+    };
+    static QCache<QString, Pictures> cache(384 * 1024);
+    static quint64 requests = 0;
     const QString key = folder + QLatin1Char('|') + names.join(QLatin1Char('|'));
     if (names.isEmpty()) {
         return {};
     }
-    if (!asked.contains(key)) {
-        if (asked.size() > 800) {
-            asked.clear();
-            cache.clear();
-        }
-        asked.insert(key);
+    if (!cache.contains(key)) {
+        const quint64 request = ++requests;
+        cache.insert(key, new Pictures{request, {}}, 1); // (asked for: also when no picture ever comes)
         KFileItemList items;
         for (const QString &name : names) {
             items.append(KFileItem(QUrl::fromLocalFile(folder + QLatin1Char('/') + name)));
@@ -3746,14 +3759,25 @@ QList<QPixmap> ngFolderPictures(const QString &folder, const QStringList &names,
         auto *job = new KIO::PreviewJob(items, QSize(512, 512));
         job->setIgnoreMaximumSize(false);
         const QPointer<QGraphicsWidget> widget(waiting);
-        QObject::connect(job, &KIO::PreviewJob::gotPreview, qApp, [key, widget](const KFileItem &, const QPixmap &pixmap) {
-            cache[key].append(pixmap);
+        QObject::connect(job, &KIO::PreviewJob::gotPreview, qApp, [key, request, widget](const KFileItem &, const QPixmap &pixmap) {
+            const Pictures *known = cache.object(key);
+            if (!known || known->request != request) {
+                return; // (pushed out meanwhile: asked for again when it is painted again)
+            }
+            Pictures *pictures = cache.take(key);
+            pictures->list.append(pixmap);
+            qsizetype cost = 1;
+            for (const QPixmap &picture : std::as_const(pictures->list)) {
+                cost += qsizetype(picture.width()) * picture.height() * 4 / 1024;
+            }
+            cache.insert(key, pictures, cost);
             if (widget) {
                 widget->update();
             }
         });
     }
-    return cache.value(key);
+    const Pictures *pictures = cache.object(key);
+    return pictures ? pictures->list : QList<QPixmap>();
 }
 
 // dolphin-ng: the band of a card whose file has no preview shows a small drawing of the kind of content: a page of
@@ -4908,7 +4932,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         // | Creato     12/01/26 · 302 giorni fa
         // | Modificato ...
         // | Tipo       ...
-        // | Permessi   -rw-r--r-- · daniele
+        // | Permessi   -rw-r--r-- · anna
         const qreal bandHeight = qRound(qMin(card.width() * 0.40, fh * 9.0)); // follows the width; the view sizes the card around it
         m_ngCardThumb = QRectF(card.left(), card.top(), card.width(), bandHeight);
         m_ngCardIconSide = showPicture ? qMin<qreal>(option.iconSize, bandHeight * 0.56) : 0;
@@ -6820,6 +6844,13 @@ QRectF KStandardItemListWidget::roleEditingRect(const QByteArray &role) const
     QRectF rect(textInfo->pos, textInfo->staticText.size());
     if (m_layout == DetailsLayout) {
         rect.setWidth(columnWidth(role) - rect.x());
+        if (role == "text" && ngTwoLineList(this) && !m_ngDetailsRow) {
+            // dolphin-ng: a row without columns: the whole name and room to write, as far as the row has it (the hidden
+            // column left a few letters)
+            const int line = m_customizedFontMetrics.height();
+            const qreal wanted = qMax<qreal>(m_customizedFontMetrics.horizontalAdvance(data().value(role).toString()) + 2 * line, 10 * line);
+            rect.setWidth(qMax(rect.width(), qMin(wanted, m_ngNameRight - rect.x())));
+        }
     }
 
     return rect;

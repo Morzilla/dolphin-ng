@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<gui name="dolphin" version="6">
+<gui name="dolphin" version="7">
     <MenuBar>
         <Menu name="file">
             <Action name="new_menu" />
@@ -70,6 +70,7 @@
             <Action name="closed_tabs" />
         </Menu>
         <Menu name="tools">
+            <Action name="ng_jobs" />
             <Action name="open_preferred_search_tool" />
             <Action name="open_terminal" />
             <Action name="open_terminal_here" />
@@ -128,6 +129,7 @@
         <Action priority="0" name="icons"/>
         <Action priority="0" name="compact"/>
         <Action priority="0" name="details"/>
+        <Action priority="0" name="cards"/>
         <Action priority="0" name="view_mode" />
         <Action priority="0" name="view_settings" />
         <Action priority="0" name="view_zoom_in"/>

@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ng-transcribe FILE: writes the spoken text of an audio or video file next to it, as FILE-base.txt (and, for
-# videos, FILE-base.srt subtitles). Runs on this computer with whisper.cpp: nothing is uploaded.
+# videos, FILE-base.srt subtitles; "FILE-base (1)" where a file of that name is there). Runs on this computer with
+# whisper.cpp: nothing is uploaded.
 #
 # It looks for whisper.cpp's whisper-cli in $NG_WHISPER, ~/.local/src/whisper.cpp/build/bin, then $PATH, and for a
 # model in $NG_WHISPER_MODEL or ~/.local/share/ng-transcribe/ggml-*.bin. First time:
@@ -49,22 +50,45 @@ W=$(cli) || { note "$(say 'Transcription not set up' 'Trascrizione non configura
 M=$(model) || { note "$(say 'No speech model' 'Manca il modello vocale')" "$(say 'Run once: ng-transcribe --setup' 'Lancia una volta: ng-transcribe --setup')" dialog-warning; exit 1; }
 
 dir=$(dirname "$IN"); name=$(basename "$IN"); base="${name%.*}"
-tmp=$(mktemp --suffix=.wav); fresh=""; real=""; ticker=""
+work=$(mktemp -d) || exit 1
+tmp="$work/sound.wav"; fresh=(); real=""; ticker=""
 # also when stopped (Dolphin NG's stop button ends the whole process group with SIGTERM): no half-made files
 cleanup() {
-    rm -f "$tmp" ${real:+"$real"}
     [ -n "$ticker" ] && kill "$ticker" 2>/dev/null
-    [ -n "$fresh" ] && [ ! -s "$fresh" ] && rm -f "$fresh"
+    rm -rf "$work"; rm -f ${real:+"$real"}
+    drop
 }
+drop() { local f; for f in "${fresh[@]}"; do [ -s "$f" ] || rm -f "$f"; done; fresh=(); }
 trap cleanup EXIT
 trap 'exit 143' TERM INT HUP
 # whisper wants 16 kHz mono PCM
 nice -n 15 ffmpeg -nostdin -loglevel error -y -i "$IN" -vn -ac 1 -ar 16000 -c:a pcm_s16le "$tmp" || { note "$(say 'Could not read the audio' "Impossibile leggere l'audio")" "$name" dialog-error; exit 1; }
 threads=$(( ($(nproc) + 1) / 2 ))
-outputs=(-otxt); case "$(file -b --mime-type "$IN")" in video/*) outputs+=(-osrt) ;; esac
+outputs=(-otxt); kinds=(txt); case "$(file -b --mime-type "$IN")" in video/*) outputs+=(-osrt); kinds+=(srt) ;; esac
 start=$(date +%s)
-# the transcription file exists from the start (empty), so a file manager can show it next to the audio
-[ -e "$dir/$base.txt" ] || { : > "$dir/$base.txt" && fresh="$dir/$base.txt"; }
+# never over a file that is there: one's own notes easily have that name ("talk.txt" beside "talk.ogg"). A name is
+# taken by making the file, empty, which only one can do: "talk.wav" may be at work beside "talk.ogg". (So a file
+# manager can also show it next to the audio from the start)
+out="$base"; n=0
+claim() {
+    local k f stop=""
+    trap 'stop=1' TERM INT HUP # (not between a file being made and being noted)
+    while [ -z "$stop" ]; do
+        drop
+        for k in "${kinds[@]}"; do
+            f="$dir/$out.$k"
+            [ ! -e "$f" ] && [ ! -L "$f" ] || break
+            { set -C; true > "$f"; } 2>/dev/null && fresh+=("$f") || break
+        done
+        set +C
+        [ ${#fresh[@]} -eq ${#kinds[@]} ] && [ -z "$stop" ] && { trap 'exit 143' TERM INT HUP; return 0; }
+        [ -w "$dir" ] && [ $n -lt 9999 ] || return 1
+        n=$((n + 1)); out="$base ($n)"
+    done
+    exit 143
+}
+cannot() { note "$(say 'The transcription could not be saved' 'Impossibile salvare la trascrizione')" "$name" dialog-error; exit 1; }
+claim || cannot
 P="${NG_PROGRESS_FILE:-}"
 # whisper tells how far it is only once per 30 s of audio, so between those steps the figure is estimated
 # from the time taken so far and how fast the last transcriptions went (seconds of work per second of audio)
@@ -86,15 +110,26 @@ if [ -n "$P" ]; then
 else
     progress=()
 fi
-if nice -n 15 "$W" -m "$M" -f "$tmp" -l auto -t "$threads" -np "${progress[@]}" "${outputs[@]}" -of "$dir/$base" 2> >(
+if nice -n 15 "$W" -m "$M" -f "$tmp" -l auto -t "$threads" -np "${progress[@]}" "${outputs[@]}" -of "$work/out" 2> >(
         while IFS= read -r line; do
             case "$line" in *"progress ="*) n=${line##*= }; n=${n%%%*}; echo $(( ${n// /} )) > "${real:-/dev/null}" ;; esac
         done) >/dev/null; then
+    [ -s "$work/out.txt" ] || { note "$(say 'No speech found' 'Nessun parlato trovato')" "$name" dialog-warning; exit 1; }
+    # whole or not at all: a stop does not come in the middle. Added to the empty files made at the start: whatever
+    # somebody wrote in them meanwhile is theirs, and the transcription takes other names
+    trap '' TERM INT HUP
+    for f in "${fresh[@]}"; do
+        [ -s "$f" ] && { claim || cannot; trap '' TERM INT HUP; break; }
+    done
+    for f in "${fresh[@]}"; do
+        cat "$work/out.${f##*.}" >> "$f" || { rm -f "${fresh[@]}"; fresh=(); cannot; }
+    done
     secs=$(( $(date +%s) - start ))
     [ -n "$P" ] && echo 100 > "$P"
     mkdir -p "$(dirname "$SPEED")"; awk -v s="$secs" -v a="$audio" 'BEGIN { if (a >= 10) printf "%.2f\n", s / a }' > "$SPEED.new" && [ -s "$SPEED.new" ] && mv "$SPEED.new" "$SPEED"; rm -f "$SPEED.new"
     # run by ng-job (Dolphin NG), Plasma already shows the job as finished
-    [ -n "${NG_JOB:-}" ] || note "$(say 'Transcribed' 'Trascritto')" "$base.txt · ${secs} s" text-plain
+    [ -n "${NG_JOB:-}" ] || note "$(say 'Transcribed' 'Trascritto')" "$out.txt · ${secs} s" text-plain
+    exit 0
 else
     note "$(say 'Transcription failed' 'Trascrizione non riuscita')" "$name" dialog-error; exit 1
 fi

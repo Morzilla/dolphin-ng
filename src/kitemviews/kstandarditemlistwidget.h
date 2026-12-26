@@ -429,6 +429,7 @@ private:
     QList<int> m_ngCardActionIndex; // one per entry of m_ngCardActions: which quick action of the file it is
     QRectF m_ngRowThumb; // two-line rows: where the small preview is drawn (empty: the type mark is shown)
     bool m_ngObjectRow = false; // two-line rows drawn like the cards (MARK=object, the default)
+    qreal m_ngNameRight = 0; // dolphin-ng: where the name of a row drawn as a card has to end
     bool m_ngDetailsRow = false; // dolphin-ng: the Details view (columns, the small tile)
     bool m_ngCompactRow = false; // ...in one line
     bool m_ngPlainRow = false; // ...plain: the file's own icon, no card or wash (DETAILS_LOOK, the default)
