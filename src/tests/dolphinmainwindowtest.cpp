@@ -93,6 +93,7 @@ private:
 void DolphinMainWindowTest::initTestCase()
 {
     QStandardPaths::setTestModeEnabled(true);
+    qputenv("DOLPHIN_NG_RESTORE_SELECTION", "off"); // dolphin-ng: whatever the environment says (testGoActions)
     TestHelpers::disableAnimations();
     // Use fullWidth statusbar during testing, to test out most of the features.
     GeneralSettings *settings = GeneralSettings::self();

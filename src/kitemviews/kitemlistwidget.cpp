@@ -1493,7 +1493,12 @@ void NgActivity::clearHistory()
     QSaveFile file(ngHistoryFile());
     const QByteArray line = s_ngCleared + QByteArray::number(QDateTime::currentMSecsSinceEpoch()) + '\n';
     if (!file.open(QIODevice::WriteOnly) || file.write(line) != line.size() || !file.commit()) {
-        QFile::remove(ngHistoryFile());
+        // (no room for a new file on a full disk: into the one that is there, or nothing is cleared. Without the time of
+        // the clearing, what ended before it could come back)
+        QFile there(ngHistoryFile());
+        if (there.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) && there.write(line) == line.size() && there.flush()) {
+            there.resize(line.size());
+        }
     }
 }
 

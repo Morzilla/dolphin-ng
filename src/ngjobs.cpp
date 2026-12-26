@@ -635,7 +635,7 @@ protected:
         // what it made under the title; a quick action that left nothing says so; a deletion has no second line, and
         // its title stands level with the icon
         const bool fileWork = m_done.id.startsWith(QLatin1String("io-")) || m_done.id.startsWith(QLatin1String("dl-"));
-        const QString made = !m_done.results.isEmpty() ? QStringLiteral("→ ") + m_done.results.join(QStringLiteral(", ")) : fileWork ? QString() : ngTr("nothing made", "nessun risultato");
+        const QString made = !m_done.results.isEmpty() ? QStringLiteral("→ ") + m_done.results.join(QStringLiteral(", ")) : fileWork || m_done.unknown ? QString() : ngTr("nothing made", "nessun risultato");
         paintTitle(&painter, this, QRectF(left, made.isEmpty() ? middle - 10 : 6, right - left, 20), m_done.label, m_done.url, font());
         QFont small = font();
         small.setPointSizeF(qMax(7.0, font().pointSizeF() - 0.5));

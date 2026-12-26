@@ -18,6 +18,8 @@ the names of what it made, one on each line.
 Stopping (from Plasma, or from Dolphin NG, which ends the whole process group) ends PROGRAM and
 everything it started.
 """
+import ctypes
+import errno
 import os
 import re
 import shutil
@@ -46,6 +48,20 @@ def tr(english, italian_text):
 OUTPUT = '{output}/'
 
 
+def move_new(source, target):
+    """Renames only to a name nobody has. False when this computer or the file system cannot be asked for that."""
+    try:
+        call = ctypes.CDLL(None, use_errno=True).renameat2
+    except (AttributeError, OSError):
+        return False
+    AT_FDCWD, NOREPLACE = -100, 1
+    if call(AT_FDCWD, os.fsencode(source), AT_FDCWD, os.fsencode(target), NOREPLACE) == 0:
+        return True
+    if ctypes.get_errno() == errno.EEXIST:
+        raise FileExistsError(target)
+    return False
+
+
 def put(source, target):
     """Gives a finished file or folder its final name; FileExistsError when somebody has that name."""
     if os.path.isdir(source) and not os.path.islink(source):
@@ -64,8 +80,13 @@ def put(source, target):
         os.link(source, target, follow_symlinks=False)  # (a rename would take the place of a file that is there)
     except FileExistsError:
         raise
-    except OSError:  # a file system without links (FAT, some network folders): the name is taken first, empty
+    except OSError:  # a file system without links (FAT, some network folders)
+        if move_new(source, target):
+            return
+        # the name is taken first, empty; who wrote in it meanwhile keeps it
         os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        if os.path.getsize(target) > 0:
+            raise FileExistsError(target) from None
         try:
             os.replace(source, target)
         except OSError:
