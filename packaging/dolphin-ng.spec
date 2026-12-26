@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      d3b3f642943d0923b3e4bdf936745d65d6aaf27e
+%global commit      c148483e05081877ad5f3151200a0e4e8a349484
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612201720
+%global snapdate    202612262330
 # installed apart from the system, next to Fedora's own Dolphin
 %global ngprefix    /opt/ng/dolphin-ng
 # its programs find its libraries through an RPATH to /opt/ng/dolphin-ng: on purpose, since they have the same names
@@ -139,6 +139,12 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/dolphinng.svg
 
 %changelog
+* Sat Dec 26 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612262330gitc148483-1
+- Quick actions never write over a file that is there: what they make takes its name when it is finished
+- Work that fails is told, in the notification and in the history
+- Going back selects the folder one comes from; reloading keeps the selection
+- Cards and previews: less work in the window's thread, what is in sight is read first
+
 * Sun Dec 20 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 26.08.1^202612201720gitd3b3f64-1
 - Copies minimised out of their notification become a pill in the title row
 - Own dialogs for a file that is already there and for deleting for good (the delete button red with Aurora)
