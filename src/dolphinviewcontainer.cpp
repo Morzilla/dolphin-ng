@@ -2531,8 +2531,8 @@ private:
                 int columns; // the list: 1 with columns (Details), 0 without; else -1
                 int tiles; // the icons: 1 Dolphin NG's tiles, 0 classic; else -1
             };
-            QList<ViewChoice> choices{{QStringLiteral("Tessera"), "view-grid", DolphinView::CardsView, 0, -1, -1},
-                                      {QStringLiteral("Scheda"), "view-grid", DolphinView::CardsView, 1, -1, -1},
+            QList<ViewChoice> choices{{ngTr("Tile", "Tessera"), "view-grid", DolphinView::CardsView, 0, -1, -1},
+                                      {ngTr("Card", "Scheda"), "view-grid", DolphinView::CardsView, 1, -1, -1},
                                       {QStringLiteral("Dossier"), "view-grid", DolphinView::CardsView, 2, -1, -1},
                                       {ngTr("List", "Lista"), "view-list-details", DolphinView::DetailsView, -1, 0, -1}};
             if (ngNoIcons()) { // (columns over the drawn rows only: with the icons the list is Dolphin's own)
@@ -2629,9 +2629,9 @@ private:
                     rebuild();
                 });
                 if (m_view->ngFolderHasOwnCardLook()) {
-                    static const char *const lookNames[] = {"Tessera", "Scheda", "Dossier"};
+                    const QString lookNames[] = {ngTr("Tile", "Tessera"), ngTr("Card", "Scheda"), QStringLiteral("Dossier")};
                     QAction *back = menu->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")),
-                                                    ngTr("Back to the default look (%1)", "Torna all'aspetto predefinito (%1)").arg(QLatin1String(lookNames[int(ngCardStyle())])));
+                                                    ngTr("Back to the default look (%1)", "Torna all'aspetto predefinito (%1)").arg(lookNames[int(ngCardStyle())]));
                     connect(back, &QAction::triggered, this, [this] {
                         m_view->ngSetCardLook(-1);
                         rebuild();

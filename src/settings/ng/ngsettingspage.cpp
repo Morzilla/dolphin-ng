@@ -1454,15 +1454,15 @@ NgSettingsPage::NgSettingsPage(QWidget *parent)
 
     // ================= Cards =================
     addPage("tessere", QStringLiteral("view-list-icons"), ngTrc("page of the settings", "Cards", "Tessere"),
-            ngTr("The cards view. \"Tessera\", \"Scheda\" and \"Dossier\" are the three kinds; the rest holds for all of them.",
+            ngTr("The cards view. \"Tile\", \"Card\" and \"Dossier\" are the three kinds; the rest holds for all of them.",
                  "La vista a tessere. \"Tessera\", \"Scheda\" e \"Dossier\" sono i tre tipi; il resto vale per tutti."));
     section(ngTr("Default kind", "Tipo predefinito"),
             ngTr("For every folder without a look of its own: the Cards button in the bar gives the folder it shows a look of its own.",
                  "Per tutte le cartelle senza un aspetto loro: il pulsante Card nella barra dà alla cartella aperta un aspetto suo."));
     m_cards = hiddenCombo({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")});
     tilesFor(m_cards, QStringLiteral("cards"), QString(), QString(),
-             {{QStringLiteral("Tessera"), ngTr("Preview on top, details below", "Anteprima in alto, dettagli sotto")},
-              {QStringLiteral("Scheda"), ngTr("Icon on the left, everything in three lines", "Icona a sinistra, tutto in tre righe")},
+             {{ngTr("Tile", "Tessera"), ngTr("Preview on top, details below", "Anteprima in alto, dettagli sotto")},
+              {ngTr("Card", "Scheda"), ngTr("Icon on the left, everything in three lines", "Icona a sinistra, tutto in tre righe")},
               {QStringLiteral("Dossier"), ngTr("The days elapsed, large", "I giorni trascorsi in grande")}});
     m_cardsFit = hiddenCombo({QString(), QStringLiteral("stretch")});
     segmentFor(m_cardsFit, ngTr("Grid", "Griglia"), QString(), {ngTr("Fixed size", "Misura fissa"), ngTr("Fill the row", "Riempi la riga")});
