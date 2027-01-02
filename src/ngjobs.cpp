@@ -48,12 +48,15 @@ QString elided(const QString &text, const QWidget *widget, int width)
 QString tookText(qint64 ms)
 {
     const qint64 s = qMax<qint64>(1, ms / 1000);
-    return s < 60 ? ngTr("%1 s", "%1 s").arg(s) : s < 3600 ? ngTr("%1 min", "%1 min").arg((s + 30) / 60) : ngTr("%1 h %2 min", "%1 h %2 min").arg(s / 3600).arg((s % 3600) / 60);
+    return s < 60 ? ngTr("%1 s").arg(s) : s < 3600 ? ngTr("%1 min").arg((s + 30) / 60) : ngTr("%1 h %2 min").arg(s / 3600).arg((s % 3600) / 60);
 }
 
 QString outcomeText(const NgActivity::Done &done)
 {
-    return done.failed ? ngTr("Failed", "Non riuscito") : done.unknown ? ngTr("Ended, not known how", "Finito, esito non noto") : done.stopped ? ngTr("Stopped", "Fermato") : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt);
+    return done.failed ? ngTr("Failed")
+        : done.unknown ? ngTr("Ended, not known how")
+        : done.stopped ? ngTr("Stopped")
+                       : QStringLiteral("✓ ") + tookText(done.endedAt - done.startedAt);
 }
 
 QLabel *caption(const QString &text, QWidget *parent)
@@ -78,7 +81,7 @@ NgJobsButton::NgJobsButton(QWidget *parent)
     setFocusPolicy(Qt::NoFocus);
     setPopupMode(QToolButton::InstantPopup);
     setMenu(m_menu);
-    setToolTip(ngTr("Work in progress and history (middle click: the jobs tab)", "Lavori in corso e storico (clic centrale: la scheda dei lavori)"));
+    setToolTip(ngTr("Work in progress and history (middle click: the jobs tab)"));
     m_list = new QWidget(m_menu);
     m_list->setMinimumWidth(400);
     m_rows = new QVBoxLayout(m_list);
@@ -97,7 +100,7 @@ NgJobsButton::NgJobsButton(QWidget *parent)
 
 static QString ngJobsCount(int count)
 {
-    return ngTrn(count, "%1 job", "%1 jobs", "%1 lavoro", "%1 lavori").arg(count);
+    return ngTrn(count, "%1 job", "%1 jobs").arg(count);
 }
 
 QSize NgJobsButton::sizeHint() const
@@ -264,12 +267,12 @@ void NgJobsButton::rebuild()
         auto *holder = new QWidget(m_list);
         auto *line = new QHBoxLayout(holder);
         line->setContentsMargins(4, 0, 0, 0);
-        auto *title = new QLabel(ngTr("Jobs", "Lavori"), holder);
+        auto *title = new QLabel(ngTr("Jobs"), holder);
         QFont bold = title->font();
         bold.setWeight(QFont::DemiBold);
         title->setFont(bold);
         line->addWidget(title, 1);
-        auto *all = new QPushButton(QIcon::fromTheme(QStringLiteral("view-history")), ngTr("History and details", "Storico e dettagli"), holder);
+        auto *all = new QPushButton(QIcon::fromTheme(QStringLiteral("view-history")), ngTr("History and details"), holder);
         connect(all, &QPushButton::clicked, this, [this] {
             m_menu->close();
             if (auto *tabs = window()->findChild<DolphinTabWidget *>()) {
@@ -283,11 +286,11 @@ void NgJobsButton::rebuild()
     for (const auto &job : jobs) {
         if (!job.queued && !running) {
             running = true;
-            m_rows->addWidget(caption(ngTr("At work", "In corso"), m_list));
+            m_rows->addWidget(caption(ngTr("At work"), m_list));
         }
         if (job.queued && !waiting) {
             waiting = true;
-            m_rows->addWidget(caption(ngTr("Queued", "In coda"), m_list));
+            m_rows->addWidget(caption(ngTr("Queued"), m_list));
         }
         const auto [holder, text] = row(job.label, job.url.fileName(), job.url.toLocalFile());
         auto *line = static_cast<QHBoxLayout *>(holder->layout());
@@ -308,7 +311,7 @@ void NgJobsButton::rebuild()
         auto *stop = new QToolButton(holder);
         stop->setIcon(QIcon::fromTheme(QStringLiteral("dialog-cancel")));
         stop->setAutoRaise(true);
-        stop->setToolTip(job.queued ? ngTr("Take off the queue", "Togli dalla coda") : ngTr("Stop", "Ferma"));
+        stop->setToolTip(job.queued ? ngTr("Take off the queue") : ngTr("Stop"));
         const QUrl url = job.url;
         connect(stop, &QToolButton::clicked, this, [url, queued = job.queued] {
             NgActivity::self()->cancel(url, queued);
@@ -316,13 +319,13 @@ void NgJobsButton::rebuild()
         line->addWidget(stop);
     }
     if (jobs.isEmpty()) {
-        auto *none = new QLabel(ngTr("Nothing at work", "Nessun lavoro in corso"), m_list);
+        auto *none = new QLabel(ngTr("Nothing at work"), m_list);
         none->setEnabled(false);
         none->setContentsMargins(4, 4, 4, 4);
         m_rows->addWidget(none);
     }
     if (!today.isEmpty()) {
-        m_rows->addWidget(caption(ngTr("Ended today", "Finiti oggi"), m_list));
+        m_rows->addWidget(caption(ngTr("Ended today"), m_list));
         for (const auto &done : std::as_const(today)) {
             const QString when = QLocale().toString(QDateTime::fromMSecsSinceEpoch(done.endedAt).time(), QLocale::ShortFormat);
             const QString result = done.results.isEmpty() ? QString() : QStringLiteral(" → ") + done.results.join(QStringLiteral(", "));
@@ -536,8 +539,9 @@ protected:
         small.setPointSizeF(qMax(7.0, font().pointSizeF() - 0.5));
         painter.setFont(small);
         painter.setPen(inkOf(this, 0.60));
-        const QString under = m_queued ? ngTr("queued: it starts when the work before it has ended", "in coda: parte quando finisce il lavoro prima")
-                                       : made.isEmpty() ? QString() : QStringLiteral("→ ") + made.join(QStringLiteral(", "));
+        const QString under = m_queued ? ngTr("queued: it starts when the work before it has ended")
+            : made.isEmpty()           ? QString()
+                                       : QStringLiteral("→ ") + made.join(QStringLiteral(", "));
         painter.drawText(QRectF(left, 36, right - left, 18), Qt::AlignLeft | Qt::AlignVCenter, QFontMetricsF(small).elidedText(under, Qt::ElideRight, right - left));
         if (!m_queued) {
             const QRectF bar(left, 62, right - left, 6);
@@ -566,14 +570,15 @@ protected:
         big.setWeight(QFont::Light);
         painter.setFont(m_queued ? font() : big);
         painter.setPen(m_queued ? inkOf(this, 0.60) : palette().color(QPalette::WindowText));
-        painter.drawText(figure, Qt::AlignRight | Qt::AlignVCenter, m_queued ? ngTr("queued", "in coda") : percent >= 0 ? QStringLiteral("%1%").arg(percent) : QString());
+        painter.drawText(figure, Qt::AlignRight | Qt::AlignVCenter, m_queued ? ngTr("queued") : percent >= 0 ? QStringLiteral("%1%").arg(percent) : QString());
         if (!m_queued && percent > 2 && entry.startedAt > 0) {
             const qint64 took = QDateTime::currentMSecsSinceEpoch() - entry.startedAt;
             const qint64 left = took * (100 - percent) / percent / 1000;
             painter.setFont(small);
             painter.setPen(inkOf(this, 0.60));
-            painter.drawText(QRectF(right + 8, 46, 84, 18), Qt::AlignRight | Qt::AlignVCenter,
-                             ngTr("%1:%2 left", "ancora %1:%2").arg(left / 60).arg(left % 60, 2, 10, QLatin1Char('0')));
+            painter.drawText(QRectF(right + 8, 46, 84, 18),
+                             Qt::AlignRight | Qt::AlignVCenter,
+                             ngTr("%1:%2 left").arg(left / 60).arg(left % 60, 2, 10, QLatin1Char('0')));
         }
     }
 };
@@ -635,7 +640,9 @@ protected:
         // what it made under the title; a quick action that left nothing says so; a deletion has no second line, and
         // its title stands level with the icon
         const bool fileWork = m_done.id.startsWith(QLatin1String("io-")) || m_done.id.startsWith(QLatin1String("dl-"));
-        const QString made = !m_done.results.isEmpty() ? QStringLiteral("→ ") + m_done.results.join(QStringLiteral(", ")) : fileWork || m_done.unknown ? QString() : ngTr("nothing made", "nessun risultato");
+        const QString made = !m_done.results.isEmpty() ? QStringLiteral("→ ") + m_done.results.join(QStringLiteral(", "))
+            : fileWork || m_done.unknown               ? QString()
+                                                       : ngTr("nothing made");
         paintTitle(&painter, this, QRectF(left, made.isEmpty() ? middle - 10 : 6, right - left, 20), m_done.label, m_done.url, font());
         QFont small = font();
         small.setPointSizeF(qMax(7.0, font().pointSizeF() - 0.5));
@@ -678,7 +685,7 @@ NgHistoryPage::NgHistoryPage(QWidget *parent)
     layout->setSpacing(6);
     auto *top = new QHBoxLayout;
     top->setSpacing(10);
-    auto *title = new QLabel(ngTr("Jobs", "Lavori"), this);
+    auto *title = new QLabel(ngTr("Jobs"), this);
     QFont large = title->font();
     large.setPointSizeF(large.pointSizeF() * 1.6);
     title->setFont(large);
@@ -688,9 +695,8 @@ NgHistoryPage::NgHistoryPage(QWidget *parent)
     top->addWidget(m_status);
     top->addStretch(1);
     // one at a time or all together: the same setting as in the quick actions' page, at hand where the queue shows
-    auto *series = new QCheckBox(ngTr("One at a time", "Una alla volta"), this);
-    series->setToolTip(ngTr("On: a new quick action waits in the queue until the one at work has ended. Off: every action starts at once, side by side.",
-                            "Acceso: una nuova azione rapida aspetta in coda che quella al lavoro sia finita. Spento: ogni azione parte subito, in parallelo."));
+    auto *series = new QCheckBox(ngTr("One at a time"), this);
+    series->setToolTip(ngTr("On: a new quick action waits in the queue until the one at work has ended. Off: every action starts at once, side by side."));
     series->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
     connect(series, &QCheckBox::toggled, this, [](bool on) {
         setNgSetting("JOBS_SERIES", on ? QStringLiteral("1") : QStringLiteral("0"));
@@ -701,11 +707,11 @@ NgHistoryPage::NgHistoryPage(QWidget *parent)
     });
     top->addWidget(series);
     m_grouping = new QComboBox(this);
-    m_grouping->addItem(ngTr("By day", "Per giorno"));
-    m_grouping->addItem(ngTr("By action", "Per azione"));
+    m_grouping->addItem(ngTr("By day"));
+    m_grouping->addItem(ngTr("By action"));
     m_grouping->setCurrentIndex(ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0);
     top->addWidget(m_grouping);
-    auto *clear = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear-history")), ngTr("Clear history", "Svuota storico"), this);
+    auto *clear = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear-history")), ngTr("Clear history"), this);
     top->addWidget(clear);
     layout->addLayout(top);
     auto *scroll = new QScrollArea(this);
@@ -790,8 +796,9 @@ void NgHistoryPage::rebuild(bool force)
         shape += QLatin1Char('\n') + job.url.toString() + (job.queued ? QLatin1Char('q') : QLatin1Char('r'));
         job.queued ? ++waiting : ++running;
     }
-    m_status->setText(running + waiting == 0 ? ngTr("nothing at work", "nessun lavoro in corso")
-                                             : waiting == 0 ? ngTr("%1 at work", "%1 attivi").arg(running) : ngTr("%1 at work · %2 queued", "%1 attivi · %2 in coda").arg(running).arg(waiting));
+    m_status->setText(running + waiting == 0 ? ngTr("nothing at work")
+                          : waiting == 0     ? ngTr("%1 at work").arg(running)
+                                             : ngTr("%1 at work · %2 queued").arg(running).arg(waiting));
     if (!force && shape == m_shape) {
         for (QWidget *card : std::as_const(m_cards)) {
             card->update(); // (how far it is)
@@ -809,7 +816,7 @@ void NgHistoryPage::rebuild(bool force)
         delete item;
     }
     if (!jobs.isEmpty()) {
-        m_rows->addWidget(sectionCaption(ngTr("At work", "In corso"), m_content));
+        m_rows->addWidget(sectionCaption(ngTr("At work"), m_content));
         auto *holder = new QWidget(m_content);
         auto *grid = new QGridLayout(holder);
         grid->setContentsMargins(0, 4, 0, 4);
@@ -824,12 +831,12 @@ void NgHistoryPage::rebuild(bool force)
             buttons->setSpacing(6);
             buttons->addStretch(1);
             const QUrl url = job.url;
-            auto *show = roundButton(card, QStringLiteral("document-open-folder"), ngTr("Show in Dolphin NG", "Mostra in Dolphin NG"));
+            auto *show = roundButton(card, QStringLiteral("document-open-folder"), ngTr("Show in Dolphin NG"));
             connect(show, &QToolButton::clicked, this, [this, url] {
                 showInDolphin(url);
             });
             buttons->addWidget(show);
-            auto *stop = roundButton(card, QStringLiteral("dialog-cancel"), job.queued ? ngTr("Take off the queue", "Togli dalla coda") : ngTr("Stop", "Ferma"));
+            auto *stop = roundButton(card, QStringLiteral("dialog-cancel"), job.queued ? ngTr("Take off the queue") : ngTr("Stop"));
             connect(stop, &QToolButton::clicked, this, [url, queued = job.queued] {
                 NgActivity::self()->cancel(url, queued);
             });
@@ -856,8 +863,10 @@ void NgHistoryPage::rebuild(bool force)
     const QDate today = QDate::currentDate();
     for (const auto &done : std::as_const(all)) {
         const QDate day = QDateTime::fromMSecsSinceEpoch(done.endedAt).date();
-        QString name = byAction ? done.label
-            : day == today ? ngTr("Today", "Oggi") : day == today.addDays(-1) ? ngTr("Yesterday", "Ieri") : QLocale().toString(day, QLocale::LongFormat);
+        QString name = byAction        ? done.label
+            : day == today             ? ngTr("Today")
+            : day == today.addDays(-1) ? ngTr("Yesterday")
+                                       : QLocale().toString(day, QLocale::LongFormat);
         if (!groups.contains(name)) {
             order.append(name);
         }
@@ -874,7 +883,7 @@ void NgHistoryPage::rebuild(bool force)
             const QUrl url = entries.at(i).url;
             const QStringList results = entries.at(i).results;
             const QUrl where = entries.at(i).where;
-            auto *show = roundButton(row, QStringLiteral("document-open-folder"), ngTr("Show in Dolphin NG", "Mostra in Dolphin NG"));
+            auto *show = roundButton(row, QStringLiteral("document-open-folder"), ngTr("Show in Dolphin NG"));
             connect(show, &QToolButton::clicked, this, [this, url, results, where] {
                 // a copy or a move: the item where it went (in that folder under its own name, or the place itself)
                 if (where.isLocalFile()) {
@@ -894,8 +903,8 @@ void NgHistoryPage::rebuild(bool force)
         }
     }
     if (all.isEmpty()) {
-        auto *none = new QLabel(wanted.isEmpty() ? ngTr("No quick action has ended yet: they will be listed here.", "Nessuna azione rapida è ancora finita: compariranno qui.")
-                                                 : ngTr("Nothing in the history matches.", "Niente nello storico corrisponde."), m_content);
+        auto *none = new QLabel(wanted.isEmpty() ? ngTr("No quick action has ended yet: they will be listed here.") : ngTr("Nothing in the history matches."),
+                                m_content);
         none->setEnabled(false);
         none->setContentsMargins(4, 16, 4, 4);
         m_rows->addWidget(none);

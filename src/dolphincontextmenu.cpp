@@ -318,7 +318,9 @@ void DolphinContextMenu::addItemContextMenu()
         const KFileItemList items = m_selectedItems;
         const bool all = view->ngAllPinned(items);
         addAction(QIcon::fromTheme(all ? QStringLiteral("window-unpin") : QStringLiteral("window-pin")),
-                  all ? ngTr("Unpin from the Top", "Togli dall'alto") : ngTr("Pin to the Top", "Fissa in alto"), this, [view, items, all] {
+                  all ? ngTr("Unpin from the Top") : ngTr("Pin to the Top"),
+                  this,
+                  [view, items, all] {
                       view->ngSetPinned(items, !all);
                   });
     }

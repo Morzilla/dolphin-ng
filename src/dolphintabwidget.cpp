@@ -806,7 +806,7 @@ QString DolphinTabWidget::tabName(DolphinTabPage *tabPage) const
         return QString();
     }
     if (tabPage->property("ngHistoryTab").toBool()) {
-        return ngTr("History", "Storico");
+        return ngTr("History");
     }
     // clang-format off
     QString name;

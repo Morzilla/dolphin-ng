@@ -202,28 +202,31 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     // view groups its history. A section of rows, as on the NG page
     {
         using namespace NgSettingsUi;
-        auto *running = new NgSection(ngTr("Running", "Esecuzione"), QString(), this);
+        auto *running = new NgSection(ngTr("Running"), QString(), this);
         m_oneAtATime = new NgSwitch(running);
         m_oneAtATime->setChecked(ngSetting("JOBS_SERIES") == QLatin1String("1"));
         m_oneAtATime->setEnabled(!ngSettingFromEnvironment("JOBS_SERIES"));
         connect(m_oneAtATime, &QCheckBox::toggled, this, [this] {
             Q_EMIT changed();
         });
-        auto *seriesRow = new NgRow(ngTr("One at a time", "Una alla volta"), ngTr("The others wait in the queue.", "Le altre aspettano in coda."), m_oneAtATime, NgRow::Beside, running);
-        seriesRow->setToolTip(ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue.",
-                                   "Spento: ogni azione parte subito, in parallelo. Acceso: una nuova azione aspetta che quella al lavoro sia finita; il pulsante dei lavori nella barra del titolo mostra la coda."));
+        auto *seriesRow = new NgRow(ngTr("One at a time"), ngTr("The others wait in the queue."), m_oneAtATime, NgRow::Beside, running);
+        seriesRow->setToolTip(
+            ngTr("Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows "
+                 "the queue."));
         running->body()->addWidget(seriesRow);
         // (the history of the jobs by day or by action: the choice of the jobs view, here beside how the jobs run)
-        m_jobsGrouping = new NgSegment({ngTr("Day", "Giorno"), ngTr("Action", "Azione")}, running);
+        m_jobsGrouping = new NgSegment({ngTr("Day"), ngTr("Action")}, running);
         m_jobsGrouping->setCurrentIndex(ngSetting("JOBS_GROUPING") == QLatin1String("action") ? 1 : 0);
         m_jobsGrouping->setEnabled(!ngSettingFromEnvironment("JOBS_GROUPING"));
         connect(m_jobsGrouping->group(), &QButtonGroup::idToggled, this, [this] {
             Q_EMIT changed();
         });
-        running->body()->addWidget(new NgRow(ngTr("Job history grouped by", "Cronologia dei lavori raggruppata per"),
-                                             ngTr("How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view.",
-                                                  "Come la vista dei lavori (il pulsante dei lavori nella barra del titolo) raggruppa i lavori finiti. La stessa scelta è in quella vista."),
-                                             m_jobsGrouping, NgRow::Beside, running));
+        running->body()->addWidget(
+            new NgRow(ngTr("Job history grouped by"),
+                      ngTr("How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view."),
+                      m_jobsGrouping,
+                      NgRow::Beside,
+                      running));
         auto *runningLine = new QHBoxLayout(); // (clear of the window's edge, as the columns below)
         runningLine->setContentsMargins(0, 0, 10, 0);
         runningLine->addWidget(running);
@@ -232,16 +235,14 @@ NgActionsPage::NgActionsPage(QWidget *parent)
 
     // ---- the pill, as a card will show it
     auto *top = new QHBoxLayout();
-    auto *pillCaption = new QLabel(ngTr("On a card:", "Sulla card:"), this);
+    auto *pillCaption = new QLabel(ngTr("On a card:"), this);
     pillCaption->setEnabled(false);
     top->addWidget(pillCaption);
     m_pill = new NgPillPreview(this);
     top->addWidget(m_pill, 1);
     outer->addLayout(top);
     auto *intro = new QLabel(ngTr("The pill shows the first action with its name, then the applications and “Open with”, then the other actions of the "
-                                  "kind, then cut, copy and pin. Drag to change the order; the check switches one off.",
-                                  "La pill mostra la prima azione col nome, poi le applicazioni e “Apri con”, poi le altre azioni del tipo, poi taglia, "
-                                  "copia e fissa. Trascina per cambiare l'ordine; la spunta spegne un'azione."),
+                                  "kind, then cut, copy and pin. Drag to change the order; the check switches one off."),
                              this);
     intro->setWordWrap(true);
     intro->setEnabled(false);
@@ -253,14 +254,14 @@ NgActionsPage::NgActionsPage(QWidget *parent)
 
     // ---- the kinds
     auto *kindsColumn = new QVBoxLayout();
-    auto *kindsTitle = new QLabel(ngTr("Kinds", "Tipi"), this);
+    auto *kindsTitle = new QLabel(ngTr("Kinds"), this);
     kindsTitle->setEnabled(false);
     kindsColumn->addWidget(kindsTitle);
     m_kindList = new QListWidget(this);
     m_kindList->setFixedWidth(150);
     kindsColumn->addWidget(m_kindList, 1);
-    auto *addKindButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), ngTr("Custom kind…", "Tipo personalizzato…"), this);
-    addKindButton->setToolTip(ngTr("By extension or type: *.md, text/markdown", "Per estensione o tipo: *.md, text/markdown"));
+    auto *addKindButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), ngTr("Custom kind…"), this);
+    addKindButton->setToolTip(ngTr("By extension or type: *.md, text/markdown"));
     kindsColumn->addWidget(addKindButton);
     panes->addLayout(kindsColumn);
 
@@ -276,11 +277,11 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     m_list->setSpacing(1);
     listColumn->addWidget(m_list, 1);
     auto *adds = new QHBoxLayout();
-    auto *addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), ngTr("Add", "Aggiungi"), this);
+    auto *addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), ngTr("Add"), this);
     auto *addMenu = new QMenu(addButton);
-    QAction *newButton = addMenu->addAction(QIcon::fromTheme(QStringLiteral("utilities-terminal")), ngTr("A command…", "Un comando…"));
-    QAction *fromMenu = addMenu->addAction(QIcon::fromTheme(QStringLiteral("application-menu")), ngTr("From a service menu…", "Da un menu di servizio…"));
-    QAction *fromApp = addMenu->addAction(QIcon::fromTheme(QStringLiteral("applications-other")), ngTr("An application…", "Un'applicazione…"));
+    QAction *newButton = addMenu->addAction(QIcon::fromTheme(QStringLiteral("utilities-terminal")), ngTr("A command…"));
+    QAction *fromMenu = addMenu->addAction(QIcon::fromTheme(QStringLiteral("application-menu")), ngTr("From a service menu…"));
+    QAction *fromApp = addMenu->addAction(QIcon::fromTheme(QStringLiteral("applications-other")), ngTr("An application…"));
     addButton->setMenu(addMenu);
     adds->addWidget(addButton);
     adds->addStretch();
@@ -297,26 +298,26 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     auto *form = new QFormLayout();
     form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     m_name = new QLineEdit(m_editor);
-    form->addRow(ngTr("Name:", "Nome:"), m_name);
+    form->addRow(ngTr("Name:"), m_name);
     m_icon = new KIconButton(m_editor);
     m_icon->setIconSize(22);
     m_icon->setIconType(KIconLoader::Small, KIconLoader::Action);
-    form->addRow(ngTr("Icon:", "Icona:"), m_icon);
+    form->addRow(ngTr("Icon:"), m_icon);
     m_command = new QPlainTextEdit(m_editor);
     QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     m_command->setFont(mono);
     m_command->setFixedHeight(QFontMetrics(mono).height() * 4 + 12);
     m_command->setTabChangesFocus(true);
-    form->addRow(ngTr("Command:", "Comando:"), m_command);
+    form->addRow(ngTr("Command:"), m_command);
     m_placeholders = new QWidget(m_editor);
     auto *placeholderRow = new QHBoxLayout(m_placeholders);
     placeholderRow->setContentsMargins(0, 0, 0, 0);
     placeholderRow->setSpacing(4);
-    const QList<std::pair<QString, QString>> placeholders{{QStringLiteral("{file}"), ngTr("the file", "il file")},
-                                                          {QStringLiteral("{name}"), ngTr("its name without the extension", "il nome senza estensione")},
-                                                          {QStringLiteral("{ext}"), ngTr("the extension", "l'estensione")},
-                                                          {QStringLiteral("{dir}"), ngTr("its folder", "la sua cartella")},
-                                                          {QStringLiteral("{choice}"), ngTr("what was picked in the menu below", "la voce scelta nel menu qui sotto")}};
+    const QList<std::pair<QString, QString>> placeholders{{QStringLiteral("{file}"), ngTr("the file")},
+                                                          {QStringLiteral("{name}"), ngTr("its name without the extension")},
+                                                          {QStringLiteral("{ext}"), ngTr("the extension")},
+                                                          {QStringLiteral("{dir}"), ngTr("its folder")},
+                                                          {QStringLiteral("{choice}"), ngTr("what was picked in the menu below")}};
     for (const auto &[text, tip] : placeholders) {
         auto *button = new QToolButton(m_placeholders);
         button->setText(text);
@@ -332,30 +333,26 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     placeholderRow->addStretch();
     form->addRow(QString(), m_placeholders);
     m_choices = new QLineEdit(m_editor);
-    m_choices->setToolTip(ngTr("Optional: a small menu on the pill; what is picked goes in {choice}", "Facoltativo: un piccolo menu sulla pill; la voce scelta va in {choice}"));
+    m_choices->setToolTip(ngTr("Optional: a small menu on the pill; what is picked goes in {choice}"));
     m_choices->setPlaceholderText(QStringLiteral("75%, 50%, 25%"));
-    form->addRow(ngTr("Menu:", "Menu:"), m_choices);
+    form->addRow(ngTr("Menu:"), m_choices);
     editorColumn->addLayout(form);
-    m_isMain = new QCheckBox(ngTr("Main (first, with its name)", "Principale (prima, col nome)"), m_editor);
+    m_isMain = new QCheckBox(ngTr("Main (first, with its name)"), m_editor);
     editorColumn->addWidget(m_isMain);
-    m_confirm = new QCheckBox(ngTr("Ask before running it", "Chiedi prima di eseguirla"), m_editor);
+    m_confirm = new QCheckBox(ngTr("Ask before running it"), m_editor);
     editorColumn->addWidget(m_confirm);
     auto *note = new QLabel(ngTr("Runs with sh, without a terminal, in the folder of the file. What it makes next to the file, named after it, "
-                                 "appears beside it with the work's progress, as for the built-in actions.",
-                                 "Gira con sh, senza terminale, nella cartella del file. Quello che crea accanto al file, col suo nome, "
-                                 "compare vicino con l'avanzamento del lavoro, come per le azioni integrate."),
-                              m_editor);
+                                 "appears beside it with the work's progress, as for the built-in actions."),
+                            m_editor);
     note->setWordWrap(true);
     note->setEnabled(false);
     editorColumn->addWidget(note);
-    m_builtinNote = new QLabel(ngTr("A built-in action: it can be moved and switched off. To change it, make a copy of your own.",
-                                    "Un'azione integrata: si può spostare e spegnere. Per cambiarla, fanne una copia tua."),
-                               m_editor);
+    m_builtinNote = new QLabel(ngTr("A built-in action: it can be moved and switched off. To change it, make a copy of your own."), m_editor);
     m_builtinNote->setWordWrap(true);
     editorColumn->addWidget(m_builtinNote);
     auto *editorButtons = new QHBoxLayout();
-    m_copy = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-copy")), ngTr("Make a copy to change", "Fanne una copia da modificare"), m_editor);
-    m_delete = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete")), ngTr("Delete", "Elimina"), m_editor);
+    m_copy = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-copy")), ngTr("Make a copy to change"), m_editor);
+    m_delete = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete")), ngTr("Delete"), m_editor);
     editorButtons->addWidget(m_copy);
     editorButtons->addStretch();
     editorButtons->addWidget(m_delete);
@@ -406,7 +403,7 @@ NgActionsPage::NgActionsPage(QWidget *parent)
     connect(addKindButton, &QPushButton::clicked, this, &NgActionsPage::addKind);
     connect(newButton, &QAction::triggered, this, [this] {
         NgActionInfo info;
-        info.label = ngTr("New action", "Nuova azione");
+        info.label = ngTr("New action");
         info.icon = QStringLiteral("system-run");
         addCustom(info);
         m_name->setFocus();
@@ -589,7 +586,7 @@ void NgActionsPage::showList()
 {
     m_filling = true;
     m_list->clear();
-    m_listTitle->setText(ngTr("Actions: %1", "Azioni: %1").arg(ngActionKindName(m_kind)));
+    m_listTitle->setText(ngTr("Actions: %1").arg(ngActionKindName(m_kind)));
     const QList<Entry> list = m_lists.value(m_kind);
     // the main one: the marked one when it is on, otherwise the first that is on
     QString main = m_main.value(m_kind);
@@ -609,10 +606,10 @@ void NgActionsPage::showList()
     for (const Entry &entry : list) {
         QString text = entry.info.label;
         if (m_kind != QLatin1String("all") && entry.info.id == main) {
-            text += QStringLiteral("   · ") + ngTr("main", "principale");
+            text += QStringLiteral("   · ") + ngTr("main");
         }
         if (entry.info.custom) {
-            text += QStringLiteral("   · ") + ngTr("yours", "tua");
+            text += QStringLiteral("   · ") + ngTr("yours");
         }
         auto *item = new QListWidgetItem(actionIcon(entry.info.icon), text, m_list);
         item->setData(Qt::UserRole, entry.info.id);
@@ -640,7 +637,7 @@ void NgActionsPage::showEditor()
     Entry *entry = current();
     m_editor->setEnabled(entry);
     const bool custom = entry && entry->info.custom;
-    m_editorTitle->setText(!entry ? QString() : custom ? ngTr("Your action", "La tua azione") : ngTr("Built-in action", "Azione integrata"));
+    m_editorTitle->setText(!entry ? QString() : custom ? ngTr("Your action") : ngTr("Built-in action"));
     m_name->setText(entry ? entry->info.label : QString());
     m_name->setReadOnly(!custom);
     m_icon->setIcon(entry ? entry->info.icon : QString());
@@ -797,7 +794,7 @@ void NgActionsPage::addFromServiceMenu()
         }
     }
     if (found.isEmpty()) {
-        menu.addAction(ngTr("No service menu is installed", "Nessun menu di servizio installato"))->setEnabled(false);
+        menu.addAction(ngTr("No service menu is installed"))->setEnabled(false);
     }
     for (const auto &[menuName, info] : std::as_const(found)) {
         QAction *action = menu.addAction(actionIcon(info.icon), QStringLiteral("%1 — %2").arg(info.label, menuName));
@@ -818,7 +815,7 @@ void NgActionsPage::addFromApplication()
     }
     const KService::Ptr service = dialog.service();
     NgActionInfo info;
-    info.label = ngTr("Open with %1", "Apri con %1").arg(service->name());
+    info.label = ngTr("Open with %1").arg(service->name());
     info.icon = service->icon();
     info.command = commandFromExec(service->exec(), service->icon(), service->name(), service->entryPath());
     if (!info.command.contains(QLatin1String("{file}"))) {
@@ -831,13 +828,12 @@ void NgActionsPage::addKind()
 {
     bool ok = false;
     const QString pattern = QInputDialog::getText(this,
-                                                  ngTr("Custom kind", "Tipo personalizzato"),
-                                                  ngTr("Files by extension or by type, several separated by “;”:\n*.md; *.markdown   or   text/markdown",
-                                                       "File per estensione o per tipo, più d'uno separati da “;”:\n*.md; *.markdown   oppure   text/markdown"),
+                                                  ngTr("Custom kind"),
+                                                  ngTr("Files by extension or by type, several separated by “;”:\n*.md; *.markdown   or   text/markdown"),
                                                   QLineEdit::Normal,
                                                   QString(),
                                                   &ok)
-                                  .trimmed();
+                                .trimmed();
     if (!ok || pattern.isEmpty()) {
         return;
     }

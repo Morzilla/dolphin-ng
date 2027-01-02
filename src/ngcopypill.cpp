@@ -88,9 +88,9 @@ QString ngTimeLeft(const NgCopyJobs::Job &job)
         return {};
     }
     const qint64 s = qMax<qint64>(0, (job.totalBytes - job.bytes) / job.speed);
-    return s < 60 ? ngTr("%1 s", "%1 s").arg(qMax<qint64>(1, s))
-        : s < 3600 ? ngTr("%1 min", "%1 min").arg((s + 59) / 60)
-                   : ngTr("%1 h %2 min", "%1 h %2 min").arg(s / 3600).arg((s % 3600) / 60);
+    return s < 60  ? ngTr("%1 s").arg(qMax<qint64>(1, s))
+        : s < 3600 ? ngTr("%1 min").arg((s + 59) / 60)
+                   : ngTr("%1 h %2 min").arg(s / 3600).arg((s % 3600) / 60);
 }
 
 // (the first word of the job's name: "Copying", "Copia in corso" -> "Copia")
@@ -340,15 +340,15 @@ public:
             }
             QStringList detail;
             if (job.totalFiles > 1) {
-                detail << ngTr("%1 of %2", "%1 di %2").arg(QLocale().toString(job.files), QLocale().toString(job.totalFiles));
+                detail << ngTr("%1 of %2").arg(QLocale().toString(job.files), QLocale().toString(job.totalFiles));
             } else if (!job.file.isEmpty()) {
                 detail << ngFileName(job.file);
             }
             if (job.paused) {
-                detail << ngTr("paused", "in pausa");
+                detail << ngTr("paused");
             } else {
                 if (job.speed > 0) {
-                    detail << ngTr("%1/s", "%1/s").arg(KIO::convertSize(job.speed));
+                    detail << ngTr("%1/s").arg(KIO::convertSize(job.speed));
                 }
                 const QString left = ngTimeLeft(job);
                 if (!left.isEmpty()) {
@@ -356,11 +356,11 @@ public:
                 }
             }
             row.detail->setText(detail.join(QStringLiteral(" · ")));
-            row.percent->setText(ngTr("%1%", "%1%").arg(job.percent));
+            row.percent->setText(ngTr("%1%").arg(job.percent));
             row.band->set(NgCopyJobs::self()->speeds(job.id), job.percent);
             if (row.pause) {
                 row.pause->setIcon(QIcon::fromTheme(job.paused ? QStringLiteral("media-playback-start") : QStringLiteral("media-playback-pause")));
-                row.pause->setToolTip(job.paused ? ngTr("Resume", "Riprendi") : ngTr("Pause", "Pausa"));
+                row.pause->setToolTip(job.paused ? ngTr("Resume") : ngTr("Pause"));
             }
         }
         adjustSize();
@@ -456,7 +456,7 @@ private:
             auto *buttonsLayout = new QHBoxLayout(buttons);
             buttonsLayout->setContentsMargins(0, 0, 0, 0);
             buttonsLayout->setSpacing(6);
-            auto *hint = new QLabel(ngTr("Click the pill: the notification", "Clic sulla pillola: la notifica"), buttons);
+            auto *hint = new QLabel(ngTr("Click the pill: the notification"), buttons);
             hint->setFont(small);
             hint->setPalette(dim);
             buttonsLayout->addWidget(hint, 1);
@@ -476,7 +476,7 @@ private:
                 cancel->setAutoRaise(true);
                 cancel->setIconSize(QSize(16, 16));
                 cancel->setIcon(QIcon::fromTheme(QStringLiteral("dialog-cancel")));
-                cancel->setToolTip(ngTr("Cancel", "Annulla"));
+                cancel->setToolTip(ngTr("Cancel"));
                 connect(cancel, &QToolButton::clicked, this, [id] {
                     NgCopyJobs::self()->cancel(id);
                 });
@@ -539,8 +539,8 @@ QSize NgCopyPill::sizeHint() const
     bold.setWeight(QFont::DemiBold);
     QFont boldest = font();
     boldest.setWeight(QFont::Bold);
-    const int text = QFontMetrics(bold).horizontalAdvance(label()) + 6 + QFontMetrics(boldest).horizontalAdvance(ngTr("%1%", "%1%").arg(job.percent));
-    const QString left = job.paused ? ngTr("paused", "in pausa") : ngTimeLeft(job);
+    const int text = QFontMetrics(bold).horizontalAdvance(label()) + 6 + QFontMetrics(boldest).horizontalAdvance(ngTr("%1%").arg(job.percent));
+    const QString left = job.paused ? ngTr("paused") : ngTimeLeft(job);
     const int rest = left.isEmpty() ? 0 : 6 + fontMetrics().horizontalAdvance(left);
     return QSize(6 + 16 + 7 + text + rest + 11, 26);
 }
@@ -587,10 +587,10 @@ void NgCopyPill::paintEvent(QPaintEvent *)
     boldest.setWeight(QFont::Bold);
     painter.setFont(boldest);
     painter.setPen(accent);
-    const QString percent = ngTr("%1%", "%1%").arg(job.percent);
+    const QString percent = ngTr("%1%").arg(job.percent);
     painter.drawText(QRectF(x, 0, width() - x, height()), Qt::AlignVCenter | Qt::AlignLeft, percent);
     x += QFontMetrics(boldest).horizontalAdvance(percent) + 6;
-    const QString left = job.paused ? ngTr("paused", "in pausa") : ngTimeLeft(job);
+    const QString left = job.paused ? ngTr("paused") : ngTimeLeft(job);
     if (!left.isEmpty()) {
         QColor dim = ink;
         dim.setAlphaF(0.7);

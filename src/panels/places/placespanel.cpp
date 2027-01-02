@@ -955,9 +955,7 @@ void PlacesPanel::mouseMoveEvent(QMouseEvent *event)
     if (key != m_ngTitleHover) {
         m_ngTitleHover = key;
         viewport()->setCursor(key.isEmpty() ? Qt::ArrowCursor : Qt::PointingHandCursor);
-        setToolTip(key.isEmpty() ? QString()
-                       : ngSectionCollapsed(key) ? ngTr("Click to show this section", "Clic per mostrare la sezione")
-                                                 : ngTr("Click to fold this section", "Clic per richiudere la sezione"));
+        setToolTip(key.isEmpty() ? QString() : ngSectionCollapsed(key) ? ngTr("Click to show this section") : ngTr("Click to fold this section"));
         viewport()->update();
     }
     KFilePlacesView::mouseMoveEvent(event);

@@ -212,29 +212,26 @@ int ngSettingsGeneration()
     return ngGeneration;
 }
 
-// The texts are written in the code in English and in Italian; the other languages are catalogues,
-// po/<language>/dolphin-ng.po (see ng/translations/README.md), looked up by the English text (NgCatalogue). Not KDE's
-// i18n: that one wants its "%1" filled in by the same call, and these texts are used as they are, or filled in by
-// QString::arg().
+// dolphin-ng: use a separate catalogue for the NG texts. Callers may fill in %1 later with QString::arg().
 static const NgCatalogue &ngCatalogue()
 {
     static const NgCatalogue catalogue("dolphin-ng", DOLPHIN_NG_LOCALEDIR);
     return catalogue;
 }
 
-QString ngTr(const char *english, const char *italian)
+QString ngTr(const char *english)
 {
-    return ngCatalogue().text(english, italian);
+    return ngCatalogue().text(english);
 }
 
-QString ngTrc(const char *context, const char *english, const char *italian)
+QString ngTrc(const char *context, const char *english)
 {
-    return ngCatalogue().text(context, english, italian);
+    return ngCatalogue().text(context, english);
 }
 
-QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian)
+QString ngTrn(qint64 count, const char *one, const char *many)
 {
-    return ngCatalogue().text(count, one, many, oneItalian, manyItalian);
+    return ngCatalogue().text(count, one, many);
 }
 
 // The look Dolphin NG starts with, where it differs from "not set": the sidebar over the blurred desktop, cards
@@ -1036,8 +1033,8 @@ void NgActivity::offerNewFile(const QUrl &url, const QDateTime &modified)
             if (origin.isValid() && !origin.host().isEmpty()) {
                 Done done;
                 done.url = url;
-                done.label = ngTr("Download", "Scaricamento");
-                done.results = {ngTr("from ", "da ") + (origin.host().startsWith(QLatin1String("www.")) ? origin.host().mid(4) : origin.host())};
+                done.label = ngTr("Download");
+                done.results = {ngTr("from ") + (origin.host().startsWith(QLatin1String("www.")) ? origin.host().mid(4) : origin.host())};
                 done.startedAt = info.birthTime().isValid() ? info.birthTime().toMSecsSinceEpoch() : made;
                 done.endedAt = made;
                 addToHistory(QStringLiteral("dl-%1-%2").arg(qHash(info.absoluteFilePath())).arg(made / 1000), done);
@@ -1130,7 +1127,7 @@ void NgActivity::link(const QUrl &parent, const QUrl &child, const QString &by)
     }
     // while the parent is still at work, the new file waits with a turning arc
     if (m_entries.contains(parentKey) && !m_entries.contains(childKey)) {
-        const QString waiting = ngTr("On its way…", "In arrivo…");
+        const QString waiting = ngTr("On its way…");
         if (m_pids.contains(parentKey)) {
             setUntilProcessEnds(child, m_pids.value(parentKey), waiting);
         } else {
@@ -1535,7 +1532,7 @@ bool NgActivity::start(const QUrl &url, const QString &label, const QString &pro
     if (fileBusy || (ngSetting("JOBS_SERIES") == QLatin1String("1") && !m_programs.isEmpty())) {
         m_queue.append(job);
         if (!fileBusy) {
-            set(url, -1, ngTr("Queued", "In coda"));
+            set(url, -1, ngTr("Queued"));
         }
         return true;
     }
@@ -1547,7 +1544,7 @@ void NgActivity::notStarted(const Waiting &job, bool failed)
     static int count = 0;
     Done done;
     done.url = job.url;
-    done.label = job.label + (failed ? ngTr(" (could not start)", " (non avviata)") : ngTr(" (closed while it was in the queue)", " (chiuso mentre era in coda)"));
+    done.label = job.label + (failed ? ngTr(" (could not start)") : ngTr(" (closed while it was in the queue)"));
     done.startedAt = done.endedAt = QDateTime::currentMSecsSinceEpoch();
     done.failed = failed;
     done.stopped = !failed;
@@ -1726,7 +1723,7 @@ void NgActivity::cancel(const QUrl &url, bool queued)
     }
     m_watched.remove(k);
     if (m_entries.contains(k)) {
-        m_entries[k].text = ngTr("Stopping…", "Annullamento…");
+        m_entries[k].text = ngTr("Stopping…");
         m_entries[k].percent = -1;
     }
     if (untied) {
@@ -1895,7 +1892,7 @@ static NgQuickAction ngPinAction()
 {
     NgQuickAction pin;
     pin.id = QStringLiteral("pin");
-    pin.label = ngTr("Pin to the top / Unpin", "Fissa in alto / Togli dall'alto");
+    pin.label = ngTr("Pin to the top / Unpin");
     pin.program = QStringLiteral("@pin");
     pin.icon = QStringLiteral("ng-pin");
     return pin;
@@ -1963,7 +1960,7 @@ QStringList ngActionKinds()
 QString ngActionKindName(const QString &kind)
 {
     if (kind == QLatin1String("image")) {
-        return ngTr("Images", "Immagini");
+        return ngTr("Images");
     } else if (kind == QLatin1String("pdf")) {
         return QStringLiteral("PDF");
     } else if (kind == QLatin1String("audio")) {
@@ -1971,9 +1968,9 @@ QString ngActionKindName(const QString &kind)
     } else if (kind == QLatin1String("video")) {
         return QStringLiteral("Video");
     } else if (kind == QLatin1String("archive")) {
-        return ngTr("Archives", "Archivi");
+        return ngTr("Archives");
     } else if (kind == QLatin1String("all")) {
-        return ngTr("Every file", "Tutti i file");
+        return ngTr("Every file");
     }
     return kind; // a pattern: "*.md", "text/markdown"
 }
@@ -2006,29 +2003,32 @@ QList<NgActionInfo> ngBuiltinActions(const QString &kind)
         return a;
     };
     if (kind == QLatin1String("image")) {
-        return {info("resize", ngTr("Resize", "Ridimensiona"), "view-fullscreen", "magick {file} -resize {choice} {name}-{choice}.{ext}"),
-                info("gif-mp4", ngTr("To MP4 (GIF)", "In MP4 (GIF)"), "video-x-generic", "ffmpeg -i {file} -movflags faststart -pix_fmt yuv420p {name}.mp4")};
+        return {info("resize", ngTr("Resize"), "view-fullscreen", "magick {file} -resize {choice} {name}-{choice}.{ext}"),
+                info("gif-mp4", ngTr("To MP4 (GIF)"), "video-x-generic", "ffmpeg -i {file} -movflags faststart -pix_fmt yuv420p {name}.mp4")};
     } else if (kind == QLatin1String("pdf")) {
-        return {info("pdf-png", ngTr("To PNG", "In PNG"), "image-x-generic", "pdftoppm -png -r 150 {file} {name}"),
-                info("pdf-text", ngTr("Extract the text", "Estrai il testo"), "text-plain", "pdftotext -layout {file} {name}.txt")};
+        return {info("pdf-png", ngTr("To PNG"), "image-x-generic", "pdftoppm -png -r 150 {file} {name}"),
+                info("pdf-text", ngTr("Extract the text"), "text-plain", "pdftotext -layout {file} {name}.txt")};
     } else if (kind == QLatin1String("audio")) {
-        return {info("transcribe", ngTr("Transcribe", "Trascrivi"), "text-x-generic", "ng-transcribe {file}"),
-                info("to-mp3", ngTr("To MP3", "In MP3"), "audio-x-generic", "ffmpeg -i {file} -q:a 2 {name}.mp3"),
-                info("to-flac", ngTr("To FLAC", "In FLAC"), "audio-x-generic", "ffmpeg -i {file} {name}.flac")};
+        return {info("transcribe", ngTr("Transcribe"), "text-x-generic", "ng-transcribe {file}"),
+                info("to-mp3", ngTr("To MP3"), "audio-x-generic", "ffmpeg -i {file} -q:a 2 {name}.mp3"),
+                info("to-flac", ngTr("To FLAC"), "audio-x-generic", "ffmpeg -i {file} {name}.flac")};
     } else if (kind == QLatin1String("video")) {
-        return {info("to-mp4", ngTr("To MP4", "In MP4"), "video-x-generic", "ffmpeg -i {file} -c:v libx264 -crf 23 -c:a aac {name}.mp4"),
-                info("video-mp3", ngTr("Extract the audio (MP3)", "Estrai l'audio (MP3)"), "audio-x-generic", "ffmpeg -i {file} -vn -q:a 2 {name}.mp3"),
-                info("separate", ngTr("Separate audio and video", "Separa audio e video"), "split", "ffmpeg -i {file} -an -c copy \"{name} (video).{ext}\"; ffmpeg -i {file} -vn -c copy \"{name} (audio).mka\""),
-                info("transcribe", ngTr("Transcribe", "Trascrivi"), "text-x-generic", "ng-transcribe {file}"),
-                info("frame", ngTr("Frame to PNG", "Fotogramma in PNG"), "camera-photo", "ffmpeg -ss 1 -i {file} -frames:v 1 {name}-1s.png")};
+        return {info("to-mp4", ngTr("To MP4"), "video-x-generic", "ffmpeg -i {file} -c:v libx264 -crf 23 -c:a aac {name}.mp4"),
+                info("video-mp3", ngTr("Extract the audio (MP3)"), "audio-x-generic", "ffmpeg -i {file} -vn -q:a 2 {name}.mp3"),
+                info("separate",
+                     ngTr("Separate audio and video"),
+                     "split",
+                     "ffmpeg -i {file} -an -c copy \"{name} (video).{ext}\"; ffmpeg -i {file} -vn -c copy \"{name} (audio).mka\""),
+                info("transcribe", ngTr("Transcribe"), "text-x-generic", "ng-transcribe {file}"),
+                info("frame", ngTr("Frame to PNG"), "camera-photo", "ffmpeg -ss 1 -i {file} -frames:v 1 {name}-1s.png")};
     } else if (kind == QLatin1String("archive")) {
-        return {info("extract", ngTr("Extract here", "Estrai qui"), "folder-download", "ark --batch --autosubfolder {file}")};
+        return {info("extract", ngTr("Extract here"), "folder-download", "ark --batch --autosubfolder {file}")};
     } else if (kind == QLatin1String("all")) {
-        return {info("app", ngTr("The other application for the type", "L'altra applicazione per il tipo"), "applications-other", ""),
-                info("openwith", ngTr("Open with…", "Apri con…"), "overflow-menu", ""),
-                info("cut", ngTr("Cut", "Taglia"), "edit-cut", ""),
-                info("copy", ngTr("Copy", "Copia"), "edit-copy", ""),
-                info("pin", ngTr("Pin to the top", "Fissa in alto"), "ng-pin", "")};
+        return {info("app", ngTr("The other application for the type"), "applications-other", ""),
+                info("openwith", ngTr("Open with…"), "overflow-menu", ""),
+                info("cut", ngTr("Cut"), "edit-cut", ""),
+                info("copy", ngTr("Copy"), "edit-copy", ""),
+                info("pin", ngTr("Pin to the top"), "ng-pin", "")};
     }
     return {};
 }
@@ -2206,12 +2206,12 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         // a folder: only cut and copy (a click opens it, there is nothing to convert or extract)
         NgQuickAction cut;
         cut.id = QStringLiteral("cut");
-        cut.label = ngTr("Cut", "Taglia");
+        cut.label = ngTr("Cut");
         cut.program = QStringLiteral("@cut");
         cut.icon = QStringLiteral("edit-cut");
         NgQuickAction copy;
         copy.id = QStringLiteral("copy");
-        copy.label = ngTr("Copy", "Copia");
+        copy.label = ngTr("Copy");
         copy.program = QStringLiteral("@copy");
         copy.icon = QStringLiteral("edit-copy");
         QList<NgQuickAction> general{cut, copy, ngPinAction()};
@@ -2238,7 +2238,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
     if (archiveGroup) {
         NgQuickAction extract;
         extract.id = QStringLiteral("extract");
-        extract.label = ngTr("Extract here", "Estrai qui");
+        extract.label = ngTr("Extract here");
         extract.icon = QStringLiteral("folder-download");
         static const bool hasArk = !QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty();
         if (hasArk) {
@@ -2252,80 +2252,117 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
     }
     if (isImage) {
         NgQuickAction resize;
-        resize.label = ngTr("Resize", "Ridimensiona");
+        resize.label = ngTr("Resize");
         resize.program = QStringLiteral("magick");
         for (const auto &[label, spec, tag] : {std::make_tuple(QStringLiteral("75 %"), QStringLiteral("75%"), QStringLiteral("75")),
                                                std::make_tuple(QStringLiteral("50 %"), QStringLiteral("50%"), QStringLiteral("50")),
                                                std::make_tuple(QStringLiteral("25 %"), QStringLiteral("25%"), QStringLiteral("25")),
-                                               std::make_tuple(ngTr("Width 1920", "Larghezza 1920"), QStringLiteral("1920x>"), QStringLiteral("1920")),
-                                               std::make_tuple(ngTr("Width 1280", "Larghezza 1280"), QStringLiteral("1280x>"), QStringLiteral("1280")),
-                                               std::make_tuple(ngTr("Width 800", "Larghezza 800"), QStringLiteral("800x>"), QStringLiteral("800"))}) {
+                                               std::make_tuple(ngTr("Width 1920"), QStringLiteral("1920x>"), QStringLiteral("1920")),
+                                               std::make_tuple(ngTr("Width 1280"), QStringLiteral("1280x>"), QStringLiteral("1280")),
+                                               std::make_tuple(ngTr("Width 800"), QStringLiteral("800x>"), QStringLiteral("800"))}) {
             resize.choices.append({label, {localPath, QStringLiteral("-resize"), spec, QStringLiteral("%1-%2.%3").arg(base, tag, suffix)}});
         }
         actions.append(resize);
         if (mime == QLatin1String("image/gif")) {
-            simple(ngTr("To MP4", "In MP4"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
+            simple(ngTr("To MP4"),
+                   QStringLiteral("ffmpeg"),
+                   {QStringLiteral("-i"),
+                    localPath,
+                    QStringLiteral("-movflags"),
+                    QStringLiteral("faststart"),
+                    QStringLiteral("-pix_fmt"),
+                    QStringLiteral("yuv420p"),
+                    QStringLiteral("-vf"),
+                    QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"),
+                    QStringLiteral("%1.mp4").arg(base)});
         }
     } else if (mime == QLatin1String("application/pdf")) {
-        simple(ngTr("To PNG", "In PNG"), QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), localPath, base});
-        simple(ngTr("Extract the text", "Estrai il testo"), QStringLiteral("pdftotext"), {QStringLiteral("-layout"), localPath, QStringLiteral("%1.txt").arg(base)});
+        simple(ngTr("To PNG"), QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), localPath, base});
+        simple(ngTr("Extract the text"), QStringLiteral("pdftotext"), {QStringLiteral("-layout"), localPath, QStringLiteral("%1.txt").arg(base)});
     } else if (mime.startsWith(QLatin1String("audio/"))) {
         // speech to text with ng-transcribe (whisper.cpp, on this computer), when it is installed: the main action
         if (!ngTranscriber().isEmpty()) {
-            simple(ngTr("Transcribe", "Trascrivi"), ngTranscriber(), {localPath});
+            simple(ngTr("Transcribe"), ngTranscriber(), {localPath});
         }
         if (lowerSuffix != QLatin1String("mp3")) {
-            simple(ngTr("To MP3", "In MP3"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
+            simple(ngTr("To MP3"),
+                   QStringLiteral("ffmpeg"),
+                   {QStringLiteral("-i"), localPath, QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
         }
         if (lowerSuffix != QLatin1String("flac")) {
-            simple(ngTr("To FLAC", "In FLAC"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("%1.flac").arg(base)});
+            simple(ngTr("To FLAC"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("%1.flac").arg(base)});
         }
     } else if (mime.startsWith(QLatin1String("video/"))) {
-        simple(ngTr("To MP4", "In MP4"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-crf"), QStringLiteral("23"), QStringLiteral("-c:a"), QStringLiteral("aac"), QStringLiteral("%1.mp4").arg(base)});
-        simple(ngTr("Extract the audio (MP3)", "Estrai l'audio (MP3)"), QStringLiteral("ffmpeg"), {QStringLiteral("-i"), localPath, QStringLiteral("-vn"), QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
+        simple(ngTr("To MP4"),
+               QStringLiteral("ffmpeg"),
+               {QStringLiteral("-i"),
+                localPath,
+                QStringLiteral("-c:v"),
+                QStringLiteral("libx264"),
+                QStringLiteral("-crf"),
+                QStringLiteral("23"),
+                QStringLiteral("-c:a"),
+                QStringLiteral("aac"),
+                QStringLiteral("%1.mp4").arg(base)});
+        simple(ngTr("Extract the audio (MP3)"),
+               QStringLiteral("ffmpeg"),
+               {QStringLiteral("-i"), localPath, QStringLiteral("-vn"), QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
         // the two tracks apart, untouched (copied, no re-encoding): the picture alone in the same kind of file, the
         // sound in a Matroska audio file, which holds any codec; both named after the video, so they sit next to it
         // (two passes: a video without sound still gives its picture; existing files are never overwritten)
-        simple(ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("sh"),
+        simple(ngTr("Separate audio and video"),
+               QStringLiteral("sh"),
                {QStringLiteral("-c"), // (what it makes: see NgActivity::withOwnOutput)
-                QStringLiteral("ffmpeg -n -i \"$1\" -map 0:v:0 -c copy -an \"$2\" && if ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 \"$1\" | grep -q .; "
+                QStringLiteral("ffmpeg -n -i \"$1\" -map 0:v:0 -c copy -an \"$2\" && if ffprobe -v error -select_streams a -show_entries stream=index -of "
+                               "csv=p=0 \"$1\" | grep -q .; "
                                "then ffmpeg -n -i \"$1\" -map 0:a:0 -c copy -vn \"$3\"; fi"),
-                QStringLiteral("sh"), localPath, QStringLiteral("{output}/%1 (video).%2").arg(base, suffix), QStringLiteral("{output}/%1 (audio).mka").arg(base)});
+                QStringLiteral("sh"),
+                localPath,
+                QStringLiteral("{output}/%1 (video).%2").arg(base, suffix),
+                QStringLiteral("{output}/%1 (audio).mka").arg(base)});
         if (!ngTranscriber().isEmpty()) {
-            simple(ngTr("Transcribe", "Trascrivi"), ngTranscriber(), {localPath});
+            simple(ngTr("Transcribe"), ngTranscriber(), {localPath});
         }
-        simple(ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("ffmpeg"), {QStringLiteral("-ss"), QStringLiteral("1"), QStringLiteral("-i"), localPath, QStringLiteral("-frames:v"), QStringLiteral("1"), QStringLiteral("%1-1s.png").arg(base)});
+        simple(ngTr("Frame to PNG"),
+               QStringLiteral("ffmpeg"),
+               {QStringLiteral("-ss"),
+                QStringLiteral("1"),
+                QStringLiteral("-i"),
+                localPath,
+                QStringLiteral("-frames:v"),
+                QStringLiteral("1"),
+                QStringLiteral("%1-1s.png").arg(base)});
     }
     // icons; the first action of the kind is the main one
-    static const QHash<QString, QString> icons{{ngTr("Resize", "Ridimensiona"), QStringLiteral("view-fullscreen")},
-                                               {ngTr("To MP4", "In MP4"), QStringLiteral("video-x-generic")},
-                                               {ngTr("Extract here", "Estrai qui"), QStringLiteral("folder-download")},
-                                               {ngTr("To PNG", "In PNG"), QStringLiteral("image-x-generic")},
-                                               {ngTr("Extract the text", "Estrai il testo"), QStringLiteral("text-plain")},
-                                               {ngTr("To MP3", "In MP3"), QStringLiteral("audio-x-generic")},
-                                               {ngTr("To FLAC", "In FLAC"), QStringLiteral("audio-x-generic")},
-                                               {ngTr("Extract the audio (MP3)", "Estrai l'audio (MP3)"), QStringLiteral("audio-x-generic")},
-                                               {ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("camera-photo")},
-                                               {ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("split")},
-                                               {ngTr("Transcribe", "Trascrivi"), QStringLiteral("text-x-generic")}};
+    static const QHash<QString, QString> icons{{ngTr("Resize"), QStringLiteral("view-fullscreen")},
+                                               {ngTr("To MP4"), QStringLiteral("video-x-generic")},
+                                               {ngTr("Extract here"), QStringLiteral("folder-download")},
+                                               {ngTr("To PNG"), QStringLiteral("image-x-generic")},
+                                               {ngTr("Extract the text"), QStringLiteral("text-plain")},
+                                               {ngTr("To MP3"), QStringLiteral("audio-x-generic")},
+                                               {ngTr("To FLAC"), QStringLiteral("audio-x-generic")},
+                                               {ngTr("Extract the audio (MP3)"), QStringLiteral("audio-x-generic")},
+                                               {ngTr("Frame to PNG"), QStringLiteral("camera-photo")},
+                                               {ngTr("Separate audio and video"), QStringLiteral("split")},
+                                               {ngTr("Transcribe"), QStringLiteral("text-x-generic")}};
     QString contentKind = ngActionKindOf(mime);
     if (contentKind == QLatin1String("archive")) {
         contentKind.clear(); // archive actions follow the KDE type (archiveActions, above)
     }
-    static const QHash<QString, QString> ids{{ngTr("Resize", "Ridimensiona"), QStringLiteral("resize")},
-                                             {ngTr("Extract here", "Estrai qui"), QStringLiteral("extract")},
-                                             {ngTr("To PNG", "In PNG"), QStringLiteral("pdf-png")},
-                                             {ngTr("Extract the text", "Estrai il testo"), QStringLiteral("pdf-text")},
-                                             {ngTr("To MP3", "In MP3"), QStringLiteral("to-mp3")},
-                                             {ngTr("To FLAC", "In FLAC"), QStringLiteral("to-flac")},
-                                             {ngTr("Extract the audio (MP3)", "Estrai l'audio (MP3)"), QStringLiteral("video-mp3")},
-                                             {ngTr("Frame to PNG", "Fotogramma in PNG"), QStringLiteral("frame")},
-                                             {ngTr("Separate audio and video", "Separa audio e video"), QStringLiteral("separate")},
-                                             {ngTr("Transcribe", "Trascrivi"), QStringLiteral("transcribe")}};
+    static const QHash<QString, QString> ids{{ngTr("Resize"), QStringLiteral("resize")},
+                                             {ngTr("Extract here"), QStringLiteral("extract")},
+                                             {ngTr("To PNG"), QStringLiteral("pdf-png")},
+                                             {ngTr("Extract the text"), QStringLiteral("pdf-text")},
+                                             {ngTr("To MP3"), QStringLiteral("to-mp3")},
+                                             {ngTr("To FLAC"), QStringLiteral("to-flac")},
+                                             {ngTr("Extract the audio (MP3)"), QStringLiteral("video-mp3")},
+                                             {ngTr("Frame to PNG"), QStringLiteral("frame")},
+                                             {ngTr("Separate audio and video"), QStringLiteral("separate")},
+                                             {ngTr("Transcribe"), QStringLiteral("transcribe")}};
     for (NgQuickAction &action : actions) {
         action.icon = icons.value(action.label, QStringLiteral("system-run"));
-        action.id = action.label == ngTr("To MP4", "In MP4") ? (contentKind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
-                                                              : ids.value(action.label);
+        action.id = action.label == ngTr("To MP4") ? (contentKind == QLatin1String("image") ? QStringLiteral("gif-mp4") : QStringLiteral("to-mp4"))
+                                                   : ids.value(action.label);
     }
     // the user's own: those of the kind join its list; those of a pattern follow, in a list of their own. The
     // content actions and the archive actions each keep the settings of their own kind.
@@ -2402,7 +2439,7 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
             seenIcons.insert(services.at(n)->icon());
             NgQuickAction action;
             action.id = QStringLiteral("app");
-            action.label = ngTr("Open with %1", "Apri con %1").arg(services.at(n)->name());
+            action.label = ngTr("Open with %1").arg(services.at(n)->name());
             action.program = QStringLiteral("@app");
             action.arguments = {services.at(n)->storageId()};
             action.icon = services.at(n)->icon();
@@ -2410,19 +2447,19 @@ static QList<NgQuickAction> ngQuickActionsCompute(const QString &localPath, cons
         }
         NgQuickAction openWith;
         openWith.id = QStringLiteral("openwith");
-        openWith.label = ngTr("Open with…", "Apri con…");
+        openWith.label = ngTr("Open with…");
         openWith.program = QStringLiteral("@openwith");
         openWith.icon = QStringLiteral("overflow-menu");
         list.append(openWith);
         NgQuickAction cut;
         cut.id = QStringLiteral("cut");
-        cut.label = ngTr("Cut", "Taglia");
+        cut.label = ngTr("Cut");
         cut.program = QStringLiteral("@cut");
         cut.icon = QStringLiteral("edit-cut");
         list.append(cut);
         NgQuickAction copy;
         copy.id = QStringLiteral("copy");
-        copy.label = ngTr("Copy", "Copia");
+        copy.label = ngTr("Copy");
         copy.program = QStringLiteral("@copy");
         copy.icon = QStringLiteral("edit-copy");
         list.append(copy);
@@ -3039,16 +3076,16 @@ QString ngAgoText(const QDateTime &when)
 {
     const qint64 days = when.date().daysTo(QDate::currentDate());
     if (days <= 0) {
-        return ngTr("today", "oggi");
+        return ngTr("today");
     }
     if (days == 1) {
-        return ngTr("yesterday", "ieri");
+        return ngTr("yesterday");
     }
     if (days < 365) {
-        return ngTrn(days, "%1 day ago", "%1 days ago", "%1 giorno fa", "%1 giorni fa").arg(days);
+        return ngTrn(days, "%1 day ago", "%1 days ago").arg(days);
     }
     const qint64 years = days / 365;
-    return ngTrn(years, "%1 year ago", "%1 years ago", "%1 anno fa", "%1 anni fa").arg(years);
+    return ngTrn(years, "%1 year ago", "%1 years ago").arg(years);
 }
 
 void KItemListWidget::ngSettingsChanged()

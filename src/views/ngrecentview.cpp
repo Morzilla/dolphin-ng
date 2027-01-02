@@ -674,7 +674,7 @@ void NgRecentView::layoutRows()
             title.type = Row::Day;
             title.date = date;
             const int ago = date.daysTo(today);
-            title.text = ago == 0 ? ngTr("Today", "Oggi") : ago == 1 ? ngTr("Yesterday", "Ieri") : QLocale().toString(date, QStringLiteral("dddd d MMMM"));
+            title.text = ago == 0 ? ngTr("Today") : ago == 1 ? ngTr("Yesterday") : QLocale().toString(date, QStringLiteral("dddd d MMMM"));
             title.rect = QRect(6, y + 6, width, metrics.height() + 8);
             m_rows.append(title);
             y = title.rect.bottom() + 1;
@@ -815,7 +815,7 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
             tiny.setPointSizeF(plain.pointSizeF() * 0.72);
             painter.setFont(tiny);
             painter.setPen(hue);
-            const QString extension = entry.folder ? ngTr("DIR", "DIR") : QFileInfo(entry.name).suffix().left(4).toUpper();
+            const QString extension = entry.folder ? ngTr("DIR") : QFileInfo(entry.name).suffix().left(4).toUpper();
             painter.drawText(tile.adjusted(5, 0, -3, -4), Qt::AlignLeft | Qt::AlignBottom, extension.isEmpty() ? QStringLiteral("·") : extension);
         }
         x += tileW + 12;
@@ -838,7 +838,7 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
     if (entry.group) {
         // how many files, on a pill
         painter.setFont(bold);
-        const QString count = QLocale().toString(entry.count) + QLatin1Char(' ') + (ngTrn(entry.count, "file", "files", "file", "file"));
+        const QString count = QLocale().toString(entry.count) + QLatin1Char(' ') + (ngTrn(entry.count, "file", "files"));
         const int pillW = boldMetrics.horizontalAdvance(count) + 22, pillH = boldMetrics.height() + 8;
         const QRectF pill(infoRight - pillW, midY - pillH / 2.0, pillW, pillH);
         painter.setPen(QPen(faded(ink, 0.16), 1));
@@ -876,12 +876,11 @@ void NgRecentView::paintEntry(QPainter &painter, const Row &row, const Entry &en
     QString title = entry.name;
     QString under = homed(entry.group ? entry.path : QFileInfo(entry.path).path());
     if (entry.group) {
-        title = (entry.made == 1 ? ngTr("New files in %1", "Nuovi file in %1") : entry.made == 2 ? ngTr("Files added to %1", "File aggiunti in %1") : ngTr("Files modified in %1", "File modificati in %1"))
-                    .arg(entry.name);
+        title = (entry.made == 1 ? ngTr("New files in %1") : entry.made == 2 ? ngTr("Files added to %1") : ngTr("Files modified in %1")).arg(entry.name);
         if (entry.automatic) {
-            under += QStringLiteral(" · ") + ngTr("automatic", "automatico") + (entry.by.isEmpty() ? QString() : QStringLiteral(" (") + entry.by + QLatin1Char(')'));
+            under += QStringLiteral(" · ") + ngTr("automatic") + (entry.by.isEmpty() ? QString() : QStringLiteral(" (") + entry.by + QLatin1Char(')'));
         } else if (!entry.by.isEmpty()) {
-            under += QStringLiteral(" · ") + ngTr("with %1", "con %1").arg(entry.by);
+            under += QStringLiteral(" · ") + ngTr("with %1").arg(entry.by);
         }
     } else if (!room) {
         under = entry.what + QStringLiteral(" · ") + under;
@@ -913,13 +912,13 @@ void NgRecentView::paintFoot(QPainter &painter, const Row &row, const Entry &ent
     const int more = qMax(0, (m_kinds != 0 ? int(entry.children.size()) : entry.count) - shown);
     QString lead;
     if (!entry.loaded) {
-        lead = ngTr("Reading…", "Lettura…");
+        lead = ngTr("Reading…");
     } else if (more > 0) {
-        lead = m_kinds != 0 ? ngTrn(more, "and %1 more of this kind", "and %1 more of this kind", "e altri %1 di questo tipo", "e altri %1 di questo tipo").arg(QLocale().toString(more))
-                            : ngTrn(more, "and %1 more file", "and %1 more files", "e %1 altro file", "e altri %1 file").arg(QLocale().toString(more));
+        lead = m_kinds != 0 ? ngTrn(more, "and %1 more of this kind", "and %1 more of this kind").arg(QLocale().toString(more))
+                            : ngTrn(more, "and %1 more file", "and %1 more files").arg(QLocale().toString(more));
     } else if (m_kinds != 0 && entry.listed < entry.count) {
         // (the first files of a long operation are listed one by one: the kinds were looked for among those)
-        lead = ngTrn(entry.listed, "looked for among the first %1 file", "looked for among the first %1 files", "cercati tra i primi %1 file", "cercati tra i primi %1 file").arg(QLocale().toString(entry.listed));
+        lead = ngTrn(entry.listed, "looked for among the first %1 file", "looked for among the first %1 files").arg(QLocale().toString(entry.listed));
     }
     if (!lead.isEmpty()) {
         painter.setPen(faded(ink, 0.62));
@@ -933,11 +932,11 @@ void NgRecentView::paintFoot(QPainter &painter, const Row &row, const Entry &ent
     QList<Choice> choices;
     if (entry.loaded && !all && entry.children.size() > shown) {
         // (the first files of a long operation are kept one by one; the rest are only counted)
-        choices.append({1, entry.children.size() < entry.count ? ngTr("Show the first %1", "Mostra i primi %1").arg(entry.children.size()) : ngTr("Show all", "Mostra tutti")});
+        choices.append({1, entry.children.size() < entry.count ? ngTr("Show the first %1").arg(entry.children.size()) : ngTr("Show all")});
     }
-    choices.append({2, ngTr("Open the folder", "Apri la cartella")});
-    choices.append({3, ngTr("Hide this operation", "Nascondi questa operazione")});
-    choices.append({4, ngTr("Always leave this folder out", "Escludi sempre questa cartella")});
+    choices.append({2, ngTr("Open the folder")});
+    choices.append({3, ngTr("Hide this operation")});
+    choices.append({4, ngTr("Always leave this folder out")});
     for (const Choice &choice : std::as_const(choices)) {
         const int w = metrics.horizontalAdvance(choice.text) + 24, h = metrics.height() + 10;
         if (x + w > row.rect.right() - 6) {
@@ -967,10 +966,11 @@ void NgRecentView::paintEvent(QPaintEvent *)
     m_buttons.clear();
     if (m_rows.isEmpty()) { // (no entries, or only operations none of whose files is of the kinds asked for)
         painter.setPen(faded(pal.color(QPalette::Text), 0.6));
-        painter.drawText(QRect(0, offset, viewport()->width(), viewport()->height()), Qt::AlignCenter,
-                         !m_shown ? ngTr("Reading what happened lately…", "Lettura di ciò che è successo di recente…")
-                             : m_events == 0 && m_kinds == 0 ? ngTr("Nothing happened lately", "Non è successo nulla di recente")
-                                             : ngTr("Nothing of this kind lately", "Niente di questo tipo di recente"));
+        painter.drawText(QRect(0, offset, viewport()->width(), viewport()->height()),
+                         Qt::AlignCenter,
+                         !m_shown                            ? ngTr("Reading what happened lately…")
+                             : m_events == 0 && m_kinds == 0 ? ngTr("Nothing happened lately")
+                                                             : ngTr("Nothing of this kind lately"));
         return;
     }
     for (int i = 0; i < m_rows.size(); ++i) {
@@ -995,8 +995,8 @@ void NgRecentView::paintEvent(QPaintEvent *)
             painter.drawRoundedRect(QRectF(row.rect), 10, 10);
             painter.setFont(font());
             const QFontMetrics metrics(font());
-            const QString text = ngTr("Only what is in %1", "Solo ciò che è in %1").arg(homed(m_folder));
-            const QString back = ngTr("Show everything", "Mostra tutto");
+            const QString text = ngTr("Only what is in %1").arg(homed(m_folder));
+            const QString back = ngTr("Show everything");
             const int w = metrics.horizontalAdvance(back) + 24, h = metrics.height() + 10;
             const QRect button(row.rect.right() - w - 8, row.rect.center().y() - h / 2, w, h);
             painter.setPen(ink);
@@ -1284,15 +1284,17 @@ void NgRecentView::contextMenuEvent(QContextMenuEvent *event)
     const Entry entry = *found;
     QMenu menu(this);
     if (!entry.group) {
-        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open", "Apri"), this, [this, entry] {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open"), this, [this, entry] {
             open(entry);
         });
     }
-    menu.addAction(QIcon::fromTheme(QStringLiteral("folder-open")), entry.group || entry.folder ? ngTr("Open the folder", "Apri la cartella") : ngTr("Open the folder it is in", "Apri la cartella che lo contiene"),
-                   this, [this, entry] {
+    menu.addAction(QIcon::fromTheme(QStringLiteral("folder-open")),
+                   entry.group || entry.folder ? ngTr("Open the folder") : ngTr("Open the folder it is in"),
+                   this,
+                   [this, entry] {
                        Q_EMIT folderRequested(QUrl::fromLocalFile(entry.group || entry.folder ? entry.path : QFileInfo(entry.path).path()));
                    });
-    menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), ngTr("Copy the path", "Copia il percorso"), this, [entry] {
+    menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), ngTr("Copy the path"), this, [entry] {
         QApplication::clipboard()->setText(entry.path);
     });
     // what the list should stop telling about: this kind of file by its ending, or this folder (a line more in the
@@ -1301,7 +1303,7 @@ void NgRecentView::contextMenuEvent(QContextMenuEvent *event)
     if (entry.path.startsWith(home + QLatin1Char('/'))) {
         menu.addSeparator();
         if (entry.group || entry.folder) {
-            menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), ngTr("Always leave this folder out", "Escludi sempre questa cartella"), this, [this, entry, home] {
+            menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), ngTr("Always leave this folder out"), this, [this, entry, home] {
                 leaveOut(entry.path.mid(home.size() + 1) + QLatin1Char('/'));
             });
         } else {
@@ -1309,7 +1311,9 @@ void NgRecentView::contextMenuEvent(QContextMenuEvent *event)
             const QString ending = QFileInfo(entry.path).suffix().toLower();
             if (plain.match(ending).hasMatch()) {
                 menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")),
-                               ngTr("Always leave this type of file out (*.%1)", "Escludi sempre questo tipo di file (*.%1)").arg(ending), this, [this, ending] {
+                               ngTr("Always leave this type of file out (*.%1)").arg(ending),
+                               this,
+                               [this, ending] {
                                    leaveOut(QStringLiteral("*.") + ending);
                                });
             }

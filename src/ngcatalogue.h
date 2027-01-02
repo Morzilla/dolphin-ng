@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 
-// The catalogues of the NG texts. English and Italian are written in the code; this finds the other languages: gettext's
+// The catalogues of the NG texts. English is the fallback. Translations come from gettext's
 // .mo files in the languages' folders (Breeze NG, Dolphin NG), or the .po files themselves, put in the program as Qt
 // resources (Dialog NG, ng-recent, KWin NG: nothing to install beside them). The same file in all of them.
 //
@@ -44,15 +44,6 @@ public:
             if (language.startsWith(QLatin1String("en")) || language == QLatin1String("C")) {
                 return; // (the texts of the code)
             }
-            // (the language alone: "it" of "it_IT", "it-IT", "it@euro")
-            qsizetype tag = 0;
-            while (tag < language.size() && language.at(tag).isLetter()) {
-                ++tag;
-            }
-            if (language.left(tag).compare(QLatin1String("it"), Qt::CaseInsensitive) == 0) {
-                m_italian = true;
-                return;
-            }
             // "pt_BR", then "pt"; "sr@latin", then "sr"
             for (QString tried = language; !tried.isEmpty();) {
                 if (load(base.startsWith(QLatin1Char(':')) ? QStringLiteral("%1/%2.po").arg(base, tried)
@@ -65,29 +56,20 @@ public:
         }
     }
 
-    QString text(const char *english, const char *italian) const
+    QString text(const char *english) const
     {
-        if (m_italian) {
-            return QString::fromUtf8(italian);
-        }
         const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray::fromRawData(english, int(std::strlen(english)))), 0);
         return found.isEmpty() ? QString::fromUtf8(english) : QString::fromUtf8(found);
     }
 
-    QString text(const char *context, const char *english, const char *italian) const
+    QString text(const char *context, const char *english) const
     {
-        if (m_italian) {
-            return QString::fromUtf8(italian);
-        }
         const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray(context) + '\004' + english), 0);
         return found.isEmpty() ? QString::fromUtf8(english) : QString::fromUtf8(found);
     }
 
-    QString text(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian) const
+    QString text(qint64 count, const char *one, const char *many) const
     {
-        if (m_italian) {
-            return QString::fromUtf8(count == 1 ? oneItalian : manyItalian);
-        }
         const QByteArray found = m_texts.isEmpty() ? QByteArray() : form(m_texts.value(QByteArray::fromRawData(one, int(std::strlen(one)))), plural(qAbs(count)));
         return found.isEmpty() ? QString::fromUtf8(count == 1 ? one : many) : QString::fromUtf8(found);
     }
@@ -419,7 +401,6 @@ private:
         return value;
     }
 
-    bool m_italian = false;
     QHash<QByteArray, QByteArray> m_texts;
     QByteArray m_rule;
 };

@@ -1132,15 +1132,14 @@ public:
         m_ownView->setProperty("ngPill", true); // (as tall as the buttons beside it, on the same row)
         m_ownView->setIconSize(QSize(20, 20)); // (the icon size of the buttons beside it: smaller, it stood shorter and higher)
         m_ownView->setIcon(QIcon::fromTheme(QStringLiteral("folder-favorites"), QIcon::fromTheme(QStringLiteral("bookmarks"))));
-        m_ownView->setToolTip(ngTr("This folder has a view of its own (look of the cards, sorting, groups). Click to go back to the default view; "
-                                   "hold for more.",
-                                   "Questa cartella ha una vista sua (aspetto delle card, ordinamento, gruppi). Clic per tornare alla vista predefinita; "
-                                   "tieni premuto per altro."));
+        m_ownView->setToolTip(
+            ngTr("This folder has a view of its own (look of the cards, sorting, groups). Click to go back to the default view; "
+                 "hold for more."));
         m_ownView->hide();
         {
             // held down (or with the right button): make this view the default of every folder, or forget it
             auto *menu = new QMenu(m_ownView);
-            menu->addAction(QIcon::fromTheme(QStringLiteral("folder-favorites")), ngTr("Use this view for all folders", "Usa questa vista per tutte le cartelle"), this, [this] {
+            menu->addAction(QIcon::fromTheme(QStringLiteral("folder-favorites")), ngTr("Use this view for all folders"), this, [this] {
                 if (m_view) {
                     m_view->ngMakeFolderViewDefault();
                 }
@@ -1148,7 +1147,7 @@ public:
                     rebuild();
                 });
             });
-            menu->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")), ngTr("Back to the default view", "Torna alla vista predefinita"), m_ownView, &QToolButton::click);
+            menu->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")), ngTr("Back to the default view"), m_ownView, &QToolButton::click);
             m_ownView->setMenu(menu);
             m_ownView->setPopupMode(QToolButton::DelayedPopup);
             m_ownView->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0px; }")); // (the star alone, no arrow)
@@ -1206,10 +1205,10 @@ public:
     void makeFilter()
     {
         m_filter = new QLineEdit(this);
-        m_filter->setPlaceholderText(ngTr("Search in folder", "Cerca nella cartella"));
+        m_filter->setPlaceholderText(ngTr("Search in folder"));
         m_filter->setClearButtonEnabled(true);
         m_filter->setFixedWidth(210);
-        m_filter->setToolTip(ngTr("Show only the items whose name contains the text. Esc clears the field.", "Mostra solo gli elementi il cui nome contiene il testo. Esc svuota il campo."));
+        m_filter->setToolTip(ngTr("Show only the items whose name contains the text. Esc clears the field."));
         if (m_row) {
             const int at = m_trailing ? m_row->indexOf(m_trailing) : -1;
             m_row->insertWidget(at, m_filter, 0, Qt::AlignTop);
@@ -1542,9 +1541,15 @@ public:
             if (!recentView) {
                 return entries;
             }
-            const QString names[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
-                                                          ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
-                                                          ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            const QString names[NgKind::CategoryCount] = {ngTr("Folders"),
+                                                          ngTr("Images"),
+                                                          ngTr("Documents"),
+                                                          ngTr("Spreadsheets"),
+                                                          ngTr("Archives"),
+                                                          ngTr("Audio and video"),
+                                                          ngTr("Code and data"),
+                                                          ngTr("Packages"),
+                                                          ngTr("Other")};
             static const char *const pictures[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip",
                                                                         "video-x-generic", "application-json", "application-x-rpm", "unknown"};
             const QList<int> counts = recentView->kindCounts();
@@ -1557,9 +1562,9 @@ public:
                 return entries;
             }
             const int filesMask = ((1 << int(NgKind::CategoryCount)) - 1) & ~(1 << int(NgKind::Folder));
-            entries.append({ngTr("All", "Tutti"), total, All, kinds == 0, QStringLiteral("view-grid")});
+            entries.append({ngTr("All"), total, All, kinds == 0, QStringLiteral("view-grid")});
             if (counts.at(NgKind::Folder) > 0 && counts.at(NgKind::Folder) < total) {
-                entries.append({ngTr("Files", "File"), total - counts.at(NgKind::Folder), FilesOnly, kinds == filesMask, QStringLiteral("text-plain")});
+                entries.append({ngTr("Files"), total - counts.at(NgKind::Folder), FilesOnly, kinds == filesMask, QStringLiteral("text-plain")});
             }
             for (int i = 0; i < NgKind::CategoryCount; ++i) {
                 if (counts.at(i) > 0 || (kinds & (1 << i))) {
@@ -1571,12 +1576,20 @@ public:
         if (!m_view || m_total == 0 || m_total > 4000) {
             return entries;
         }
-        const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"), ngTr("Images", "Immagini"), ngTr("Documents", "Documenti"), ngTr("Spreadsheets", "Fogli"), ngTr("Archives", "Archivi"), ngTr("Audio and video", "Audio e video"), ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+        const QString labels[NgKind::CategoryCount] = {ngTr("Folders"),
+                                                       ngTr("Images"),
+                                                       ngTr("Documents"),
+                                                       ngTr("Spreadsheets"),
+                                                       ngTr("Archives"),
+                                                       ngTr("Audio and video"),
+                                                       ngTr("Code and data"),
+                                                       ngTr("Packages"),
+                                                       ngTr("Other")};
         static const char *const icons[NgKind::CategoryCount] = {"folder", "image-x-generic", "x-office-document", "x-office-spreadsheet", "application-zip", "video-x-generic", "application-json", "application-x-rpm", "unknown"};
-        entries.append({ngTr("All", "Tutti"), m_total, All, m_active == All, QStringLiteral("view-grid")});
+        entries.append({ngTr("All"), m_total, All, m_active == All, QStringLiteral("view-grid")});
         const int folders = m_counts[NgKind::Folder];
         if (folders > 0 && folders < m_total) {
-            entries.append({ngTr("Files", "File"), m_total - folders, FilesOnly, m_active == FilesOnly, QStringLiteral("text-plain")});
+            entries.append({ngTr("Files"), m_total - folders, FilesOnly, m_active == FilesOnly, QStringLiteral("text-plain")});
         }
         for (int i = 0; i < NgKind::CategoryCount; ++i) {
             if (m_counts[i] > 0) {
@@ -1590,7 +1603,9 @@ public:
         if (id == ByHand || id == OnItsOwn) {
             // (not a filter of what is listed: the other of the two lists)
             QUrl url(id == OnItsOwn ? QStringLiteral("ngrecent:/automatic") : QStringLiteral("ngrecent:/"));
-            url.setQuery(QStringLiteral("title=") + QString::fromLatin1(QUrl::toPercentEncoding(id == OnItsOwn ? ngTrc("files written by programs on their own", "Automatic", "Automatici") : ngTr("Recent Files", "File recenti"))));
+            url.setQuery(QStringLiteral("title=")
+                         + QString::fromLatin1(
+                             QUrl::toPercentEncoding(id == OnItsOwn ? ngTrc("files written by programs on their own", "Automatic") : ngTr("Recent Files"))));
             if (onOpenUrl && m_view && url.path() != (m_view->url().path().isEmpty() ? QStringLiteral("/") : m_view->url().path())) {
                 onOpenUrl(url);
             }
@@ -1639,7 +1654,7 @@ private:
                 }
             }
         }
-        return chosen.isEmpty() ? ngTr("Other kinds", "Altri tipi") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1", "Altri tipi: %1").arg(chosen.size());
+        return chosen.isEmpty() ? ngTr("Other kinds") : chosen.size() == 1 ? chosen.constFirst() : ngTr("Other kinds: %1").arg(chosen.size());
     }
     void applyRecentFit()
     {
@@ -2050,8 +2065,8 @@ public:
                 show = info.first;
                 m_paste->setText(info.second);
                 // what would come: the names (ten at most) and the folder they come from
-                const QString what = KIO::isClipboardDataCut(data) ? ngTr("Move here the files you cut (Ctrl+V)", "Sposta qui i file tagliati (Ctrl+V)")
-                                                                   : ngTr("Copy here the files you copied (Ctrl+V)", "Copia qui i file copiati (Ctrl+V)");
+                const QString what =
+                    KIO::isClipboardDataCut(data) ? ngTr("Move here the files you cut (Ctrl+V)") : ngTr("Copy here the files you copied (Ctrl+V)");
                 QString tip = QStringLiteral("<b>%1</b>").arg(what.toHtmlEscaped());
                 const QUrl from = urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
                 const bool oneFolder = std::all_of(urls.cbegin(), urls.cend(), [&from](const QUrl &url) {
@@ -2059,7 +2074,7 @@ public:
                 });
                 if (oneFolder) {
                     const QString place = from.isLocalFile() ? from.toLocalFile() : from.toDisplayString();
-                    tip += QStringLiteral("<br>") + ngTr("from %1", "da %1").arg(place).toHtmlEscaped();
+                    tip += QStringLiteral("<br>") + ngTr("from %1").arg(place).toHtmlEscaped();
                 }
                 const int shown = qMin<int>(10, urls.size());
                 for (int i = 0; i < shown; ++i) {
@@ -2068,7 +2083,7 @@ public:
                 }
                 if (urls.size() > shown) {
                     const int more = urls.size() - shown;
-                    tip += QStringLiteral("<br>") + ngTrn(more, "and %1 more", "and %1 more", "e altro %1", "e altri %1").arg(more).toHtmlEscaped();
+                    tip += QStringLiteral("<br>") + ngTrn(more, "and %1 more", "and %1 more").arg(more).toHtmlEscaped();
                 }
                 m_paste->setToolTip(tip);
             }
@@ -2171,14 +2186,14 @@ private:
                 m_flow->addWidget(new NgWordSeparator(this));
             };
             m_sortPill = nullptr;
-            connect(word(ngTr("Everything", "Tutto"), events == 0 && kinds == 0), &QAbstractButton::clicked, this, [choose] {
+            connect(word(ngTr("Everything"), events == 0 && kinds == 0), &QAbstractButton::clicked, this, [choose] {
                 choose(0, 0);
             });
             separator();
             const struct {
                 int bit;
                 QString text;
-            } happened[] = {{1, ngTrc("files that were", "Created", "Creati")}, {2, ngTrc("files that were", "Modified", "Modificati")}, {4, ngTrc("files that were", "Opened", "Aperti")}};
+            } happened[] = {{1, ngTrc("files that were", "Created")}, {2, ngTrc("files that were", "Modified")}, {4, ngTrc("files that were", "Opened")}};
             for (const auto &one : happened) {
                 const int bit = one.bit;
                 connect(word(one.text, events & bit), &QAbstractButton::clicked, this, [choose, events, kinds, bit] {
@@ -2188,16 +2203,22 @@ private:
             separator();
             // by whom: the user, or things that work on their own (a synchronisation, an updater, the desktop's own
             // services; ng-fsevents tells them apart). One of the two is always on
-            connect(word(ngTr("By me", "Da me"), who & 1), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+            connect(word(ngTr("By me"), who & 1), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
                 choose(events, kinds, (who ^ 1) == 0 ? 2 : (who ^ 1));
             });
-            connect(word(ngTr("By others", "Da altri"), who & 2), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
+            connect(word(ngTr("By others"), who & 2), &QAbstractButton::clicked, this, [choose, events, kinds, who] {
                 choose(events, kinds, (who ^ 2) == 0 ? 1 : (who ^ 2));
             });
             separator();
-            const QString labels[NgKind::CategoryCount] = {ngTr("Folders", "Cartelle"),       ngTr("Images", "Immagini"),          ngTr("Documents", "Documenti"),
-                                                           ngTr("Spreadsheets", "Fogli"),     ngTr("Archives", "Archivi"),         ngTr("Audio and video", "Audio e video"),
-                                                           ngTr("Code and data", "Codice e dati"), ngTr("Packages", "Pacchetti"), ngTr("Other", "Altro")};
+            const QString labels[NgKind::CategoryCount] = {ngTr("Folders"),
+                                                           ngTr("Images"),
+                                                           ngTr("Documents"),
+                                                           ngTr("Spreadsheets"),
+                                                           ngTr("Archives"),
+                                                           ngTr("Audio and video"),
+                                                           ngTr("Code and data"),
+                                                           ngTr("Packages"),
+                                                           ngTr("Other")};
             // The kinds one looks for most: words, shown while the bar has the room on one line (see NgFlowLayout::setOptional)
             const QList<NgKind::Category> frequent{NgKind::Document, NgKind::Sheet, NgKind::Image, NgKind::Folder};
             m_recentKindChips.clear();
@@ -2220,7 +2241,7 @@ private:
             more->setToolButtonStyle(Qt::ToolButtonTextOnly);
             more->setPopupMode(QToolButton::InstantPopup);
             m_recentMore = more;
-            QStringList titles{ngTr("Other kinds", "Altri tipi"), ngTr("Other kinds: %1", "Altri tipi: %1").arg(9)};
+            QStringList titles{ngTr("Other kinds"), ngTr("Other kinds: %1").arg(9)};
             for (const NgKind::Category category : rare) {
                 titles.append(labels[category]);
             }
@@ -2373,7 +2394,7 @@ private:
             compact->setAutoRaise(true);
             compact->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             compact->setIcon(QIcon::fromTheme(ascending ? QStringLiteral("view-sort-ascending") : QStringLiteral("view-sort-descending")));
-            compact->setText(ngTr("Sort: %1", "Ordina: %1").arg(current));
+            compact->setText(ngTr("Sort: %1").arg(current));
             compact->setPopupMode(QToolButton::InstantPopup);
             auto *menu = new QMenu(compact);
             auto *byGroup = new QActionGroup(menu);
@@ -2394,7 +2415,7 @@ private:
             }
             menu->addSeparator();
             auto *orderGroup = new QActionGroup(menu);
-            const std::pair<QString, Qt::SortOrder> orders[] = {{ngTr("Ascending", "Crescente"), Qt::AscendingOrder}, {ngTr("Descending", "Decrescente"), Qt::DescendingOrder}};
+            const std::pair<QString, Qt::SortOrder> orders[] = {{ngTr("Ascending"), Qt::AscendingOrder}, {ngTr("Descending"), Qt::DescendingOrder}};
             for (const auto &[text, order] : orders) {
                 QAction *action = menu->addAction(QIcon::fromTheme(order == Qt::AscendingOrder ? QStringLiteral("view-sort-ascending") : QStringLiteral("view-sort-descending")), text);
                 action->setCheckable(true);
@@ -2448,14 +2469,14 @@ private:
             groups->setChecked(grouped);
             auto *groupMenu = new QMenu(groups);
             auto *groupActions = new QActionGroup(groupMenu);
-            QString currentGroup = ngTr("None", "Nessuno");
+            QString currentGroup = ngTr("None");
             const QList<std::tuple<QByteArray, QString, QString>> choices{
-                {QByteArray(), ngTr("None", "Nessuno"), QStringLiteral("view-list-details")},
-                {QByteArrayLiteral("@sort"), ngTr("Like the sorting (dynamic)", "Come l'ordinamento (dinamici)"), QStringLiteral("view-sort")},
-                {QByteArrayLiteral("modificationtime"), ngTr("Date modified", "Data di modifica"), QStringLiteral("view-calendar-day")},
-                {QByteArrayLiteral("creationtime"), ngTr("Date created", "Data di creazione"), QStringLiteral("view-calendar")},
-                {QByteArrayLiteral("type"), ngTr("Type", "Tipo"), QStringLiteral("view-media-genre")},
-                {QByteArrayLiteral("size"), ngTr("Size", "Dimensione"), QStringLiteral("kt-check-data")},
+                {QByteArray(), ngTr("None"), QStringLiteral("view-list-details")},
+                {QByteArrayLiteral("@sort"), ngTr("Like the sorting (dynamic)"), QStringLiteral("view-sort")},
+                {QByteArrayLiteral("modificationtime"), ngTr("Date modified"), QStringLiteral("view-calendar-day")},
+                {QByteArrayLiteral("creationtime"), ngTr("Date created"), QStringLiteral("view-calendar")},
+                {QByteArrayLiteral("type"), ngTr("Type"), QStringLiteral("view-media-genre")},
+                {QByteArrayLiteral("size"), ngTr("Size"), QStringLiteral("kt-check-data")},
             };
             for (const auto &[choiceRole, label, icon] : choices) {
                 QAction *action = groupMenu->addAction(QIcon::fromTheme(icon), label);
@@ -2465,11 +2486,10 @@ private:
                 action->setChecked(isCurrent);
                 groupActions->addAction(action);
                 if (isCurrent) {
-                    currentGroup = isDynamic ? ngTr("dynamic", "dinamici") : label;
+                    currentGroup = isDynamic ? ngTr("dynamic") : label;
                 }
                 if (isDynamic) {
-                    action->setToolTip(ngTr("The groups follow the sorting: periods by date, letters by name, kinds by type, sizes by size",
-                                            "I gruppi seguono l'ordinamento: periodi per data, lettere per nome, tipi per tipo, taglie per dimensione"));
+                    action->setToolTip(ngTr("The groups follow the sorting: periods by date, letters by name, kinds by type, sizes by size"));
                     groupMenu->addSeparator();
                 }
                 connect(action, &QAction::triggered, this, [this, choiceRole] {
@@ -2496,19 +2516,18 @@ private:
             }
             // folders as items like the files (each in the group of its size, date...), or first as Dolphin keeps them
             groupMenu->addSeparator();
-            QAction *foldersWithFiles = groupMenu->addAction(ngTr("Folders with the files", "Cartelle insieme ai file"));
+            QAction *foldersWithFiles = groupMenu->addAction(ngTr("Folders with the files"));
             foldersWithFiles->setCheckable(true);
             foldersWithFiles->setChecked(ngSetting("GROUPS_FOLDERS").toLower() != QLatin1String("first"));
             foldersWithFiles->setEnabled(grouped);
-            foldersWithFiles->setToolTip(ngTr("In groups, each folder goes where its own size, date or name puts it, not first",
-                                              "Nei gruppi ogni cartella va dove la mettono la sua dimensione, data o nome, non per prima"));
+            foldersWithFiles->setToolTip(ngTr("In groups, each folder goes where its own size, date or name puts it, not first"));
             connect(foldersWithFiles, &QAction::toggled, this, [](bool on) {
                 setNgSetting("GROUPS_FOLDERS", on ? QString() : QStringLiteral("first"));
                 ngSettingsInvalidate();
             });
             groups->setMenu(groupMenu);
             menuButton(groups);
-            groups->setText(ngTr("Groups: %1", "Gruppi: %1").arg(currentGroup));
+            groups->setText(ngTr("Groups: %1").arg(currentGroup));
             groups->setToolTip(groups->text());
             m_flow->addWidget(groups);
             m_groups = groups;
@@ -2531,15 +2550,15 @@ private:
                 int columns; // the list: 1 with columns (Details), 0 without; else -1
                 int tiles; // the icons: 1 Dolphin NG's tiles, 0 classic; else -1
             };
-            QList<ViewChoice> choices{{ngTr("Tile", "Tessera"), "view-grid", DolphinView::CardsView, 0, -1, -1},
-                                      {ngTr("Card", "Scheda"), "view-grid", DolphinView::CardsView, 1, -1, -1},
+            QList<ViewChoice> choices{{ngTr("Tile"), "view-grid", DolphinView::CardsView, 0, -1, -1},
+                                      {ngTr("Card"), "view-grid", DolphinView::CardsView, 1, -1, -1},
                                       {QStringLiteral("Dossier"), "view-grid", DolphinView::CardsView, 2, -1, -1},
-                                      {ngTr("List", "Lista"), "view-list-details", DolphinView::DetailsView, -1, 0, -1}};
+                                      {ngTr("List"), "view-list-details", DolphinView::DetailsView, -1, 0, -1}};
             if (ngNoIcons()) { // (columns over the drawn rows only: with the icons the list is Dolphin's own)
-                choices.append({ngTr("Details", "Dettagli"), "view-list-tree", DolphinView::DetailsView, -1, 1, -1});
+                choices.append({ngTr("Details"), "view-list-tree", DolphinView::DetailsView, -1, 1, -1});
             }
-            choices.append({ngTr("Icons", "Icone"), "view-list-icons", DolphinView::IconsView, -1, -1, 1});
-            choices.append({ngTr("Classic icons", "Icone classiche"), "view-list-icons", DolphinView::IconsView, -1, -1, 0});
+            choices.append({ngTr("Icons"), "view-list-icons", DolphinView::IconsView, -1, -1, 1});
+            choices.append({ngTr("Classic icons"), "view-list-icons", DolphinView::IconsView, -1, -1, 0});
             auto isCurrent = [this](const ViewChoice &choice) {
                 if (m_view->viewMode() != choice.mode) {
                     return false;
@@ -2587,10 +2606,9 @@ private:
             // (not a lit toggle: its label says the view, and it lights only under the pointer and while pressed, as
             // Filters does)
             cards->setPopupMode(QToolButton::MenuButtonPopup);
-            cards->setText(ngTr("View: %1", "Vista: %1").arg(choices.at(current).label));
+            cards->setText(ngTr("View: %1").arg(choices.at(current).label));
             m_cards = cards;
-            cards->setToolTip(ngTr("A click goes to the next view; the arrow picks one (cards, list, Details, icons).",
-                                   "Un clic passa alla vista seguente; la freccia ne sceglie una (card, lista, dettagli, icone)."));
+            cards->setToolTip(ngTr("A click goes to the next view; the arrow picks one (cards, list, Details, icons)."));
             auto *menu = new QMenu(cards);
             auto *group = new QActionGroup(menu);
             for (int i = 0; i < choices.size(); ++i) {
@@ -2610,7 +2628,7 @@ private:
                 // the cards' own option: how wide they are
                 menu->addSeparator();
                 auto *fit = new QActionGroup(menu);
-                const QString fits[] = {ngTr("Fixed-size cards", "Card di misura fissa"), ngTr("Fill the row", "Riempi la riga")};
+                const QString fits[] = {ngTr("Fixed-size cards"), ngTr("Fill the row")};
                 for (int i = 0; i < 2; ++i) {
                     QAction *action = menu->addAction(fits[i]);
                     action->setCheckable(true);
@@ -2623,15 +2641,15 @@ private:
                 }
                 // the look chosen here is this folder's own; the default one is for every folder that has none
                 menu->addSeparator();
-                QAction *everywhere = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-copy")), ngTr("Use this look in every folder", "Usa questo aspetto in tutte le cartelle"));
+                QAction *everywhere = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-copy")), ngTr("Use this look in every folder"));
                 connect(everywhere, &QAction::triggered, this, [this] {
                     m_view->ngSetCardLook(m_view->ngCardLook(), true);
                     rebuild();
                 });
                 if (m_view->ngFolderHasOwnCardLook()) {
-                    const QString lookNames[] = {ngTr("Tile", "Tessera"), ngTr("Card", "Scheda"), QStringLiteral("Dossier")};
+                    const QString lookNames[] = {ngTr("Tile"), ngTr("Card"), QStringLiteral("Dossier")};
                     QAction *back = menu->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")),
-                                                    ngTr("Back to the default look (%1)", "Torna all'aspetto predefinito (%1)").arg(lookNames[int(ngCardStyle())]));
+                                                    ngTr("Back to the default look (%1)").arg(lookNames[int(ngCardStyle())]));
                     connect(back, &QAction::triggered, this, [this] {
                         m_view->ngSetCardLook(-1);
                         rebuild();
@@ -2667,7 +2685,7 @@ private:
         button->setChecked(m_active != All); // highlighted while something is filtered out
         auto *menu = new QMenu(button);
         auto *group = new QActionGroup(menu);
-        QString current = ngTr("All", "Tutti");
+        QString current = ngTr("All");
         auto entry = [&](const QString &label, int number, int what) {
             QAction *action = menu->addAction(QStringLiteral("%1\t%2").arg(label).arg(number));
             action->setCheckable(true);
@@ -2689,7 +2707,7 @@ private:
         }
         button->setMenu(menu);
         menuButton(button);
-        button->setText(ngTr("Filters: %1", "Filtri: %1").arg(current));
+        button->setText(ngTr("Filters: %1").arg(current));
         button->setProperty("ngPill", true);
         m_filters = button;
         m_flow->addWidget(button);
@@ -2698,8 +2716,8 @@ private:
             // without opening the menu
             button->setProperty("ngClearable", true);
             auto *clear = new NgPillCross(button);
-            clear->setToolTip(ngTr("Remove the filter: show every item", "Togli il filtro: mostra tutti gli elementi"));
-            clear->setAccessibleName(ngTr("Remove the filter", "Togli il filtro"));
+            clear->setToolTip(ngTr("Remove the filter: show every item"));
+            clear->setAccessibleName(ngTr("Remove the filter"));
             connect(clear, &QAbstractButton::clicked, this, [this] {
                 setActive(All);
             });
@@ -2725,7 +2743,7 @@ private:
         rows->setAutoRaise(true);
         rows->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         rows->setIcon(QIcon::fromTheme(open ? QStringLiteral("view-list-text") : QStringLiteral("view-list-details")));
-        rows->setText(open ? ngTr("Rows: open", "Righe: aperte") : ngTr("Rows: cards", "Righe: schede"));
+        rows->setText(open ? ngTr("Rows: open") : ngTr("Rows: cards"));
         connect(rows, &QToolButton::clicked, this, [this, open] {
             setNgRowStyle(open ? NgRowStyle::Card : NgRowStyle::Open);
             const QList<QGraphicsView *> graphicsViews = m_view->findChildren<QGraphicsView *>();
@@ -2747,10 +2765,10 @@ private:
             columns->setChecked(on);
             columns->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             columns->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right"), QIcon::fromTheme(QStringLiteral("view-list-details"))));
-            columns->setText(ngTr("Columns", "Colonne"));
+            columns->setText(ngTr("Columns"));
             columns->setPopupMode(QToolButton::InstantPopup);
             auto *menu = new QMenu(columns);
-            QAction *show = menu->addAction(ngTr("Show columns", "Mostra le colonne"));
+            QAction *show = menu->addAction(ngTr("Show columns"));
             show->setCheckable(true);
             show->setChecked(on);
             connect(show, &QAction::toggled, this, [this](bool checked) {
@@ -2760,7 +2778,7 @@ private:
                 });
             });
             // comfortable rows (the name over its type, the small tile) or compact (one line, as low as the text)
-            QAction *compact = menu->addAction(ngTr("Compact rows", "Righe compatte"));
+            QAction *compact = menu->addAction(ngTr("Compact rows"));
             compact->setCheckable(true);
             compact->setChecked(ngDetailsCompact());
             compact->setEnabled(on);
@@ -2772,7 +2790,7 @@ private:
                 });
             });
             // plain rows (the file's own icon, nothing around the row: the default) or the tiles and coloured rows
-            QAction *tiles = menu->addAction(ngTr("Tiles and coloured rows", "Piastrelle e righe colorate"));
+            QAction *tiles = menu->addAction(ngTr("Tiles and coloured rows"));
             tiles->setCheckable(true);
             tiles->setChecked(!ngDetailsPlain());
             tiles->setEnabled(on);
@@ -2839,7 +2857,7 @@ private:
             }
             columns->setMenu(menu);
             menuButton(columns);
-            columns->setToolTip(ngTr("Attributes in columns after the name: dates, size, owner, permissions, tags…", "Attributi in colonne dopo il nome: date, dimensione, proprietario, permessi, tag…"));
+            columns->setToolTip(ngTr("Attributes in columns after the name: dates, size, owner, permissions, tags…"));
             m_flow->addWidget(columns);
         }
         m_flow->invalidate();
@@ -3184,13 +3202,13 @@ public:
             zoomLayout->addWidget(button);
             return button;
         };
-        overlayButton(QStringLiteral("−"), ngTr("Zoom out", "Riduci"), [this] {
+        overlayButton(QStringLiteral("−"), ngTr("Zoom out"), [this] {
             m_image->zoomBy(1 / 1.25);
         });
-        overlayButton(QStringLiteral("+"), ngTr("Zoom in (also with the mouse wheel)", "Ingrandisci (anche con la rotellina)"), [this] {
+        overlayButton(QStringLiteral("+"), ngTr("Zoom in (also with the mouse wheel)"), [this] {
             m_image->zoomBy(1.25);
         });
-        overlayButton(QStringLiteral("⤢"), ngTr("Fit", "Adatta"), [this] {
+        overlayButton(QStringLiteral("⤢"), ngTr("Fit"), [this] {
             m_image->resetZoom();
         });
 
@@ -3294,19 +3312,19 @@ public:
             actions->addWidget(button, 1);
             return button;
         };
-        action(ngTr("Open", "Apri"), QStringLiteral("document-open"), true, [this] {
+        action(ngTr("Open"), QStringLiteral("document-open"), true, [this] {
             Q_EMIT m_view->itemActivated(m_item);
         });
-        action(ngTr("Open with", "Apri con"), QStringLiteral("system-run"), false, [this] {
+        action(ngTr("Open with"), QStringLiteral("system-run"), false, [this] {
             auto *job = new KIO::ApplicationLauncherJob(); // no application given: asks which one
             job->setUrls({m_item.url()});
             job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window()));
             job->start();
         });
-        action(ngTr("Rename", "Rinomina"), QStringLiteral("edit-rename"), false, [this] {
+        action(ngTr("Rename"), QStringLiteral("edit-rename"), false, [this] {
             m_view->renameSelectedItems(); // the controller selected the item before asking for the preview
         });
-        action(ngTr("Path", "Percorso"), QStringLiteral("edit-copy"), false, [this] {
+        action(ngTr("Path"), QStringLiteral("edit-copy"), false, [this] {
             QGuiApplication::clipboard()->setText(m_item.isLocalFile() ? m_item.localPath() : m_item.url().toDisplayString());
         });
 
@@ -3751,7 +3769,7 @@ private:
         }
         const QDateTime modified = m_item.time(KFileItem::ModificationTime);
         if (modified.isValid()) {
-            chip(ngTr("Modified %1 · %2", "Modificato %1 · %2").arg(QLocale().toString(modified.date(), QLocale::ShortFormat), ngAgoText(modified)));
+            chip(ngTr("Modified %1 · %2").arg(QLocale().toString(modified.date(), QLocale::ShortFormat), ngAgoText(modified)));
         }
     }
 
@@ -3760,12 +3778,12 @@ private:
     void run(const QString &program, const QStringList &arguments)
     {
         if (QStandardPaths::findExecutable(program).isEmpty()) {
-            KMessageBox::error(window(), ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.").arg(program));
+            KMessageBox::error(window(), ngTr("This needs the program “%1”, which is not installed.").arg(program));
             return;
         }
         const QString folder = m_item.url().adjusted(QUrl::RemoveFilename).toLocalFile();
         if (!NgActivity::self()->start(m_item.url(), m_actionName, program, arguments, folder)) {
-            KMessageBox::error(window(), ngTr("“%1” could not be started.", "Impossibile avviare «%1».").arg(program));
+            KMessageBox::error(window(), ngTr("“%1” could not be started.").arg(program));
         }
     }
 
@@ -3844,7 +3862,7 @@ private:
                                             QStringLiteral("application/zstd")};
         // dolphin-ng: extraction is an archive operation, so it follows the KDE type (not a display content type)
         if (archives.contains(kdeMime)) {
-            addTypeButton(ngTr("Extract here into a subfolder", "Estrai qui in sottocartella"), [this, path] {
+            addTypeButton(ngTr("Extract here into a subfolder"), [this, path] {
                 if (!QStandardPaths::findExecutable(QStringLiteral("ark")).isEmpty()) {
                     run(QStringLiteral("ark"), {QStringLiteral("--batch"), QStringLiteral("--autosubfolder"), path});
                 } else {
@@ -3853,53 +3871,63 @@ private:
             });
         }
         if (isImage) {
-            addTypeMenu(ngTr("Resize…", "Ridimensiona…"),
+            addTypeMenu(ngTr("Resize…"),
                         QStringLiteral("magick"),
                         {{QStringLiteral("75 %"), {path, QStringLiteral("-resize"), QStringLiteral("75%"), QStringLiteral("%1-75.%2").arg(base, suffix)}},
                          {QStringLiteral("50 %"), {path, QStringLiteral("-resize"), QStringLiteral("50%"), QStringLiteral("%1-50.%2").arg(base, suffix)}},
                          {QStringLiteral("25 %"), {path, QStringLiteral("-resize"), QStringLiteral("25%"), QStringLiteral("%1-25.%2").arg(base, suffix)}},
-                         {ngTr("Width 1920", "Larghezza 1920"), {path, QStringLiteral("-resize"), QStringLiteral("1920x>"), QStringLiteral("%1-1920.%2").arg(base, suffix)}},
-                         {ngTr("Width 1280", "Larghezza 1280"), {path, QStringLiteral("-resize"), QStringLiteral("1280x>"), QStringLiteral("%1-1280.%2").arg(base, suffix)}},
-                         {ngTr("Width 800", "Larghezza 800"), {path, QStringLiteral("-resize"), QStringLiteral("800x>"), QStringLiteral("%1-800.%2").arg(base, suffix)}}});
+                         {ngTr("Width 1920"), {path, QStringLiteral("-resize"), QStringLiteral("1920x>"), QStringLiteral("%1-1920.%2").arg(base, suffix)}},
+                         {ngTr("Width 1280"), {path, QStringLiteral("-resize"), QStringLiteral("1280x>"), QStringLiteral("%1-1280.%2").arg(base, suffix)}},
+                         {ngTr("Width 800"), {path, QStringLiteral("-resize"), QStringLiteral("800x>"), QStringLiteral("%1-800.%2").arg(base, suffix)}}});
             QList<std::pair<QString, QStringList>> formats;
             for (const char *format : {"png", "jpg", "webp", "avif", "tiff", "bmp"}) {
                 if (QString::fromLatin1(format) != suffix.toLower() && !(suffix.toLower() == QLatin1String("jpeg") && QLatin1String(format) == QLatin1String("jpg"))) {
                     formats.append({QString::fromLatin1(format).toUpper(), {path, QStringLiteral("%1.%2").arg(base, QString::fromLatin1(format))}});
                 }
             }
-            addTypeMenu(ngTr("Convert to…", "Converti in…"), QStringLiteral("magick"), formats);
+            addTypeMenu(ngTr("Convert to…"), QStringLiteral("magick"), formats);
             if (mime == QLatin1String("image/gif")) {
-                addTypeButton(ngTr("To MP4", "In MP4"), [this, path, base] {
+                addTypeButton(ngTr("To MP4"), [this, path, base] {
                     run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-movflags"), QStringLiteral("faststart"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-vf"), QStringLiteral("scale=trunc(iw/2)*2:trunc(ih/2)*2"), QStringLiteral("%1.mp4").arg(base)});
                 });
             }
         } else if (mime == QLatin1String("application/pdf")) {
-            addTypeButton(ngTr("Extract the text", "Estrai il testo"), [this, path, base] {
+            addTypeButton(ngTr("Extract the text"), [this, path, base] {
                 run(QStringLiteral("pdftotext"), {QStringLiteral("-layout"), path, QStringLiteral("%1.txt").arg(base)});
             });
-            addTypeButton(ngTr("Pages to PNG", "Pagine in PNG"), [this, path, base] {
+            addTypeButton(ngTr("Pages to PNG"), [this, path, base] {
                 run(QStringLiteral("pdftoppm"), {QStringLiteral("-png"), QStringLiteral("-r"), QStringLiteral("150"), path, base});
             });
         } else if (mime.startsWith(QLatin1String("audio/"))) {
             if (suffix.toLower() != QLatin1String("mp3")) {
-                addTypeButton(ngTr("To MP3", "In MP3"), [this, path, base] {
+                addTypeButton(ngTr("To MP3"), [this, path, base] {
                     run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
                 });
             }
-            addTypeButton(ngTr("To FLAC", "In FLAC"), [this, path, base] {
+            addTypeButton(ngTr("To FLAC"), [this, path, base] {
                 run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("%1.flac").arg(base)});
             });
         } else if (mime.startsWith(QLatin1String("video/"))) {
-            addTypeButton(ngTr("To MP4 (H.264)", "In MP4 (H.264)"), [this, path, base] {
+            addTypeButton(ngTr("To MP4 (H.264)"), [this, path, base] {
                 run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-crf"), QStringLiteral("23"), QStringLiteral("-c:a"), QStringLiteral("aac"), QStringLiteral("%1.mp4").arg(base)});
             });
-            addTypeButton(ngTr("Extract the audio (MP3)", "Estrai l'audio (MP3)"), [this, path, base] {
+            addTypeButton(ngTr("Extract the audio (MP3)"), [this, path, base] {
                 run(QStringLiteral("ffmpeg"), {QStringLiteral("-i"), path, QStringLiteral("-vn"), QStringLiteral("-q:a"), QStringLiteral("2"), QStringLiteral("%1.mp3").arg(base)});
             });
-            addTypeButton(ngTr("Frame to PNG", "Fotogramma in PNG"), [this, path, base] {
-                const qint64 at = m_player->position() / 1000;
-                run(QStringLiteral("ffmpeg"), {QStringLiteral("-ss"), QString::number(at), QStringLiteral("-i"), path, QStringLiteral("-frames:v"), QStringLiteral("1"), QStringLiteral("%1-%2s.png").arg(base).arg(at)});
-            }, true);
+            addTypeButton(
+                ngTr("Frame to PNG"),
+                [this, path, base] {
+                    const qint64 at = m_player->position() / 1000;
+                    run(QStringLiteral("ffmpeg"),
+                        {QStringLiteral("-ss"),
+                         QString::number(at),
+                         QStringLiteral("-i"),
+                         path,
+                         QStringLiteral("-frames:v"),
+                         QStringLiteral("1"),
+                         QStringLiteral("%1-%2s.png").arg(base).arg(at)});
+                },
+                true);
         }
         const bool some = m_typeFlow->count() > 0;
         m_divider->hide(); // no rule between the two rows of actions
@@ -4014,9 +4042,9 @@ private:
                         }
                         QStringList lines = first;
                         if (more > 0) {
-                            lines.append(ngTr("… %1 more", "… altri %1").arg(more));
+                            lines.append(ngTr("… %1 more").arg(more));
                         }
-                        guard->m_preview->setText(lines.isEmpty() ? ngTr("(empty folder)", "(cartella vuota)") : lines.join(QLatin1Char('\n')));
+                        guard->m_preview->setText(lines.isEmpty() ? ngTr("(empty folder)") : lines.join(QLatin1Char('\n')));
                     },
                     Qt::QueuedConnection);
             });
@@ -4797,7 +4825,7 @@ QString DolphinViewContainer::caption() const
     // dolphin-ng: the list of what happened lately is shown from the place "Recent Files": its name
     if (url().scheme() == QLatin1String("ngrecent")) {
         const QModelIndex place = placesModel->closestItem(QUrl(QStringLiteral("recentlyused:/files")));
-        return place.isValid() ? placesModel->text(place) : ngTr("Recent", "Recenti");
+        return place.isValid() ? placesModel->text(place) : ngTr("Recent");
     }
 
     QModelIndex url_index = placesModel->closestItem(url());
@@ -5775,11 +5803,11 @@ protected:
     }
     QRectF pinsTitle() const
     {
-        return m_pins.isEmpty() ? QRectF() : titleRect(0, ngTr("Pinned", "Fissati"), m_pins.count(), pinsFolded());
+        return m_pins.isEmpty() ? QRectF() : titleRect(0, ngTr("Pinned"), m_pins.count(), pinsFolded());
     }
     QRectF filtersTitle() const
     {
-        return m_entries.isEmpty() ? QRectF() : titleRect(pinsHeight(), ngTr("Filters", "Filtri"), m_entries.count(), filtersFolded());
+        return m_entries.isEmpty() ? QRectF() : titleRect(pinsHeight(), ngTr("Filters"), m_entries.count(), filtersFolded());
     }
     // hit test: a pinned row (0...), a filter row (1000...), or -1
     int rowAt(const QPoint &pos) const
@@ -5878,7 +5906,7 @@ protected:
         };
 
         if (!m_pins.isEmpty()) {
-            title(0, ngTr("Pinned", "Fissati"), m_pins.count(), pinsFolded() && m_slideKey != QLatin1String("pinned"), m_hover == -2);
+            title(0, ngTr("Pinned"), m_pins.count(), pinsFolded() && m_slideKey != QLatin1String("pinned"), m_hover == -2);
             const qreal open = pinsOpen();
             const int body = 6 + m_pins.count() * rowHeight();
             const int top = titleHeight() + 6 - qRound(body * (1.0 - open)); // the rows slide up under the title
@@ -5900,7 +5928,7 @@ protected:
 
         if (!m_entries.isEmpty()) {
             const int base = pinsHeight();
-            title(base, ngTr("Filters", "Filtri"), m_entries.count(), filtersFolded() && m_slideKey != QLatin1String("filters"), m_hover == -3);
+            title(base, ngTr("Filters"), m_entries.count(), filtersFolded() && m_slideKey != QLatin1String("filters"), m_hover == -3);
             const qreal open = filtersOpen();
             const int body = 6 + m_entries.count() * rowHeight();
             const int top = base + titleHeight() + 6 - qRound(body * (1.0 - open));
@@ -5957,7 +5985,7 @@ protected:
                 setToolTip(m_pins.at(row).path);
             } else if (row == -2 || row == -3) {
                 const bool folded = row == -2 ? pinsFolded() : filtersFolded();
-                setToolTip(folded ? ngTr("Click to show this section", "Clic per mostrare la sezione") : ngTr("Click to fold this section", "Clic per richiudere la sezione"));
+                setToolTip(folded ? ngTr("Click to show this section") : ngTr("Click to fold this section"));
             } else {
                 setToolTip(QString());
             }
@@ -5999,11 +6027,11 @@ protected:
         } else if (event->button() == Qt::RightButton) {
             QMenu menu(this);
             if (!pin.isDir && m_open) {
-                menu.addAction(QIcon::fromTheme(QStringLiteral("folder-open")), ngTr("Show in its folder", "Mostra nella sua cartella"), this, [this, url] {
+                menu.addAction(QIcon::fromTheme(QStringLiteral("folder-open")), ngTr("Show in its folder"), this, [this, url] {
                     m_open(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash));
                 });
             }
-            menu.addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), ngTr("Unpin from the Top", "Togli dall'alto"), this, [path = pin.path] {
+            menu.addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), ngTr("Unpin from the Top"), this, [path = pin.path] {
                 NgPins::self()->unpin(path);
             });
             menu.exec(event->globalPosition().toPoint());

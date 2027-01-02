@@ -63,7 +63,7 @@ or keys stock Dolphin uses, or whichever closes last wins.
   not reformat or reorder code you do not change. New NG classes can live in new files.
 - **Comments say why**, in plain English sentences: what the code is for and what went wrong without it. A guard
   that looks removable says what it prevents; read that before changing it.
-- **Strings the user sees** in NG code go through `ngTr("English", "Italiano")`. Dolphin's own strings keep `i18n`.
+- **Strings the user sees** in NG code go through `ngTr("English")`. Translations go in `po/<language>/dolphin-ng.po`. Dolphin's own strings keep `i18n`.
 - **Settings** live in `dolphinrc`, group `[DolphinNG]`. Read them with `ngSetting("KEY")`; every key can be
   overridden for one run with the environment variable `DOLPHIN_NG_KEY`. A new setting gets a default in
   `ngDefault()` (if it differs from "not set"), a control on the NG settings page and a line in `NG.md`. On the

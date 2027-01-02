@@ -1,6 +1,6 @@
 # Translating Dolphin NG
 
-English and Italian are written in the code. Every other language is one file:
+English is the fallback. Each translation, including Italian, lives in its own file:
 
     po/<language>/dolphin-ng.po        for example po/ru/dolphin-ng.po, po/pt_BR/dolphin-ng.po
 
@@ -21,6 +21,8 @@ If your language has no file yet, take [dolphin-ng.pot](dolphin-ng.pot) as the t
 - `%1`, `%2` are filled in by the program: keep them, in any order.
 - Texts with a number have a form for each plural of your language. Write `%1` in all of them.
 - A line `msgctxt` tells what the text is about, where the same English word may need two translations.
+- Use `ngTr("English")` in the source, `ngTrc("context", "English")` to distinguish meanings, and
+  `ngTrn(count, "one", "many")` for plurals.
 - The names *Breeze NG*, *Dolphin NG*, *Aurora*, *Glass* and *Soft* stay as they are.
 
 ## Trying it without building

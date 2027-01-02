@@ -1048,13 +1048,13 @@ bool DolphinDockWidget::paintNgGlass(QPainter &painter)
                 }
                 QString left;
                 if (disk.home) {
-                    left = alone ? KIO::convertSize(disk.total) : ngTr("Home", "Home") + QStringLiteral(" · ") + KIO::convertSize(disk.total);
+                    left = alone ? KIO::convertSize(disk.total) : ngTr("Home") + QStringLiteral(" · ") + KIO::convertSize(disk.total);
                 } else {
                     left = disk.fs.isEmpty() ? disk.name : disk.name + QStringLiteral(" · ") + disk.fs;
                 }
                 const QString right = device ? disk.kind
-                    : mounted               ? i18nc("@info:status Free disk space", "%1 free", KIO::convertSize(disk.free))
-                                            : ngTr("not mounted", "non montato");
+                    : mounted                ? i18nc("@info:status Free disk space", "%1 free", KIO::convertSize(disk.free))
+                                             : ngTr("not mounted");
                 QColor text = palette().color(QPalette::WindowText);
                 const int rightWidth = metrics.horizontalAdvance(right);
                 const bool both = rightWidth + 12 + qMin(metrics.horizontalAdvance(left), 40) <= textRect.width();
@@ -1187,7 +1187,7 @@ QList<DolphinDockWidget::NgDisk> DolphinDockWidget::ngSidebarDisks()
             other.udi = device.udi();
             other.name = places->text(index);
             other.url = url;
-            other.kind = url.scheme() == QLatin1String("kdeconnect") ? QStringLiteral("KDE Connect") : ngTr("Device", "Dispositivo");
+            other.kind = url.scheme() == QLatin1String("kdeconnect") ? QStringLiteral("KDE Connect") : ngTr("Device");
             s_ngDisks.append(other);
             continue;
         }
@@ -1319,22 +1319,24 @@ void DolphinDockWidget::ngDiskMenu(const NgDiskHit &target, const QPoint &global
 {
     QMenu menu(this);
     if (!target.url.isEmpty()) {
-        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open", "Apri"), this, [this, url = target.url] {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open"), this, [this, url = target.url] {
             Q_EMIT ngDiskRootRequested(url);
         });
     } else if (!target.root.isEmpty()) {
-        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open", "Apri"), this, [this, root = target.root] {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), ngTr("Open"), this, [this, root = target.root] {
             Q_EMIT ngDiskRootRequested(QUrl::fromLocalFile(root));
         });
         if (!target.udi.isEmpty()) { // not the home disk
             menu.addSeparator();
             menu.addAction(QIcon::fromTheme(target.removable ? QStringLiteral("media-eject") : QStringLiteral("media-mount")),
-                           target.removable ? ngTr("Safely Remove", "Rimuovi in sicurezza") : ngTr("Unmount", "Smonta"), this, [this, udi = target.udi] {
+                           target.removable ? ngTr("Safely Remove") : ngTr("Unmount"),
+                           this,
+                           [this, udi = target.udi] {
                                ngDiskUnmount(udi);
                            });
         }
     } else if (!target.udi.isEmpty()) {
-        menu.addAction(QIcon::fromTheme(QStringLiteral("media-mount")), ngTr("Mount and Open", "Monta e apri"), this, [this, udi = target.udi] {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("media-mount")), ngTr("Mount and Open"), this, [this, udi = target.udi] {
             ngDiskMount(udi);
         });
     }

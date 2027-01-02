@@ -659,13 +659,13 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         // (with the list beside it the day says what the list shows: the service's own tale of the day may hold far
         // more, what other programs did)
         if (count == 0 && (told == 0 || m_daysFrom)) {
-            lines << ngTr("Nothing in the list for this day.", "Niente in lista per questo giorno.");
+            lines << ngTr("Nothing in the list for this day.");
         } else {
             const uint files = m_daysFrom ? count : qMax(count, uint(told));
             // (each file counts on the day of its latest change, as in the list)
-            lines << (ngTrn(files, "%1 file changed", "%1 files changed", "%1 file modificato", "%1 file modificati").arg(locale.toString(files)));
+            lines << (ngTrn(files, "%1 file changed", "%1 files changed").arg(locale.toString(files)));
             if (told > 0 && (m_daysFrom ? uint(told) == count : uint(told) >= count)) {
-                lines << ngTr("%1 new, %2 modified", "%1 nuovi, %2 modificati").arg(locale.toString(created), locale.toString(told - created));
+                lines << ngTr("%1 new, %2 modified").arg(locale.toString(created), locale.toString(told - created));
             }
             if (!where.isEmpty()) {
                 QList<std::pair<int, QString>> most;
@@ -675,8 +675,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                 std::sort(most.begin(), most.end(), [](const auto &a, const auto &b) {
                     return a.first > b.first;
                 });
-                lines << (most.size() > 1 ? ngTr("Mostly in %1 and %2", "Soprattutto in %1 e %2").arg(most.at(0).second, most.at(1).second)
-                                          : ngTr("In %1", "In %1").arg(most.at(0).second));
+                lines << (most.size() > 1 ? ngTr("Mostly in %1 and %2").arg(most.at(0).second, most.at(1).second) : ngTr("In %1").arg(most.at(0).second));
             }
         }
         // (no button to go there: a click on the day already took the list to it)
@@ -686,8 +685,11 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         painter.setFont(bold);
         painter.setPen(ink);
         const int ago = m_selected.daysTo(today);
-        text(QRect(x0 + inner, yy, width - 2 * inner, boldFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                         ago == 0 ? ngTr("Today", "Oggi") : ago == 1 ? ngTr("Yesterday", "Ieri") : capitalised(locale.toString(m_selected, QStringLiteral("dddd d MMMM"))));
+        text(QRect(x0 + inner, yy, width - 2 * inner, boldFm.height()),
+             Qt::AlignLeft | Qt::AlignVCenter,
+             ago == 0       ? ngTr("Today")
+                 : ago == 1 ? ngTr("Yesterday")
+                            : capitalised(locale.toString(m_selected, QStringLiteral("dddd d MMMM"))));
         yy += boldFm.height() + 6;
         painter.setFont(small);
         painter.setPen(quiet);
@@ -703,7 +705,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     // while it does; a second click gives the whole list back). Its files are rows that open; the folder opens from
     // the mark that comes with the pointer
     if (!m_projects.isEmpty()) {
-        heading(ngTr("You were working on", "Stavi lavorando su"));
+        heading(ngTr("You were working on"));
         NgRecentView *list = listView();
         const QString narrowed = list ? list->folder() : QString();
         if (list && list != m_watched) {
@@ -747,8 +749,8 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             }
             const QDateTime last = QDateTime::fromMSecsSinceEpoch(project.last);
             const QString when = last.date() == today ? locale.toString(last.time(), QStringLiteral("HH:mm")) : locale.toString(last.date(), QStringLiteral("d MMM"));
-            const QString count = project.today > 0 ? (ngTrn(project.today, "%1 file today", "%1 files today", "%1 file oggi", "%1 file oggi").arg(locale.toString(project.today)))
-                                                    : (ngTrn(project.count, "%1 file", "%1 files", "%1 file", "%1 file").arg(locale.toString(project.count)));
+            const QString count = project.today > 0 ? (ngTrn(project.today, "%1 file today", "%1 files today").arg(locale.toString(project.today)))
+                                                    : (ngTrn(project.count, "%1 file", "%1 files").arg(locale.toString(project.count)));
             const int mark = 34; // the square of the mark that opens the folder
             const int right = over ? mark + 4 : boldFm.horizontalAdvance(when) + 10;
             const int textLeft = int(tile.right()) + 11;
@@ -756,7 +758,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
             const int textTop = y + (headHeight - boldFm.height() - 1 - smallFm.height()) / 2;
             QString name = QFileInfo(project.root).fileName();
             if (project.root == QDir::homePath()) {
-                name = ngTr("Home", "Home");
+                name = ngTr("Home");
             }
             painter.setFont(bold);
             painter.setPen(ink);
@@ -837,7 +839,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
 
     // ---- the files one came back to most often (the service counts: without it there is nothing to say)
     if (!m_again.isEmpty()) {
-        heading(ngTr("The files you came back to most, in 7 days", "I file su cui sei tornato più volte, in 7 giorni"));
+        heading(ngTr("The files you came back to most, in 7 days"));
         const int rowHeight = boldFm.height() + smallFm.height() + 11;
         const int height = 6 + m_again.size() * rowHeight + 6;
         sheet(y, height);
@@ -850,7 +852,7 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
                 painter.setBrush(faded(ink, dark ? 0.07 : 0.05));
                 painter.drawRoundedRect(QRectF(row), 8, 8);
             }
-            const QString times = ngTrn(again.times, "%1 time", "%1 times", "%1 volta", "%1 volte").arg(locale.toString(again.times));
+            const QString times = ngTrn(again.times, "%1 time", "%1 times").arg(locale.toString(again.times));
             const int right = fm.horizontalAdvance(times) + 12;
             const QFileInfo info(again.path);
             painter.setFont(bold);
@@ -874,10 +876,9 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
         // where the figures come from the list alone, said: they are fewer, and nothing counts how often a file was worked on
         painter.setFont(small);
         painter.setPen(quiet);
-        const QString note = ngTr("These figures come from the list. With the real-time service (ng-fsevents) the calendar counts every file of two weeks and says "
-                                  "which ones you came back to most.",
-                                  "Queste cifre vengono dalla lista. Con il servizio in tempo reale (ng-fsevents) il calendario conta ogni file di due settimane "
-                                  "e dice su quali sei tornato più volte.");
+        const QString note = ngTr(
+            "These figures come from the list. With the real-time service (ng-fsevents) the calendar counts every file of two weeks and says "
+            "which ones you came back to most.");
         const QRect box = smallFm.boundingRect(QRect(x0 + 2, y, width - 4, 1000), Qt::TextWordWrap, note);
         text(box, Qt::TextWordWrap, note);
         y += box.height() + 10;
@@ -887,12 +888,13 @@ void NgRecentOverview::paintEvent(QPaintEvent *)
     // ---- the title, and how much happened today
     painter.setFont(title);
     painter.setPen(ink);
-    text(QRect(x0 + 2, 14, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent", "Recenti"));
+    text(QRect(x0 + 2, 14, width, titleFm.height()), Qt::AlignLeft | Qt::AlignVCenter, ngTr("Recent"));
     if (const uint count = m_days.value(today)) {
         painter.setFont(small);
         painter.setPen(quiet);
-        text(QRect(x0, 14, width - 2, titleFm.height()), Qt::AlignRight | Qt::AlignVCenter,
-                         ngTrn(count, "%1 change today", "%1 changes today", "%1 modifica oggi", "%1 modifiche oggi").arg(locale.toString(count)));
+        text(QRect(x0, 14, width - 2, titleFm.height()),
+             Qt::AlignRight | Qt::AlignVCenter,
+             ngTrn(count, "%1 change today", "%1 changes today").arg(locale.toString(count)));
     }
 
     y += 6;

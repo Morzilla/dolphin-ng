@@ -759,7 +759,7 @@ QString KFileItemModel::roleDescription(const QByteArray &role) const
             }
             description.insert(map[i].role, map[i].roleTranslation.toString());
         }
-        description.insert("ngContent", ngTr("Content", "Contenuto"));
+        description.insert("ngContent", ngTr("Content"));
     }
 
     return description.value(role);
@@ -824,7 +824,7 @@ QList<QPair<int, QVariant>> KFileItemModel::groups() const
             ++pinned;
         }
         if (pinned > 0 && !m_groups.isEmpty() && m_groups.first().second.typeId() == QMetaType::QString) {
-            QList<QPair<int, QVariant>> groups{{0, ngTr("Pinned", "Fissati")}};
+            QList<QPair<int, QVariant>> groups{{0, ngTr("Pinned")}};
             QVariant covering; // the group the first item after the pinned ones belongs to
             for (const auto &group : std::as_const(m_groups)) {
                 if (group.first <= pinned) {
@@ -1453,7 +1453,7 @@ QList<KFileItemModel::RoleInfo> KFileItemModel::rolesInformation()
                 info.role = map[i].role;
                 info.translation = map[i].roleTranslation.toString();
                 if (map[i].roleType == NgContentRole) {
-                    info.translation = ngTr("Content", "Contenuto");
+                    info.translation = ngTr("Content");
                 }
                 if (!map[i].groupTranslation.isEmpty()) {
                     info.group = map[i].groupTranslation.toString();
@@ -1466,8 +1466,7 @@ QList<KFileItemModel::RoleInfo> KFileItemModel::rolesInformation()
                 info.requiresBaloo = map[i].requiresBaloo;
                 info.requiresIndexer = map[i].requiresIndexer;
                 if (map[i].roleType == NgContentRole) {
-                    info.tooltip = ngTr("Pages, duration, size in pixels or what a folder holds, read from the file itself: no search index needed",
-                                        "Pagine, durata, dimensioni in pixel o cosa contiene una cartella, letti dal file stesso: senza indice di ricerca");
+                    info.tooltip = ngTr("Pages, duration, size in pixels or what a folder holds, read from the file itself: no search index needed");
                 } else if (!map[i].tooltipTranslation.isEmpty()) {
                     info.tooltip = map[i].tooltipTranslation.toString();
                 } else {
@@ -3238,7 +3237,7 @@ QList<QPair<int, QVariant>> KFileItemModel::sizeRoleGroups() const
             // dolphin-ng: by order of magnitude, as the sizes read: bytes, KB, MB, GB, TB
             const KIO::filesize_t kb = 1024;
             if (fileSize < kb) {
-                newGroupValue = ngTr("Under 1 KB", "Meno di 1 KB");
+                newGroupValue = ngTr("Under 1 KB");
             } else if (fileSize < kb * kb) {
                 newGroupValue = QStringLiteral("KB");
             } else if (fileSize < kb * kb * kb) {
