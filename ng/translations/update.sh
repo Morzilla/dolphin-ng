@@ -8,7 +8,7 @@
 set -euo pipefail
 NAME=dolphin-ng
 SOURCES=(src)
-KEYWORDS=(-kngTr:1 -kngTrc:1c,2 -kngTrn:2,3 -kplural:2,3 -kNG_TEXT:1 -kNG_TEXTS:1,2)
+KEYWORDS=(-kngTr:1 -kngTrc:1c,2 -kngTrn:2,3 -kNG_TEXT:1 -kNG_TEXTS:1,2)
 cd "$(dirname "$0")/../.."
 POT=ng/translations/$NAME.pot
 if [ "${1:-}" != --check ]; then

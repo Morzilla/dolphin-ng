@@ -246,7 +246,7 @@ public:
         m_eye->setIcon(QIcon::fromTheme(QStringLiteral("view-preview")));
         m_eye->setIconSize(QSize(18, 18));
         m_eye->setAutoRaise(true);
-        m_eye->setToolTip(ngTr("Open large", "Apri in grande"));
+        m_eye->setToolTip(ngTr("Open large"));
         m_eye->setCursor(Qt::PointingHandCursor);
         m_eye->setStyleSheet(QStringLiteral("QToolButton { background: rgba(10, 12, 20, 150); border-radius: 16px; padding: 7px; }"
                                             "QToolButton:hover { background: rgba(10, 12, 20, 200); }"));
@@ -267,8 +267,8 @@ public:
             });
             return button;
         };
-        m_zoomOut = zoomButton(QStringLiteral("zoom-out"), ngTr("Zoom out", "Riduci"), 1 / 1.5);
-        m_zoomIn = zoomButton(QStringLiteral("zoom-in"), ngTr("Zoom in (or the wheel)", "Ingrandisci (o la rotellina)"), 1.5);
+        m_zoomOut = zoomButton(QStringLiteral("zoom-out"), ngTr("Zoom out"), 1 / 1.5);
+        m_zoomIn = zoomButton(QStringLiteral("zoom-in"), ngTr("Zoom in (or the wheel)"), 1.5);
         setMouseTracking(true);
         // the height the user gave it by dragging its bottom edge, as a share of the width (0.75 by default)
         m_ratio = qBound(MinRatio, ngSetting("INFO_PREVIEW_RATIO", QStringLiteral("0.75")).toDouble(), MaxRatio);
@@ -813,8 +813,8 @@ protected:
                 Q_UNUSED(kind)
                 // (a folder of a folder: how many items it holds; of an archive: how many files)
                 const QString right = !folder ? KIO::convertSize(KIO::filesize_t(entry.size))
-                    : m_listing ? (entry.count == 0 ? ngTr("empty", "vuota") : ngTrn(entry.count, "%1 item", "%1 items", "%1 elemento", "%1 elementi").arg(entry.count))
-                                : (ngTrn(entry.count, "%1 file", "%1 files", "%1 file", "%1 file").arg(entry.count));
+                    : m_listing               ? (entry.count == 0 ? ngTr("empty") : ngTrn(entry.count, "%1 item", "%1 items").arg(entry.count))
+                                              : (ngTrn(entry.count, "%1 file", "%1 files").arg(entry.count));
                 const qreal rightWidth = fm.horizontalAdvance(right);
                 painter.setPen(dark ? QColor(255, 255, 255, 120) : QColor(0, 0, 0, 120));
                 painter.drawText(box.adjusted(0, 0, -10, 0), Qt::AlignRight | Qt::AlignVCenter, right);
@@ -1235,16 +1235,16 @@ protected:
         }
         QList<Segment> segments;
         if (pages > 0 && left == 0) {
-            segments.append({QLocale().toString(pages), ngTrn(pages, "page", "pages", "pagina", "pagine"), 5});
+            segments.append({QLocale().toString(pages), ngTrn(pages, "page", "pages"), 5});
         }
         if (const qint64 words = m_detail.value(QStringLiteral("words")).toLongLong(); words > 0) {
-            segments.append({QLocale().toString(words), ngTr("words", "parole"), 4, true});
+            segments.append({QLocale().toString(words), ngTr("words"), 4, true});
         }
         if (const qint64 minutes = m_detail.value(QStringLiteral("minutes")).toLongLong(); minutes > 0) {
-            segments.append({ngTr("%1 min", "%1 min").arg(minutes), ngTr("to read", "di lettura"), 3});
+            segments.append({ngTr("%1 min").arg(minutes), ngTr("to read"), 3});
         }
         if (segments.isEmpty() && !m_sizeText.isEmpty()) {
-            segments.append({m_sizeText, ngTr("size", "dimensione"), 1, true});
+            segments.append({m_sizeText, ngTr("size"), 1, true});
         }
         drawSegments(painter, band.adjusted(left, 0, 0, 0), segments, value, word, ink, dim, hair);
     }
@@ -1320,7 +1320,7 @@ protected:
             }
             const int channels = m_detail.value(QStringLiteral("channels")).toInt();
             if (channels > 0) {
-                quality << (channels == 1 ? ngTr("mono", "mono") : channels == 2 ? ngTr("stereo", "stereo") : QStringLiteral("%1 ch").arg(channels));
+                quality << (channels == 1 ? ngTr("mono") : channels == 2 ? ngTr("stereo") : QStringLiteral("%1 ch").arg(channels));
             }
         }
         const QRectF row(lineLeft, track.bottom() + 3, width() - lineLeft - 12, band.bottom() - track.bottom() - 6);
@@ -1350,7 +1350,7 @@ protected:
         QList<Segment> segments;
         const QString language = detailText("language");
         if (const qint64 lines = m_detail.value(QStringLiteral("lines")).toLongLong(); lines > 0) {
-            segments.append({ngTrn(lines, "%1 line", "%1 lines", "%1 riga", "%1 righe").arg(QLocale().toString(lines)), QString(), 4});
+            segments.append({ngTrn(lines, "%1 line", "%1 lines").arg(QLocale().toString(lines)), QString(), 4});
         }
         QStringList encoding;
         if (const QString e = detailText("encoding"); !e.isEmpty()) {
@@ -1401,9 +1401,9 @@ protected:
         }
         const QRectF row(12, meter.bottom() + 2, width() - 24, band.bottom() - meter.bottom() - 4);
         const qint64 files = m_detail.value(QStringLiteral("files")).toLongLong(), folders = m_detail.value(QStringLiteral("folders")).toLongLong();
-        QString count = ngTrn(files, "%1 file", "%1 files", "%1 file", "%1 file").arg(QLocale().toString(files));
+        QString count = ngTrn(files, "%1 file", "%1 files").arg(QLocale().toString(files));
         if (folders > 0) {
-            count += QStringLiteral(" · ") + (ngTrn(folders, "%1 folder", "%1 folders", "%1 cartella", "%1 cartelle").arg(QLocale().toString(folders)));
+            count += QStringLiteral(" · ") + (ngTrn(folders, "%1 folder", "%1 folders").arg(QLocale().toString(folders)));
         }
         painter.setFont(value);
         painter.setPen(bandInk(190));
@@ -1412,7 +1412,7 @@ protected:
         if (unpacked > 0) {
             QString squeeze = KIO::convertSize(KIO::filesize_t(unpacked)) + QStringLiteral(" → ") + KIO::convertSize(KIO::filesize_t(packed));
             if (const int saved = unpacked > packed ? qRound(100.0 * (unpacked - packed) / unpacked) : 0; saved >= 1) {
-                squeeze += ngTr(" · %1% less", " · %1% in meno").arg(saved); // (pictures do not shrink: nothing said)
+                squeeze += ngTr(" · %1% less").arg(saved); // (pictures do not shrink: nothing said)
             }
             painter.setFont(strong);
             painter.setPen(bandInk());
@@ -1621,7 +1621,7 @@ protected:
         label.setPointSizeF(label.pointSizeF() * 0.94);
         const QFontMetricsF bigFm(big), smallFm(small), boldFm(bold), labelFm(label);
         const QString totalText = QLocale().toString(total);
-        const QString itemsText = ngTrn(total, "item", "items", "elemento", "elementi");
+        const QString itemsText = ngTrn(total, "item", "items");
         // the first kinds, the rest together
         QList<Part> rows = m_parts.mid(0, kMaxRows);
         if (m_parts.count() > kMaxRows) {
@@ -1633,7 +1633,7 @@ protected:
             QColor grey = ink;
             grey.setAlphaF(0.30);
             const int kinds = int(m_parts.count()) - kMaxRows + 1;
-            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds", "altri %1 tipi").arg(kinds)});
+            rows.append({grey, rest, QStringLiteral("%1 ").arg(rest) + ngTr("%1 other kinds").arg(kinds)});
         }
         const auto wordOf = [](const Part &part) {
             QString word = part.label.section(QLatin1Char(' '), 1);
@@ -1841,7 +1841,7 @@ bool NgInfoView::eventFilter(QObject *watched, QEvent *event)
         }
     } else if (event->type() == QEvent::Leave || event->type() == QEvent::FocusOut) {
         if (!watched->property("_ng_caption").toString().isEmpty()) {
-            m_actionCaption->setText(ngTr("Quick actions", "Azioni rapide"));
+            m_actionCaption->setText(ngTr("Quick actions"));
         }
     }
     return QScrollArea::eventFilter(watched, event);
@@ -1910,17 +1910,17 @@ void NgInfoView::build()
     m_copyName->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
     m_copyName->setIconSize(QSize(16, 16));
     m_copyName->setAutoRaise(true);
-    m_copyName->setToolTip(ngTr("Copy the name", "Copia il nome"));
+    m_copyName->setToolTip(ngTr("Copy the name"));
     connect(m_copyName, &QToolButton::clicked, this, [this] {
         if (m_item.isNull()) {
             return;
         }
         QGuiApplication::clipboard()->setText(m_item.text());
         m_copyName->setIcon(QIcon::fromTheme(QStringLiteral("dialog-ok-apply"))); // a moment of confirmation
-        m_copyName->setToolTip(ngTr("Copied", "Copiato"));
+        m_copyName->setToolTip(ngTr("Copied"));
         QTimer::singleShot(1500, m_copyName, [this] {
             m_copyName->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
-            m_copyName->setToolTip(ngTr("Copy the name", "Copia il nome"));
+            m_copyName->setToolTip(ngTr("Copy the name"));
         });
     });
     nameRow->addWidget(m_copyName, 0, Qt::AlignTop);
@@ -2011,7 +2011,7 @@ void NgInfoView::build()
         label->setProperty("_ng_dim_label", true);
         return label;
     };
-    m_originLabel = caption(ngTr("Downloaded from", "Scaricato da"));
+    m_originLabel = caption(ngTr("Downloaded from"));
     m_origin = new QLabel(m_lines);
     m_origin->setTextFormat(Qt::PlainText);
     m_origin->setWordWrap(true);
@@ -2028,7 +2028,7 @@ void NgInfoView::build()
         auto *star = new QToolButton(m_stars);
         star->setAutoRaise(true);
         star->setIconSize(QSize(16, 16));
-        star->setToolTip(ngTr("%1 of 5", "%1 su 5").arg(i));
+        star->setToolTip(ngTr("%1 of 5").arg(i));
         starsLayout->addWidget(star);
         m_starButtons.append(star);
         connect(star, &QToolButton::clicked, this, [this, i] {
@@ -2063,7 +2063,7 @@ void NgInfoView::build()
     m_lastButton->setIconSize(QSize(28, 28));
     m_lastButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_lastButton->setCursor(Qt::PointingHandCursor);
-    m_lastButton->setToolTip(ngTr("Select it in the folder", "Selezionalo nella cartella"));
+    m_lastButton->setToolTip(ngTr("Select it in the folder"));
     m_lastButton->hide();
     {
         // the arrow at its right end: it goes somewhere
@@ -2080,13 +2080,13 @@ void NgInfoView::build()
         m_lastArrow = arrow;
         // a folder: its own button at the end, that goes into it (the card itself selects it, as a file)
         m_lastOpen = new QToolButton(m_lastButton);
-        m_lastOpen->setText(ngTr("Open", "Apri"));
+        m_lastOpen->setText(ngTr("Open"));
         m_lastOpen->setIcon(QIcon::fromTheme(QStringLiteral("go-next")));
         m_lastOpen->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         m_lastOpen->setLayoutDirection(Qt::RightToLeft); // (the arrow after the word)
         m_lastOpen->setAutoRaise(true);
         m_lastOpen->setCursor(Qt::PointingHandCursor);
-        m_lastOpen->setToolTip(ngTr("Open this folder", "Apri questa cartella"));
+        m_lastOpen->setToolTip(ngTr("Open this folder"));
         m_lastOpen->hide();
         connect(m_lastOpen, &QToolButton::clicked, this, [this] {
             if (m_lastChanged.isValid()) {
@@ -2101,12 +2101,12 @@ void NgInfoView::build()
         }
     });
     m_linesLayout->addWidget(m_lastButton, 3, 0);
-    m_linesLayout->addWidget(above(caption(ngTr("Rating", "Voto")), false), 4, 0);
+    m_linesLayout->addWidget(above(caption(ngTr("Rating")), false), 4, 0);
     m_linesLayout->addWidget(m_stars, 5, 0);
-    m_linesLayout->addWidget(above(caption(ngTr("Tags", "Etichette")), false), 6, 0);
+    m_linesLayout->addWidget(above(caption(ngTr("Tags")), false), 6, 0);
     m_linesLayout->addWidget(m_tags, 7, 0);
     // a folder: the tags of what is inside it, with how many carry each (not to be changed from here)
-    m_insideLabel = above(caption(ngTr("Tagged inside", "Etichette dentro la cartella")), false);
+    m_insideLabel = above(caption(ngTr("Tagged inside")), false);
     m_insideTags = new QWidget(m_lines);
     new NgFlowLayout(m_insideTags);
     m_linesLayout->addWidget(m_insideLabel, 8, 0);
@@ -2224,9 +2224,8 @@ void NgInfoView::restyle()
 void NgInfoView::updatePinTip()
 {
     const bool many = m_items.count() > 1;
-    m_pin->setToolTip(m_pin->isChecked() ? (many ? ngTr("Pinned to the top: click to unpin them", "Fissati in cima: clic per toglierli")
-                                                 : ngTr("Pinned to the top: click to unpin it", "Fissato in cima: clic per toglierlo"))
-                                         : ngTr("Pin to the top", "Fissa in alto"));
+    m_pin->setToolTip(m_pin->isChecked() ? (many ? ngTr("Pinned to the top: click to unpin them") : ngTr("Pinned to the top: click to unpin it"))
+                                         : ngTr("Pin to the top"));
 }
 
 void NgInfoView::layoutActions()
@@ -2244,7 +2243,7 @@ void NgInfoView::layoutActions()
     }
     m_actions->setVisible(!m_actionList.isEmpty());
     m_actionCaption->setVisible(!m_actionList.isEmpty());
-    m_actionCaption->setText(m_actionList.isEmpty() ? QString() : ngTr("Quick actions", "Azioni rapide"));
+    m_actionCaption->setText(m_actionList.isEmpty() ? QString() : ngTr("Quick actions"));
     if (m_actionList.isEmpty()) {
         return;
     }
@@ -2275,7 +2274,7 @@ void NgInfoView::layoutActions()
         m_actionsLayout->addWidget(button);
     }
     if (shown < m_actionList.count()) {
-        auto *more = makeButton(QIcon::fromTheme(QStringLiteral("overflow-menu"), QIcon::fromTheme(QStringLiteral("application-menu"))), ngTr("More actions", "Altre azioni"));
+        auto *more = makeButton(QIcon::fromTheme(QStringLiteral("overflow-menu"), QIcon::fromTheme(QStringLiteral("application-menu"))), ngTr("More actions"));
         more->setPopupMode(QToolButton::InstantPopup);
         more->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0px; }"));
         auto *menu = new QMenu(more);
@@ -2367,18 +2366,18 @@ void NgInfoView::layoutTexts()
     // "Changed last": the name shortened in its middle; what does not fit under it is said shorter before it is cut, and
     // "Open" gives its word away for it
     const bool folder = !m_lastOpen->isHidden();
-    const QString changed = m_lastAgo.isEmpty() ? QString() : ngTr("changed %1", "modificato %1").arg(m_lastAgo);
+    const QString changed = m_lastAgo.isEmpty() ? QString() : ngTr("changed %1").arg(m_lastAgo);
     QString when = changed;
     int room = qMax(80, width - 28 - 48);
     if (folder) {
         m_lastOpen->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        when = m_lastAgo.isEmpty() ? ngTrc("what it is", "folder", "cartella") : ngTr("folder · changed %1", "cartella · modificata %1").arg(m_lastAgo);
+        when = m_lastAgo.isEmpty() ? ngTrc("what it is", "folder") : ngTr("folder · changed %1").arg(m_lastAgo);
         const auto folderRoom = [this, width] {
             return qMax(40, width - 28 - m_lastOpen->sizeHint().width() - 36);
         };
         room = folderRoom();
         if (!m_lastAgo.isEmpty() && fontMetrics().horizontalAdvance(when) > room) {
-            when = ngTr("changed %1", "modificata %1").arg(m_lastAgo);
+            when = ngTrc("modification time of a folder", "changed %1").arg(m_lastAgo);
             if (fontMetrics().horizontalAdvance(when) > room) {
                 m_lastOpen->setToolButtonStyle(Qt::ToolButtonIconOnly);
                 room = folderRoom();
@@ -2698,7 +2697,7 @@ void NgInfoView::showOne()
         if (m_sizeJob) {
             m_sizeJob->kill();
         }
-        m_size->setText(ngTr("Folder · counting…", "Cartella · conteggio…"));
+        m_size->setText(ngTr("Folder · counting…"));
         m_sizeJob = KIO::directorySize(item.url());
         const QUrl url = item.url();
         connect(m_sizeJob, &KJob::result, this, [this, url](KJob *job) {
@@ -2707,10 +2706,10 @@ void NgInfoView::showOne()
                 return;
             }
             const qulonglong files = sizeJob->totalFiles(), folders = sizeJob->totalSubdirs();
-            QString text = KIO::convertSize(sizeJob->totalSize()) + QStringLiteral(" · ")
-                + (ngTrn(files, "%1 file", "%1 files", "%1 file", "%1 file").arg(QLocale().toString(files)));
+            QString text =
+                KIO::convertSize(sizeJob->totalSize()) + QStringLiteral(" · ") + (ngTrn(files, "%1 file", "%1 files").arg(QLocale().toString(files)));
             if (folders > 0) {
-                text += QStringLiteral(", ") + (ngTrn(folders, "%1 folder", "%1 folders", "%1 cartella", "%1 cartelle").arg(QLocale().toString(folders)));
+                text += QStringLiteral(", ") + (ngTrn(folders, "%1 folder", "%1 folders").arg(QLocale().toString(folders)));
             }
             m_size->setText(text);
             updateOverlay();
@@ -2744,13 +2743,13 @@ void NgInfoView::showOne()
     QList<std::pair<QString, QString>> dates;
     const QDateTime created = item.time(KFileItem::CreationTime), modified = item.time(KFileItem::ModificationTime), accessed = item.time(KFileItem::AccessTime);
     if (created.isValid()) {
-        dates.append({ngTrc("date of a file", "Created", "Creato"), date(created)});
+        dates.append({ngTrc("date of a file", "Created"), date(created)});
     }
     if (modified.isValid()) {
-        dates.append({ngTrc("date of a file", "Modified", "Modificato"), date(modified)});
+        dates.append({ngTrc("date of a file", "Modified"), date(modified)});
     }
     if (accessed.isValid()) {
-        dates.append({ngTrc("date of a file", "Opened", "Aperto"), date(accessed)});
+        dates.append({ngTrc("date of a file", "Opened"), date(accessed)});
     }
     m_dates->setDates(dates);
 }
@@ -2819,7 +2818,7 @@ void NgInfoView::showFacts()
                                 .arg(colour.red())
                                 .arg(colour.green())
                                 .arg(colour.blue()));
-        chip->setToolTip(ngTrn(tag.second, "%1 item inside has this tag", "%1 items inside have this tag", "%1 elemento dentro ha questa etichetta", "%1 elementi dentro hanno questa etichetta").arg(tag.second));
+        chip->setToolTip(ngTrn(tag.second, "%1 item inside has this tag", "%1 items inside have this tag").arg(tag.second));
         m_insideTags->layout()->addWidget(chip);
         chip->show();
     }
@@ -2833,22 +2832,21 @@ void NgInfoView::showFacts()
         const bool there = QFileInfo::exists(facts->madeFrom);
         const QMimeType mime = QMimeDatabase().mimeTypeForFile(facts->madeFrom, QMimeDatabase::MatchExtension);
         m_madeButton->setIcon(QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName(), QIcon::fromTheme(QStringLiteral("unknown")))));
-        const QString lead = QChar(0x21b3) + QLatin1Char(' ') + (facts->madeBy.isEmpty() ? ngTr("Made from", "Generato da") : facts->madeBy + ngTr(" · from", " · da"));
-        const QString name = QFileInfo(facts->madeFrom).fileName() + (there ? QString() : ngTr(" (no longer there)", " (non c'è più)"));
+        const QString lead = QChar(0x21b3) + QLatin1Char(' ') + (facts->madeBy.isEmpty() ? ngTr("Made from") : facts->madeBy + ngTr(" · from"));
+        const QString name = QFileInfo(facts->madeFrom).fileName() + (there ? QString() : ngTr(" (no longer there)"));
         m_madeButton->setText(lead + QLatin1Char('\n') + QFontMetrics(m_madeButton->font()).elidedText(name, Qt::ElideMiddle, qMax(120, m_body->width() - 90)));
-        m_madeButton->setToolTip(there ? ngTr("%1\nClick to select it", "%1\nUn clic lo seleziona").arg(facts->madeFrom) : facts->madeFrom);
+        m_madeButton->setToolTip(there ? ngTr("%1\nClick to select it").arg(facts->madeFrom) : facts->madeFrom);
     }
     m_madeButton->setVisible(made);
-    m_originLabel->setText(made ? (facts->madeBy.isEmpty() ? ngTr("Made from", "Generato da") : facts->madeBy + ngTr(" · from", " · da"))
-                                : ngTr("Downloaded from", "Scaricato da"));
-    m_originText = made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)", " (non c'è più)")) : facts->origin;
+    m_originLabel->setText(made ? (facts->madeBy.isEmpty() ? ngTr("Made from") : facts->madeBy + ngTr(" · from")) : ngTr("Downloaded from"));
+    m_originText = made ? QFileInfo(facts->madeFrom).fileName() + (QFileInfo::exists(facts->madeFrom) ? QString() : ngTr(" (no longer there)")) : facts->origin;
     m_origin->setToolTip(made ? facts->madeFrom : QString());
     m_origin->setVisible(!made && !facts->origin.isEmpty());
     m_originLabel->setVisible(!made && !facts->origin.isEmpty());
-    const QString whoCaption = facts->whoKind == NgFileFacts::Camera ? ngTr("Camera", "Fotocamera")
-        : facts->whoKind == NgFileFacts::Artist                      ? ngTr("Artist", "Artista")
-        : facts->whoKind == NgFileFacts::Author                      ? ngTr("Author", "Autore")
-        : facts->whoKind == NgFileFacts::Program                     ? ngTr("Made with", "Creato con")
+    const QString whoCaption = facts->whoKind == NgFileFacts::Camera ? ngTr("Camera")
+        : facts->whoKind == NgFileFacts::Artist                      ? ngTr("Artist")
+        : facts->whoKind == NgFileFacts::Author                      ? ngTr("Author")
+        : facts->whoKind == NgFileFacts::Program                     ? ngTr("Made with")
                                                                      : QString();
     m_whoLabel->setText(whoCaption);
     m_whoText = facts->who;
@@ -2859,7 +2857,7 @@ void NgInfoView::showFacts()
     m_who->setCursor(Qt::ArrowCursor);
     m_who->setToolTip(QString());
     if (m_item.isDir() && !facts->lastName.isEmpty()) {
-        m_whoLabel->setText(ngTr("Changed last", "Cambiato per ultimo"));
+        m_whoLabel->setText(ngTr("Changed last"));
         m_whoText = facts->lastName;
         m_who->setVisible(true);
         m_whoLabel->setVisible(true);
@@ -2920,7 +2918,7 @@ void NgInfoView::showTags()
         auto *chip = new QToolButton(m_tags);
         chip->setText(tag + QStringLiteral("  ×"));
         chip->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        chip->setToolTip(ngTr("Remove the tag “%1”", "Togli l'etichetta «%1»").arg(tag));
+        chip->setToolTip(ngTr("Remove the tag “%1”").arg(tag));
         chip->setCursor(Qt::PointingHandCursor);
         chip->setStyleSheet(QStringLiteral("QToolButton { background: rgba(%1, %2, %3, %4); border: 1px solid rgba(%1, %2, %3, 0.43); border-radius: 10px;"
                                            " padding: 1px 6px 1px 8px; color: %5; }"
@@ -2939,7 +2937,7 @@ void NgInfoView::showTags()
         chip->show(); // (a child added to a shown panel stays hidden until later, and the layout passed it over)
     }
     auto *add = new QToolButton(m_tags);
-    add->setText(ngTr("+ tag", "+ etichetta"));
+    add->setText(ngTr("+ tag"));
     add->setAutoRaise(true);
     add->setEnabled(!m_item.isNull() && m_item.isLocalFile());
     connect(add, &QToolButton::clicked, this, &NgInfoView::editTags);
@@ -2954,9 +2952,7 @@ static bool ngWriteTags(const QString &path, const QStringList &tags, QWidget *a
     KFileMetaData::UserMetaData data(path);
     if (!data.isSupported() || data.setTags(tags) != KFileMetaData::UserMetaData::NoError) {
         // (a file system without extended attributes: FAT, some network shares)
-        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them.",
-                                                "Le etichette non si possono salvare su questo file: il suo file system non le supporta."),
-                           asker);
+        QToolTip::showText(QCursor::pos(), ngTr("Tags cannot be kept on this file: its file system does not hold them."), asker);
         return false;
     }
     return true;
@@ -2973,7 +2969,7 @@ void NgInfoView::editTags()
     const QUrl url = m_item.url();
     const QStringList tags = m_tagList;
     bool ok = false;
-    const QString tag = QInputDialog::getText(this, ngTr("New tag", "Nuova etichetta"), ngTr("Tag:", "Etichetta:"), QLineEdit::Normal, QString(), &ok).trimmed();
+    const QString tag = QInputDialog::getText(this, ngTr("New tag"), ngTr("Tag:"), QLineEdit::Normal, QString(), &ok).trimmed();
     if (!self || !ok || tag.isEmpty() || tags.contains(tag)) {
         return;
     }
@@ -3005,7 +3001,7 @@ void NgInfoView::showActivity()
     const bool busy = !m_item.isNull() && NgActivity::self()->contains(m_item.url());
     if (busy) {
         const NgActivity::Entry entry = NgActivity::self()->entry(m_item.url());
-        m_activityText->setText(entry.text.isEmpty() ? ngTr("Working on it…", "Lavoro in corso…") : entry.text);
+        m_activityText->setText(entry.text.isEmpty() ? ngTr("Working on it…") : entry.text);
         if (entry.percent >= 0) {
             m_activityBar->setRange(0, 100);
             m_activityBar->setValue(entry.percent);
@@ -3044,40 +3040,41 @@ void NgInfoView::showMany()
         const QString mime = mimeOf(item);
         ++kinds[int(ngKindFor(item.text(), item.isDir(), mime).category)];
     }
-    m_nameText = ngTrn(m_items.count(), "%1 item selected", "%1 items selected", "%1 elemento selezionato", "%1 elementi selezionati").arg(m_items.count());
+    m_nameText = ngTrn(m_items.count(), "%1 item selected", "%1 items selected").arg(m_items.count());
     layoutTexts();
     m_copyName->hide();
     m_kind->hide();
     m_overlayFacts.clear();
-    m_size->setText(folders == m_items.count() ? ngTrn(folders, "%1 folder", "%1 folders", "%1 cartella", "%1 cartelle").arg(folders)
-                                               : KIO::convertSize(total) + (folders ? ngTrn(folders, " and %1 folder", " and %1 folders", " e %1 cartella", " e %1 cartelle").arg(folders) : QString()));
+    m_size->setText(folders == m_items.count()
+                        ? ngTrn(folders, "%1 folder", "%1 folders").arg(folders)
+                        : KIO::convertSize(total) + (folders ? ngTrn(folders, " and %1 folder", " and %1 folders").arg(folders) : QString()));
     const bool pinned = m_pinnedQuery ? m_pinnedQuery(m_items) : false;
     m_pin->setChecked(pinned);
     updatePinTip();
     QList<NgInfoMix::Part> parts;
     // (one and many: "1 image", "3 images")
     static const struct {
-        const char *one, *many, *oneItalian, *manyItalian;
-    } words[] = {{NG_TEXTS("folder", "folders"), "cartella", "cartelle"},
-                 {NG_TEXTS("image", "images"), "immagine", "immagini"},
-                 {NG_TEXTS("document", "documents"), "documento", "documenti"},
-                 {NG_TEXTS("sheet", "sheets"), "foglio", "fogli"},
-                 {NG_TEXTS("archive", "archives"), "archivio", "archivi"},
-                 {NG_TEXTS("audio or video", "audio and video"), "audio o video", "audio e video"},
-                 {NG_TEXTS("code file", "code files"), "file di codice", "file di codice"},
-                 {NG_TEXTS("package", "packages"), "pacchetto", "pacchetti"},
-                 {NG_TEXTS("other", "others"), "altro", "altri"}};
+        const char *one, *many;
+    } words[] = {{NG_TEXTS("folder", "folders")},
+                 {NG_TEXTS("image", "images")},
+                 {NG_TEXTS("document", "documents")},
+                 {NG_TEXTS("sheet", "sheets")},
+                 {NG_TEXTS("archive", "archives")},
+                 {NG_TEXTS("audio or video", "audio and video")},
+                 {NG_TEXTS("code file", "code files")},
+                 {NG_TEXTS("package", "packages")},
+                 {NG_TEXTS("other", "others")}};
     for (auto it = kinds.constBegin(); it != kinds.constEnd(); ++it) {
         const int category = qBound(0, it.key(), int(NgKind::CategoryCount) - 1);
         const auto &word = words[category];
-        parts.append({ngCategoryTint(NgKind::Category(category)), it.value(),
-                      QStringLiteral("%1 %2").arg(it.value()).arg(ngTrn(it.value(), word.one, word.many, word.oneItalian, word.manyItalian))});
+        parts.append(
+            {ngCategoryTint(NgKind::Category(category)), it.value(), QStringLiteral("%1 %2").arg(it.value()).arg(ngTrn(it.value(), word.one, word.many))});
     }
     std::sort(parts.begin(), parts.end(), [](const NgInfoMix::Part &a, const NgInfoMix::Part &b) {
         return a.count > b.count;
     });
     m_mix->setParts(parts);
-    m_hero->setOverlay(QString(), QColor(), {{QString::number(m_items.count()), ngTr("items", "elementi")}, {m_size->text(), QString()}});
+    m_hero->setOverlay(QString(), QColor(), {{QString::number(m_items.count()), ngTr("items")}, {m_size->text(), QString()}});
     m_size->hide();
     askPreview(m_items.mid(0, 3));
 }

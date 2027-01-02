@@ -3326,7 +3326,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                 }
             }
             if (typeText.isEmpty()) {
-                typeText = isDir ? ngTr("Folder", "Cartella") : values.value("text").toString().section(QLatin1Char('.'), -1).toUpper();
+                typeText = isDir ? ngTr("Folder") : values.value("text").toString().section(QLatin1Char('.'), -1).toUpper();
             }
             // in the list of what happened lately (ngrecent:/) the row says what happened, in place of the kind
             if (auto *fileView = qobject_cast<KFileItemListView *>(parentWidget())) {
@@ -3341,7 +3341,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
                     } else if (!happened.isEmpty() && recentItem.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 8) == QLatin1String("6")) {
                         // things done in one go: not "Folder", how many files it opens on
                         const int files = recentItem.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 10).toInt();
-                        typeText = QLocale().toString(files) + QLatin1Char(' ') + (ngTrn(files, "file", "files", "file", "file"));
+                        typeText = QLocale().toString(files) + QLatin1Char(' ') + (ngTrn(files, "file", "files"));
                     }
                 }
             }
@@ -3358,10 +3358,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             if (wantDates && m_ngTime.isEmpty()) {
                 // no time column: the dates become chips
                 if (modified.isValid()) {
-                    chip(ngTr("modified %1", "modificato %1").arg(ngAgoText(modified)), false);
+                    chip(ngTr("modified %1").arg(ngAgoText(modified)), false);
                 }
                 if (created.isValid()) {
-                    chip(ngTr("created %1", "creato %1").arg(ngAgoText(created)), false);
+                    chip(ngTr("created %1").arg(ngAgoText(created)), false);
                 }
             }
             if (measured && !roomForSize && !m_ngObjectRow) {
@@ -4051,7 +4051,7 @@ void ngPaintContentSketch(QPainter *painter, const QRectF &band, int category, c
                 painter->setFont(numberFont);
                 painter->setPen(ink);
                 painter->drawText(QPointF(text.left(), baseline), number);
-                const QString word = ngTrn(count, "item", "items", "elemento", "elementi");
+                const QString word = ngTrn(count, "item", "items");
                 const qreal wordLeft = text.left() + numberFm.horizontalAdvance(number) + wordFm.height() * 0.3;
                 if (wordLeft + wordFm.horizontalAdvance(word) <= text.right()) {
                     painter->setFont(wordFont);
@@ -4619,7 +4619,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
     }
     QString typeText = roleText("type", values);
     if (typeText.isEmpty()) {
-        typeText = isDir ? ngTr("Folder", "Cartella") : name.section(QLatin1Char('.'), -1).toUpper();
+        typeText = isDir ? ngTr("Folder") : name.section(QLatin1Char('.'), -1).toUpper();
     }
     const QString permissions = roleText("permissions", values); // the role holds a list: the string and the bits
     const QString owner = values.value("owner").toString();
@@ -4668,7 +4668,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                 const bool contentWon = !displayMime.isEmpty() && displayMime != fileItem.mimetype();
                 const QString cachedType = values.value("type").toString();
                 if (fileItem.isDir()) {
-                    kindWords = ngTr("Folder", "Cartella");
+                    kindWords = ngTr("Folder");
                 } else if (contentWon && !cachedType.isEmpty()) {
                     kindWords = cachedType; // (resolved by the roles updater, not while painting)
                 } else {
@@ -4727,7 +4727,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
                     told = made;
                     if (made && !made->madeFrom.isEmpty()) {
                         kindIsPlain = false;
-                        kindWords = QChar(0x21b3) + QLatin1Char(' ') + ngTr("from ", "da ") + QFileInfo(made->madeFrom).fileName()
+                        kindWords = QChar(0x21b3) + QLatin1Char(' ') + ngTr("from ") + QFileInfo(made->madeFrom).fileName()
                             + (made->madeBy.isEmpty() ? QString() : QStringLiteral(" · ") + made->madeBy);
                     }
                 }
@@ -5010,7 +5010,7 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
         if (auto *fileView = qobject_cast<KFileItemListView *>(parentWidget())) {
             if (auto *fileModel = qobject_cast<KFileItemModel *>(fileView->model())) {
                 if (const QString happened = ngHappened(fileModel->fileItem(index())); !happened.isEmpty()) {
-                    lines.append({ngTr("Event", "Evento"), happened, false});
+                    lines.append({ngTr("Event"), happened, false});
                 }
             }
         }
@@ -5021,9 +5021,9 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             lines.append({ngGlyphModified, dateLine(modified), false});
         }
         if (fullInfo) {
-            lines.append({ngTr("Type", "Tipo"), typeText, false});
+            lines.append({ngTr("Type"), typeText, false});
             if (!permissions.isEmpty()) {
-                lines.append({ngTr("Permissions", "Permessi"), joined({permissions, owner}), true});
+                lines.append({ngTr("Permissions"), joined({permissions, owner}), true});
             }
         }
         const qreal lineHeight = smallFm.height() + 2;
@@ -5302,19 +5302,21 @@ void KStandardItemListWidget::updateCardsLayoutTextCache()
             QString line;
             QString sign;
             if (!facts->lastName.isEmpty() && facts->lastWhen.isValid()) {
-                line = ngTr("Last changed: ", "Ultimo toccato: ") + QStringLiteral("\x01") + facts->lastName + QStringLiteral("\x02 · ") + ngAgoText(facts->lastWhen);
+                line = ngTr("Last changed: ") + QStringLiteral("\x01") + facts->lastName + QStringLiteral("\x02 · ") + ngAgoText(facts->lastWhen);
                 sign = QStringLiteral("chronometer");
             } else if (!facts->madeFrom.isEmpty()) {
                 // made by a quick action from another file: its name, struck out by its absence in the folder left to
                 // the Information panel
-                line = (facts->madeBy.isEmpty() ? QString() : facts->madeBy + QStringLiteral(" · ")) + ngTr("from ", "da ") + QStringLiteral("\x01")
+                line = (facts->madeBy.isEmpty() ? QString() : facts->madeBy + QStringLiteral(" · ")) + ngTr("from ") + QStringLiteral("\x01")
                     + QFileInfo(facts->madeFrom).fileName() + QStringLiteral("\x02");
                 sign = QStringLiteral("go-next");
             } else if (!facts->origin.isEmpty()) {
-                line = ngTr("Downloaded from ", "Scaricato da ") + QStringLiteral("\x01") + facts->origin + QStringLiteral("\x02");
+                line = ngTr("Downloaded from ") + QStringLiteral("\x01") + facts->origin + QStringLiteral("\x02");
                 sign = QStringLiteral("download");
             } else if (!facts->who.isEmpty()) {
-                const QString lead = facts->whoKind == NgFileFacts::Author ? ngTr("By ", "Di ") : facts->whoKind == NgFileFacts::Program ? ngTr("Made with ", "Creato con ") : QString();
+                const QString lead = facts->whoKind == NgFileFacts::Author ? ngTr("By ")
+                    : facts->whoKind == NgFileFacts::Program               ? ngTr("Made with ")
+                                                                           : QString();
                 line = lead + QStringLiteral("\x01") + facts->who + QStringLiteral("\x02");
                 sign = facts->whoKind == NgFileFacts::Camera ? QStringLiteral("camera-photo") : facts->whoKind == NgFileFacts::Artist ? QStringLiteral("view-media-artist") : QStringLiteral("user");
             }
@@ -6476,8 +6478,9 @@ void KStandardItemListWidget::paintNgCard(QPainter *painter, QWidget *widget)
                     dim.setAlphaF(0.5);
                     painter->setPen(dim);
                     const int rest = itemCount > shown ? itemCount - shown : m_ngCardPeekMore > 0 ? m_ngCardPeekMore + m_ngCardPeek.count() - shown : 0;
-                    painter->drawText(QRectF(x + 13, y, right - x - 13, rowHeight), Qt::AlignLeft | Qt::AlignVCenter,
-                                      rest > 0 ? ngTr("+ %1 more", "+ altri %1").arg(rest) : QStringLiteral("…"));
+                    painter->drawText(QRectF(x + 13, y, right - x - 13, rowHeight),
+                                      Qt::AlignLeft | Qt::AlignVCenter,
+                                      rest > 0 ? ngTr("+ %1 more").arg(rest) : QStringLiteral("…"));
                 }
             } else {
                 ngPaintContentSketch(painter, m_ngCardThumb, m_ngCategory, m_ngSigla, m_ngTint, dark, itemCount, m_ngInfoSize, m_ngInfoInside ? &m_customizedFont : nullptr,

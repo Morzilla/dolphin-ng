@@ -40,12 +40,6 @@ QString number(qint64 value)
     return QLocale().toString(value);
 }
 
-// "word" or "words" after a count
-QString plural(qint64 count, const char *oneEn, const char *manyEn, const char *oneIt, const char *manyIt)
-{
-    return ngTrn(count, oneEn, manyEn, oneIt, manyIt);
-}
-
 QString duration(double seconds)
 {
     const qint64 total = qRound64(seconds);
@@ -235,23 +229,23 @@ QString categoryLabel(NgKind::Category category, int count, bool audio)
 {
     switch (category) {
     case NgKind::Folder:
-        return plural(count, "folder", "folders", "cartella", "cartelle");
+        return ngTrn(count, "folder", "folders");
     case NgKind::Image:
-        return plural(count, "image", "images", "immagine", "immagini");
+        return ngTrn(count, "image", "images");
     case NgKind::Document:
-        return plural(count, "document", "documents", "documento", "documenti");
+        return ngTrn(count, "document", "documents");
     case NgKind::Sheet:
-        return plural(count, "sheet", "sheets", "foglio", "fogli");
+        return ngTrn(count, "sheet", "sheets");
     case NgKind::Archive:
-        return plural(count, "archive", "archives", "archivio", "archivi");
+        return ngTrn(count, "archive", "archives");
     case NgKind::Media:
         return audio ? QStringLiteral("audio") : QStringLiteral("video");
     case NgKind::Data:
-        return plural(count, "code file", "code files", "file di codice", "file di codice");
+        return ngTrn(count, "code file", "code files");
     case NgKind::Package:
-        return plural(count, "package", "packages", "pacchetto", "pacchetti");
+        return ngTrn(count, "package", "packages");
     default:
-        return plural(count, "other", "others", "altro", "altri");
+        return ngTrn(count, "other", "others");
     }
 }
 
@@ -420,14 +414,14 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
         if (width > 0 && height > 0) {
             const double mp = double(width) * height / 1e6;
             add(QStringLiteral("%1×%2").arg(width).arg(height),
-                mp >= 1 ? ngTr("%1 megapixel", "%1 megapixel").arg(QLocale().toString(mp, 'f', mp < 10 ? 1 : 0)) : ngTr("pixels", "pixel"));
+                mp >= 1 ? ngTr("%1 megapixel").arg(QLocale().toString(mp, 'f', mp < 10 ? 1 : 0)) : ngTr("pixels"));
         }
         QDateTime taken = prop(Property::PhotoDateTimeOriginal).toDateTime();
         if (!taken.isValid()) {
             taken = prop(Property::ImageDateTime).toDateTime();
         }
         if (taken.isValid()) {
-            add(shortDate(taken.date()), ngTr("taken", "scattata"));
+            add(shortDate(taken.date()), ngTr("taken"));
         }
         const double fNumber = prop(Property::PhotoFNumber).toDouble();
         if (fNumber > 0) {
@@ -439,9 +433,9 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             if (prop(Property::PhotoISOSpeedRatings).toInt() > 0) {
                 exposure << QStringLiteral("ISO %1").arg(prop(Property::PhotoISOSpeedRatings).toInt());
             }
-            add(QStringLiteral("f/%1").arg(QLocale().toString(fNumber, 'g', 2)), exposure.isEmpty() ? ngTr("aperture", "apertura") : exposure.join(QStringLiteral(" · ")));
+            add(QStringLiteral("f/%1").arg(QLocale().toString(fNumber, 'g', 2)), exposure.isEmpty() ? ngTr("aperture") : exposure.join(QStringLiteral(" · ")));
         }
-        add(aspect(width, height), ngTr("aspect ratio", "proporzioni"));
+        add(aspect(width, height), ngTr("aspect ratio"));
         out.bar = NgFileFacts::Photo;
         out.detail.insert(QStringLiteral("width"), width);
         out.detail.insert(QStringLiteral("height"), height);
@@ -473,7 +467,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
     } else if (video || audio) {
         const double seconds = prop(Property::Duration).toDouble();
         if (seconds > 0) {
-            add(duration(seconds), ngTr("duration", "durata"));
+            add(duration(seconds), ngTr("duration"));
         }
         out.bar = video ? NgFileFacts::Video : NgFileFacts::Audio;
         if (seconds > 0) {
@@ -497,9 +491,9 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             }
             const qint64 bitRate = prop(Property::BitRate).toLongLong();
             if (bitRate > 0) {
-                add(QStringLiteral("%1 Mbit/s").arg(QLocale().toString(bitRate / 1e6, 'f', 1)), ngTr("bit rate", "bit rate"));
+                add(QStringLiteral("%1 Mbit/s").arg(QLocale().toString(bitRate / 1e6, 'f', 1)), ngTr("bit rate"));
             }
-            add(aspect(width, height), ngTr("aspect ratio", "proporzioni"));
+            add(aspect(width, height), ngTr("aspect ratio"));
         } else {
             const int sampleRate = prop(Property::SampleRate).toInt();
             const int bitRate = prop(Property::BitRate).toInt();
@@ -508,18 +502,21 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             out.detail.insert(QStringLiteral("bitrate"), bitRate);
             out.detail.insert(QStringLiteral("channels"), channels);
             out.detail.insert(QStringLiteral("title"), prop(Property::Title).toString().trimmed());
-            const QString channelWord = channels == 1 ? ngTr("mono", "mono") : channels == 2 ? ngTr("stereo", "stereo") : channels > 2 ? ngTrn(channels, "%1 channel", "%1 channels", "%1 canale", "%1 canali").arg(channels) : QString();
+            const QString channelWord = channels == 1 ? ngTr("mono")
+                : channels == 2                       ? ngTr("stereo")
+                : channels > 2                        ? ngTrn(channels, "%1 channel", "%1 channels").arg(channels)
+                                                      : QString();
             if (sampleRate > 0) {
                 const QString kHz = QStringLiteral("%1 kHz").arg(QLocale().toString(sampleRate / 1000.0, 'g', 3));
                 add(kHz, bitRate > 0 ? QStringLiteral("%1 kbit/s").arg(qRound(bitRate / (bitRate > 10000 ? 1000.0 : 1.0))) : channelWord);
             }
             const int track = prop(Property::TrackNumber).toInt();
             if (track > 0) {
-                add(QString::number(track), ngTr("track", "traccia"));
+                add(QString::number(track), ngTr("track"));
             }
             const int year = prop(Property::ReleaseYear).toInt();
             if (year > 0) {
-                add(QString::number(year), ngTr("year", "anno"));
+                add(QString::number(year), ngTr("year"));
             }
                 QString artist = prop(Property::Artist).toString();
             if (artist.isEmpty()) {
@@ -544,12 +541,12 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
         if (kind.category == NgKind::Sheet) {
             const int sheets = zipEntries(path, size, QStringLiteral("xl/worksheets/sheet"));
             if (sheets > 0) {
-                add(number(sheets), plural(sheets, "sheet", "sheets", "foglio", "fogli"));
+                add(number(sheets), ngTrn(sheets, "sheet", "sheets"));
             }
         }
         const int pages = prop(Property::PageCount).toInt();
         if (pages > 0) {
-            add(number(pages), plural(pages, "page", "pages", "pagina", "pagine"));
+            add(number(pages), ngTrn(pages, "page", "pages"));
         }
         out.bar = NgFileFacts::Pages;
         out.detail.insert(QStringLiteral("pages"), pages);
@@ -558,16 +555,16 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             words = countWords(plain);
         }
         if (words > 0 && kind.category == NgKind::Document) { // the words of a spreadsheet say little
-            add(number(words), plural(words, "word", "words", "parola", "parole"));
+            add(number(words), ngTrn(words, "word", "words"));
             if (kind.category == NgKind::Document) {
-                add(ngTr("%1 min", "%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read", "di lettura"));
+                add(ngTr("%1 min").arg(qMax<qint64>(1, qRound64(words / 230.0))), ngTr("to read"));
             }
             out.detail.insert(QStringLiteral("words"), words);
             out.detail.insert(QStringLiteral("minutes"), qMax<qint64>(1, qRound64(words / 230.0)));
         }
         const qint64 lines = prop(Property::LineCount).toLongLong();
         if (lines > 0) {
-            add(number(lines), plural(lines, "line", "lines", "riga", "righe"));
+            add(number(lines), ngTrn(lines, "line", "lines"));
         }
         const QString author = prop(Property::Author).toString().trimmed();
         // "LibreOffice/26.2.7.3$Linux_X86_64 LibreOffice_project/..." -> "LibreOffice 26.2.7.3"
@@ -588,10 +585,10 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
             const bool binary = data.contains('\0');
             if (!binary) {
                 const qint64 lines = data.count('\n') + ((!data.isEmpty() && !data.endsWith('\n')) ? 1 : 0);
-                add(number(lines), plural(lines, "line", "lines", "riga", "righe"));
+                add(number(lines), ngTrn(lines, "line", "lines"));
                 QStringDecoder decoder(QStringDecoder::Utf8);
                 const QString decoded = decoder(data);
-                add(number(countWords(decoded)), ngTr("words", "parole"));
+                add(number(countWords(decoded)), ngTr("words"));
                 bool ascii = true;
                 for (const char c : data) {
                     if (uchar(c) >= 0x80) {
@@ -599,7 +596,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
                         break;
                     }
                 }
-                add(decoder.hasError() ? QStringLiteral("8-bit") : ascii ? QStringLiteral("ASCII") : QStringLiteral("UTF-8"), ngTr("encoding", "codifica"));
+                add(decoder.hasError() ? QStringLiteral("8-bit") : ascii ? QStringLiteral("ASCII") : QStringLiteral("UTF-8"), ngTr("encoding"));
                 // the editor's status line: language, lines, encoding, line ends, indentation
                 out.bar = NgFileFacts::Code;
                 out.detail.insert(QStringLiteral("lines"), lines);
@@ -616,7 +613,7 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
                     }
                 }
                 if (tabs + two + four > 0) {
-                    out.detail.insert(QStringLiteral("indent"), tabs >= two && tabs >= four ? ngTr("tabs", "tabulazioni") : four >= two ? ngTr("4 spaces", "4 spazi") : ngTr("2 spaces", "2 spazi"));
+                    out.detail.insert(QStringLiteral("indent"), tabs >= two && tabs >= four ? ngTr("tabs") : four >= two ? ngTr("4 spaces") : ngTr("2 spaces"));
                 }
                 out.detail.insert(QStringLiteral("language"), ngLanguageName(name, mime));
             }
@@ -635,22 +632,22 @@ NgFileFacts readFacts(const QString &path, const QString &mime, bool isDir, qint
                 return fa != fb ? fa : a.size > b.size;
             });
             out.entries = top.mid(0, 8);
-            add(number(files), plural(files, "file", "files", "file", "file"));
+            add(number(files), ngTrn(files, "file", "files"));
             if (unpacked > 0) {
-                add(KIO::convertSize(KIO::filesize_t(unpacked)), ngTr("unpacked", "scompattato"));
+                add(KIO::convertSize(KIO::filesize_t(unpacked)), ngTr("unpacked"));
                 if (unpacked > size) {
-                    add(QStringLiteral("%1 %").arg(qRound(100.0 * (unpacked - size) / unpacked)), ngTr("saved", "risparmiato"));
+                    add(QStringLiteral("%1 %").arg(qRound(100.0 * (unpacked - size) / unpacked)), ngTr("saved"));
                 }
             }
             if (folders > 0) {
-                add(number(folders), plural(folders, "folder", "folders", "cartella", "cartelle"));
+                add(number(folders), ngTrn(folders, "folder", "folders"));
             }
         }
     }
     // room left: what the file system knows
     out.ownFacts = out.facts.count();
-    add(KIO::convertSize(KIO::filesize_t(qMax<qint64>(0, size))), ngTr("size", "dimensione"));
-    add(kind.sigla, ngTr("format", "formato"));
+    add(KIO::convertSize(KIO::filesize_t(qMax<qint64>(0, size))), ngTr("size"));
+    add(kind.sigla, ngTr("format"));
     return out;
 }
 } // namespace
@@ -677,14 +674,14 @@ QString ngContentText(const NgFileFacts &facts, QString *sortKey, QString *group
         if (sortKey) {
             *sortKey = QStringLiteral("0|") + pad(total);
         }
-        heading(ngTr("Folders", "Cartelle"));
+        heading(ngTr("Folders"));
         return parts.join(QStringLiteral(" · "));
     }
     if (facts.ownFacts <= 0 || facts.facts.isEmpty()) {
         if (sortKey) {
             sortKey->clear();
         }
-        heading(ngTr("Other", "Altro"));
+        heading(ngTr("Other"));
         return QString();
     }
     const NgFact &fact = facts.facts.constFirst();
@@ -700,40 +697,40 @@ QString ngContentText(const NgFileFacts &facts, QString *sortKey, QString *group
             amount = amount * 60 + part.toDouble();
         }
         text = value;
-        heading(ngTr("Duration", "Durata"));
+        heading(ngTr("Duration"));
     } else if (value.contains(QChar(0x00D7))) {
         // pixels: width×height
         unit = QStringLiteral("3pixels");
         const QStringList sides = value.split(QChar(0x00D7));
         amount = sides.value(0).toDouble() * sides.value(1).toDouble();
         text = value;
-        heading(ngTr("Pixels", "Pixel"));
+        heading(ngTr("Pixels"));
     } else if (value == QLatin1String("4K") || value.endsWith(QLatin1Char('p'))) {
         unit = QStringLiteral("3pixels");
         const double height = value == QLatin1String("4K") ? 2160 : value.chopped(1).toDouble();
         amount = height * height * 16 / 9;
         text = value;
-        heading(ngTr("Pixels", "Pixel"));
+        heading(ngTr("Pixels"));
     } else if (digitsOnly.match(value).hasMatch()) {
         // a count: its word says of what, in the singular or the plural ("1 page", "24 pages")
         struct Counted {
             const char *stems; // the first letters of the word, in English and Italian, singular and plural
-            const char *one, *english, *italian;
+            const char *one, *english;
         };
-        static const Counted counted[] = {{"page|pagi", NG_TEXTS("page", "pages"), "pagine"},
-                                          {"word|paro", NG_TEXTS("word", "words"), "parole"},
-                                          {"shee|fogl", NG_TEXTS("sheet", "sheets"), "fogli"},
-                                          {"line|riga|righ", NG_TEXTS("line", "lines"), "righe"},
-                                          {"file", NG_TEXTS("file", "files"), "file"}};
+        static const Counted counted[] = {{"page|pagi", NG_TEXTS("page", "pages")},
+                                          {"word|paro", NG_TEXTS("word", "words")},
+                                          {"shee|fogl", NG_TEXTS("sheet", "sheets")},
+                                          {"line|riga|righ", NG_TEXTS("line", "lines")},
+                                          {"file", NG_TEXTS("file", "files")}};
         const QString stem = fact.word.left(4).toLower();
         unit = QStringLiteral("1") + stem;
         QString plural = fact.word;
         const qint64 number = QString(value).remove(QRegularExpression(QStringLiteral("\\D"))).toLongLong();
         for (const Counted &c : counted) {
             // (in another language: the word itself, in the form its number asks for)
-            if (QString::fromLatin1(c.stems).split(QLatin1Char('|')).contains(stem) || fact.word == ngTrn(number, c.one, c.english, c.italian, c.italian)) {
+            if (QString::fromLatin1(c.stems).split(QLatin1Char('|')).contains(stem) || fact.word == ngTrn(number, c.one, c.english)) {
                 unit = QStringLiteral("1") + QString::fromLatin1(c.english);
-                plural = ngTrn(1000, c.one, c.english, c.italian, c.italian);
+                plural = ngTrn(1000, c.one, c.english);
                 break;
             }
         }

@@ -492,8 +492,8 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setCursor(Qt::ArrowCursor);
         setFixedSize(26, 22);
-        setToolTip(ngTr("New Tab", "Nuova scheda"));
-        setAccessibleName(ngTr("New Tab", "Nuova scheda"));
+        setToolTip(ngTr("New Tab"));
+        setAccessibleName(ngTr("New Tab"));
     }
     void setInk(const QColor &ink)
     {
@@ -1414,7 +1414,7 @@ DolphinMainWindow::DolphinMainWindow()
         // bar that holds the location bar. The bar in it mirrors the tab widget's own (DolphinTabWidget::ngCreateTopBar).
         m_ngTabsToolBar = new QToolBar(this);
         m_ngTabsToolBar->setObjectName(QStringLiteral("ngTabsToolBar"));
-        m_ngTabsToolBar->setWindowTitle(ngTr("Tabs", "Schede"));
+        m_ngTabsToolBar->setWindowTitle(ngTr("Tabs"));
         m_ngTabsToolBar->setMovable(false);
         m_ngTabsToolBar->setFloatable(false);
         m_ngTabsToolBar->toggleViewAction()->setVisible(false);
@@ -1471,17 +1471,17 @@ DolphinMainWindow::DolphinMainWindow()
                     NgWindowButton *button = nullptr;
                     if (letter == QLatin1Char('I')) {
                         button = new NgWindowButton(NgWindowButton::Minimize, group);
-                        button->setToolTip(ngTr("Minimize", "Riduci a icona"));
+                        button->setToolTip(ngTr("Minimize"));
                         connect(button, &QAbstractButton::clicked, this, &QWidget::showMinimized);
                     } else if (letter == QLatin1Char('A')) {
                         button = new NgWindowButton(NgWindowButton::Maximize, group);
-                        button->setToolTip(ngTr("Maximize", "Massimizza"));
+                        button->setToolTip(ngTr("Maximize"));
                         connect(button, &QAbstractButton::clicked, this, [this] {
                             isMaximized() ? showNormal() : showMaximized();
                         });
                     } else if (letter == QLatin1Char('X')) {
                         button = new NgWindowButton(NgWindowButton::Close, group);
-                        button->setToolTip(ngTr("Close", "Chiudi"));
+                        button->setToolTip(ngTr("Close"));
                         connect(button, &QAbstractButton::clicked, this, &QWidget::close);
                     }
                     if (button) {
@@ -1499,7 +1499,7 @@ DolphinMainWindow::DolphinMainWindow()
             panel->setAutoRaise(true);
             panel->setIconSize(QSize(18, 18));
             panel->setFixedSize(28, 26);
-            panel->setToolTip(ngTr("Show or hide the Information panel (F11)", "Mostra o nascondi il pannello Informazioni (F11)"));
+            panel->setToolTip(ngTr("Show or hide the Information panel (F11)"));
             QTimer::singleShot(0, this, [this, panel] {
                 QAction *info = actionCollection()->action(QStringLiteral("show_information_panel"));
                 auto *dock = findChild<QDockWidget *>(QStringLiteral("infoDock"));
@@ -1630,7 +1630,7 @@ DolphinMainWindow::DolphinMainWindow()
                 if (field->property("_ng_jobs_tab").toBool() != jobs) {
                     field->setProperty("_ng_jobs_tab", jobs);
                     field->clear(); // (what was typed for a folder is not a search of the jobs, nor the other way)
-                    field->setPlaceholderText(jobs ? ngTr("Search the jobs", "Cerca nei lavori") : ngTr("Search in folder", "Cerca nella cartella"));
+                    field->setPlaceholderText(jobs ? ngTr("Search the jobs") : ngTr("Search in folder"));
                 }
                 if (!field->property("_ng_jobs_watch").toBool()) {
                     field->setProperty("_ng_jobs_watch", true);
@@ -3802,7 +3802,7 @@ static QUrl ngRecentPlace(const QUrl &url)
         const QModelIndex place = places->closestItem(url);
         QUrl recent(QStringLiteral("ngrecent:/"));
         QUrlQuery query;
-        query.addQueryItem(QStringLiteral("title"), place.isValid() ? places->text(place) : ngTr("Recent", "Recenti"));
+        query.addQueryItem(QStringLiteral("title"), place.isValid() ? places->text(place) : ngTr("Recent"));
         recent.setQuery(query);
         return recent;
     }
@@ -4207,7 +4207,7 @@ void DolphinMainWindow::setupActions()
 
     // dolphin-ng: pin the selection to the top of the folder, or unpin it if it is all pinned already
     QAction *ngPin = actionCollection()->addAction(QStringLiteral("ng_pin"));
-    ngPin->setText(ngTr("Pin to the Top / Unpin", "Fissa in alto / Togli dall'alto"));
+    ngPin->setText(ngTr("Pin to the Top / Unpin"));
     ngPin->setIcon(QIcon::fromTheme(QStringLiteral("window-pin")));
     actionCollection()->setDefaultShortcut(ngPin, Qt::CTRL | Qt::ALT | Qt::Key_P);
     connect(ngPin, &QAction::triggered, this, [this] {
@@ -4221,7 +4221,7 @@ void DolphinMainWindow::setupActions()
     // dolphin-ng: the jobs tab (what is at work, the queue, the history) also without the button of the title row:
     // with the classic tabs, or when the row of the tabs is hidden, this is the way to it (Tools menu, a shortcut)
     QAction *ngJobs = actionCollection()->addAction(QStringLiteral("ng_jobs"));
-    ngJobs->setText(ngTr("Jobs and History", "Lavori e storico"));
+    ngJobs->setText(ngTr("Jobs and History"));
     ngJobs->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
     actionCollection()->setDefaultShortcut(ngJobs, Qt::CTRL | Qt::ALT | Qt::Key_J);
     connect(ngJobs, &QAction::triggered, this, [this] {
@@ -5471,8 +5471,8 @@ void DolphinMainWindow::ngPlaceSidebarToggle()
         return;
     }
     if (!m_ngSidebarToggle) {
-        m_ngSidebarToggle = new QAction(ngTr("Sidebar", "Barra laterale"), this);
-        m_ngSidebarToggle->setToolTip(ngTr("Show or hide the sidebar (F9)", "Mostra o nascondi la barra laterale (F9)"));
+        m_ngSidebarToggle = new QAction(ngTr("Sidebar"), this);
+        m_ngSidebarToggle->setToolTip(ngTr("Show or hide the sidebar (F9)"));
         m_ngSidebarToggle->setPriority(QAction::LowPriority); // the icon alone, the name in the tooltip
         connect(m_ngSidebarToggle, &QAction::triggered, places, &QAction::trigger);
         auto update = [this, dock] {
@@ -5615,8 +5615,7 @@ void DolphinMainWindow::ngFitFilterField()
         }
         if (auto *button = qobject_cast<QToolButton *>(lens)) {
             button->setChecked(!edit->text().isEmpty());
-            button->setToolTip(edit->text().isEmpty() ? ngTr("Search in folder", "Cerca nella cartella")
-                                                      : ngTr("Search in folder: %1", "Cerca nella cartella: %1").arg(edit->text()));
+            button->setToolTip(edit->text().isEmpty() ? ngTr("Search in folder") : ngTr("Search in folder: %1").arg(edit->text()));
         }
     }
 }
@@ -5771,7 +5770,7 @@ void DolphinMainWindow::ngMoveToolbarButtons()
             lens->setIcon(QIcon::fromTheme(QStringLiteral("edit-find")));
             lens->setAutoRaise(true);
             lens->setCheckable(true);
-            lens->setToolTip(ngTr("Search in folder", "Cerca nella cartella"));
+            lens->setToolTip(ngTr("Search in folder"));
             connect(lens, &QToolButton::clicked, this, &DolphinMainWindow::ngShowFilterPopup);
             m_ngSearchAction = bar->addWidget(lens);
             m_ngSearchAction->setVisible(false);

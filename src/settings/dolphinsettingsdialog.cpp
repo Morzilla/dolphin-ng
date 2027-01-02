@@ -106,7 +106,7 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
     connect(ngSettingsPage, &NgSettingsPage::changed, this, &DolphinSettingsDialog::enableApply);
     m_pages.append(ngSettingsPage);
     auto *ngActionsPage = new NgActionsPage(this);
-    KPageWidgetItem *ngActionsFrame = addPage(ngActionsPage, ngTr("NG quick actions", "Azioni rapide NG"));
+    KPageWidgetItem *ngActionsFrame = addPage(ngActionsPage, ngTr("NG quick actions"));
     ngActionsFrame->setIcon(QIcon::fromTheme(QStringLiteral("system-run")));
     connect(ngActionsPage, &NgActionsPage::changed, this, &DolphinSettingsDialog::enableApply);
     m_pages.append(ngActionsPage);

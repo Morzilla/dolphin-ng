@@ -113,7 +113,7 @@ public:
         m_started.insert(job, QDateTime::currentMSecsSinceEpoch());
         if (auto *del = qobject_cast<KIO::DeleteJob *>(job)) {
             // deleting: the files being deleted, from the start
-            m_label.insert(job, ngTr("Deleting", "Eliminazione"));
+            m_label.insert(job, ngTr("Deleting"));
             const QPointer<KJob> guard(job);
             const NgActivity::Batch batch; // (told for each of 10,000 files, the jobs button went through all of them each time)
             for (const QUrl &url : del->urls()) {
@@ -132,8 +132,7 @@ public:
             return;
         }
         const bool toTrash = copy->destUrl().scheme() == QLatin1String("trash");
-        m_label.insert(job, toTrash ? ngTr("To the trash", "Nel cestino")
-                                    : (copy->operationMode() == KIO::CopyJob::Move ? ngTr("Moving", "Spostamento") : ngTr("Copying", "Copia")));
+        m_label.insert(job, toTrash ? ngTr("To the trash") : (copy->operationMode() == KIO::CopyJob::Move ? ngTr("Moving") : ngTr("Copying")));
         // both ends: the file leaving (seen in its folder) and the one arriving (seen in the destination)
         const bool copying = copy->operationMode() == KIO::CopyJob::Copy && !toTrash;
         const QPointer<KJob> guard(job);
@@ -150,7 +149,7 @@ public:
                 m_urls[job].insert(from);
                 m_children[job].insert(to);
                 NgActivity::self()->set(from, m_percent.value(job, 0), m_label.value(job));
-                NgActivity::self()->set(to, -1, ngTr("On its way…", "In arrivo…"));
+                NgActivity::self()->set(to, -1, ngTr("On its way…"));
                 NgActivity::self()->link(from, to);
                 return;
             }
@@ -216,7 +215,7 @@ private:
             sources = copy->srcUrls();
             const QUrl to = copy->destUrl();
             const bool toTrash = to.scheme() == QLatin1String("trash");
-            done.label = toTrash ? ngTr("To the trash", "Nel cestino") : copy->operationMode() == KIO::CopyJob::Move ? ngTr("Move", "Sposta") : ngTr("Copy", "Copia");
+            done.label = toTrash ? ngTr("To the trash") : copy->operationMode() == KIO::CopyJob::Move ? ngTr("Move") : ngTr("Copy");
             if (!toTrash) {
                 QString folder = to.isLocalFile() ? to.toLocalFile() : to.toDisplayString();
                 if (folder == QDir::homePath() || folder.startsWith(QDir::homePath() + QLatin1Char('/'))) {
@@ -227,7 +226,7 @@ private:
             }
         } else if (auto *del = qobject_cast<KIO::DeleteJob *>(job)) {
             sources = del->urls();
-            done.label = ngTr("Delete", "Elimina");
+            done.label = ngTr("Delete");
         } else {
             return;
         }
@@ -236,7 +235,7 @@ private:
         }
         done.url = sources.constFirst();
         if (sources.count() > 1) {
-            done.label += ngTrn(sources.count(), " (%1 item)", " (%1 items)", " (%1 elemento)", " (%1 elementi)").arg(sources.count());
+            done.label += ngTrn(sources.count(), " (%1 item)", " (%1 items)").arg(sources.count());
         }
         NgActivity::self()->addToHistory(QStringLiteral("io-%1-%2").arg(QCoreApplication::applicationPid()).arg(done.endedAt), done);
     }
@@ -478,7 +477,7 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent)
             if (action - 10 < actions.count()) {
                 QString tip = actions.at(action - 10).label;
                 if (actions.at(action - 10).program == QLatin1String("@pin")) {
-                    tip = m_model->ngIsPinned(item) ? ngTr("Unpin from the top", "Togli dall'alto") : ngTr("Pin to the top", "Fissa in alto");
+                    tip = m_model->ngIsPinned(item) ? ngTr("Unpin from the top") : ngTr("Pin to the top");
                 }
                 QToolTip::showText(QCursor::pos() + QPoint(0, 18), tip, this);
                 m_ngActionTip = true;
@@ -3272,12 +3271,12 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
     const QUrl itemUrl = item.url();
     auto run = [this, folder, itemUrl](const QString &label, const QString &program, const QStringList &arguments) {
         if (QStandardPaths::findExecutable(program).isEmpty()) {
-            KMessageBox::error(window(), ngTr("This needs the program “%1”, which is not installed.", "Serve il programma «%1», che non è installato.").arg(program));
+            KMessageBox::error(window(), ngTr("This needs the program “%1”, which is not installed.").arg(program));
             return;
         }
         // started, or queued behind the same program already at work (NgActivity::start)
         if (!NgActivity::self()->start(itemUrl, label, program, arguments, folder)) {
-            KMessageBox::error(window(), ngTr("“%1” could not be started.", "Impossibile avviare «%1».").arg(program));
+            KMessageBox::error(window(), ngTr("“%1” could not be started.").arg(program));
         }
     };
     if (action.program == QLatin1String("@pin")) {
@@ -3330,7 +3329,7 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
         if (!services.isEmpty()) {
             menu.addSeparator();
         }
-        menu.addAction(ngTr("Other application…", "Altra applicazione…"), this, [launch] {
+        menu.addAction(ngTr("Other application…"), this, [launch] {
             launch(KService::Ptr());
         });
         menu.exec(QCursor::pos());
@@ -3338,9 +3337,9 @@ void DolphinView::ngRunQuickAction(const KFileItem &item, int number)
     }
     if (action.confirm
         && KMessageBox::questionTwoActions(window(),
-                                           ngTr("Run “%1” on “%2”?", "Eseguire «%1» su «%2»?").arg(action.label, item.name()),
+                                           ngTr("Run “%1” on “%2”?").arg(action.label, item.name()),
                                            action.label,
-                                           KGuiItem(ngTr("Run", "Esegui"), QStringLiteral("system-run")),
+                                           KGuiItem(ngTr("Run"), QStringLiteral("system-run")),
                                            KStandardGuiItem::cancel())
             != KMessageBox::PrimaryAction) {
         return;
@@ -3647,7 +3646,7 @@ void DolphinView::updatePlaceholderLabel()
     } else if (m_url.scheme() == QLatin1String("recentlyused")) {
         m_placeholderLabel->setText(i18n("No recently used items"));
     } else if (m_url.scheme() == QLatin1String("ngrecent")) {
-        m_placeholderLabel->setText(ngTr("Nothing new in the last two weeks", "Niente di nuovo nelle ultime due settimane"));
+        m_placeholderLabel->setText(ngTr("Nothing new in the last two weeks"));
     } else if (m_url.scheme() == QLatin1String("smb") && (m_url.host().isEmpty() || m_url.path().isEmpty() || m_url.path() == QLatin1String("/"))) {
         m_placeholderLabel->setText(i18n("No shared folders found"));
     } else if (m_url.scheme() == QLatin1String("network")) {

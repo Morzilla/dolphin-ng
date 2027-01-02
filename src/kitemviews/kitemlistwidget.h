@@ -69,15 +69,15 @@ DOLPHIN_EXPORT NgMadeFrom ngFileMadeFrom(const QString &path);
 DOLPHIN_EXPORT void ngSetFileMadeFrom(const QString &path, const QString &source, const QString &action);
 DOLPHIN_EXPORT QString ngSetting(const char *name, const QString &fallback = QString());
 DOLPHIN_EXPORT int ngSettingInt(const char *name, int fallback);
-/** dolphin-ng: a text of the interface in the language of the desktop: Italian from here, the others from the catalogue
- *  (po/<language>/dolphin-ng.po, see ng/translations/README.md), English where there is none. The texts must be written
+/** dolphin-ng: translated from po/<language>/dolphin-ng.po, with English as the fallback.
+ *  See ng/translations/README.md. The texts must be written
  *  out in the call, or inside NG_TEXT / NG_TEXTS where a table holds them: ng/translations/update.sh reads the source. */
-DOLPHIN_EXPORT QString ngTr(const char *english, const char *italian);
+DOLPHIN_EXPORT QString ngTr(const char *english);
 /** The same, with a word on what it is about: for an English text that other languages say in two ways. */
-DOLPHIN_EXPORT QString ngTrc(const char *context, const char *english, const char *italian);
+DOLPHIN_EXPORT QString ngTrc(const char *context, const char *english);
 /** A text that goes with a number, in the form that number asks for (a language may have more than two). With "%1" in
  *  it, the caller fills it in, in the singular too. */
-DOLPHIN_EXPORT QString ngTrn(qint64 count, const char *one, const char *many, const char *oneItalian, const char *manyItalian);
+DOLPHIN_EXPORT QString ngTrn(qint64 count, const char *one, const char *many);
 #define NG_TEXT(english) english
 #define NG_TEXTS(one, many) one, many
 /** dolphin-ng: the pushpin in the NeoLine style (24 grid, 1.7 round stroke), tilted, fitted in `box`; `filled`

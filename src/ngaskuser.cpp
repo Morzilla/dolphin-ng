@@ -257,15 +257,13 @@ void NgAskUserAction::askUserRename(KJob *job,
     dialog->setWindowModality(Qt::WindowModal);
     const bool folders = (options & KIO::RenameDialog_DestIsDirectory) && (options & KIO::RenameDialog_SourceIsDirectory);
     const bool many = options & KIO::RenameDialog_MultipleItems;
-    dialog->setWindowTitle(folders ? ngTr("The folder is already there", "La cartella c'è già") : ngTr("The file is already there", "Il file c'è già"));
+    dialog->setWindowTitle(folders ? ngTr("The folder is already there") : ngTr("The file is already there"));
 
     auto *layout = new QVBoxLayout(dialog);
     layout->setSpacing(14);
     const QString name = ngShownName(dest);
-    layout->addWidget(ngLabel(folders ? ngTr("The folder “%1” is already there", "La cartella «%1» c'è già").arg(name)
-                                      : ngTr("“%1” is already there", "«%1» c'è già").arg(name),
-                              dialog, 1.3, true));
-    layout->addWidget(ngLabel(ngTr("in %1", "in %1").arg(ngFolderOf(dest)), dialog, 1.0, false, 0.7));
+    layout->addWidget(ngLabel(folders ? ngTr("The folder “%1” is already there").arg(name) : ngTr("“%1” is already there").arg(name), dialog, 1.3, true));
+    layout->addWidget(ngLabel(ngTr("in %1").arg(ngFolderOf(dest)), dialog, 1.0, false, 0.7));
 
     // the two versions side by side, the newer one marked
     const bool newer = mtimeSrc.isValid() && mtimeDest.isValid() && mtimeSrc > mtimeDest;
@@ -292,32 +290,32 @@ void NgAskUserAction::askUserRename(KJob *job,
         column->addWidget(ngLabel(facts.join(QStringLiteral(" · ")), card, 0.95));
         both->addWidget(card, 1);
     };
-    addCard(dest, older ? ngTr("Already here · newer", "Già qui · più recente") : ngTr("Already here", "Già qui"), sizeDest, mtimeDest, older);
-    addCard(src, newer ? ngTr("Arriving · newer", "In arrivo · più recente") : ngTr("Arriving", "In arrivo"), sizeSrc, mtimeSrc, newer);
+    addCard(dest, older ? ngTr("Already here · newer") : ngTr("Already here"), sizeDest, mtimeDest, older);
+    addCard(src, newer ? ngTr("Arriving · newer") : ngTr("Arriving"), sizeSrc, mtimeSrc, newer);
     layout->addLayout(both);
 
     QCheckBox *forAll = nullptr;
     if (many) {
-        forAll = new QCheckBox(ngTr("Do the same for the others", "Fai lo stesso per gli altri"), dialog);
+        forAll = new QCheckBox(ngTr("Do the same for the others"), dialog);
         layout->addWidget(forAll);
     }
 
     auto *buttons = new QHBoxLayout;
     buttons->setSpacing(8);
-    QPushButton *cancel = ngButton(ngTr("Cancel", "Annulla"), QStringLiteral("dialog-cancel"), dialog);
+    QPushButton *cancel = ngButton(ngTr("Cancel"), QStringLiteral("dialog-cancel"), dialog);
     buttons->addWidget(cancel);
     buttons->addStretch(1);
     QPushButton *skip = nullptr;
     if (options & KIO::RenameDialog_Skip || many) {
-        skip = ngButton(ngTr("Skip", "Salta"), QStringLiteral("go-next-skip"), dialog);
+        skip = ngButton(ngTr("Skip"), QStringLiteral("go-next-skip"), dialog);
         buttons->addWidget(skip);
     }
     QPushButton *keep = nullptr;
     if (!(options & KIO::RenameDialog_NoRename)) {
-        keep = ngButton(ngTr("Keep both", "Tieni entrambi"), QStringLiteral("edit-copy"), dialog);
+        keep = ngButton(ngTr("Keep both"), QStringLiteral("edit-copy"), dialog);
         buttons->addWidget(keep);
     }
-    QPushButton *replace = ngButton(folders ? ngTr("Merge", "Unisci") : ngTr("Replace", "Sostituisci"), folders ? QStringLiteral("merge") : QStringLiteral("document-replace"), dialog);
+    QPushButton *replace = ngButton(folders ? ngTr("Merge") : ngTr("Replace"), folders ? QStringLiteral("merge") : QStringLiteral("document-replace"), dialog);
     replace->setDefault(true);
     buttons->addWidget(replace);
     layout->addLayout(buttons);
@@ -391,7 +389,7 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
     auto *dialog = new QDialog(window);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->setWindowModality(Qt::WindowModal);
-    dialog->setWindowTitle(deletionType == EmptyTrash ? ngTr("Empty the trash", "Svuota il cestino") : ngTr("Delete for good", "Elimina per sempre"));
+    dialog->setWindowTitle(deletionType == EmptyTrash ? ngTr("Empty the trash") : ngTr("Delete for good"));
     auto *layout = new QVBoxLayout(dialog);
     layout->setSpacing(14);
 
@@ -413,14 +411,13 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
     QString question;
     QString meaning;
     if (deletionType == EmptyTrash) {
-        question = ngTr("Empty the trash?", "Svuotare il cestino?");
-        meaning = ngTr("Everything in it is deleted for good.", "Tutto quello che contiene viene eliminato per sempre.");
+        question = ngTr("Empty the trash?");
+        meaning = ngTr("Everything in it is deleted for good.");
     } else {
-        question = count == 1 ? ngTr("Delete “%1”?", "Eliminare «%1»?").arg(ngShownName(urls.first()))
-                              : ngTrn(count, "Delete %1 item?", "Delete %1 items?", "Eliminare %1 elemento?", "Eliminare %1 elementi?").arg(count);
-        meaning = deletionType == DeleteInsteadOfTrash ? ngTr("They are too large for the trash: they cannot be recovered.", "Sono troppo grandi per il cestino: non si possono recuperare.")
-            : deletionType == DeleteNoTrashAvailable   ? ngTr("There is no trash here: they cannot be recovered.", "Qui non c'è un cestino: non si possono recuperare.")
-                                                       : ngTr("They do not go to the trash: they cannot be recovered.", "Non vanno nel cestino: non si possono recuperare.");
+        question = count == 1 ? ngTr("Delete “%1”?").arg(ngShownName(urls.first())) : ngTrn(count, "Delete %1 item?", "Delete %1 items?").arg(count);
+        meaning = deletionType == DeleteInsteadOfTrash ? ngTr("They are too large for the trash: they cannot be recovered.")
+            : deletionType == DeleteNoTrashAvailable   ? ngTr("There is no trash here: they cannot be recovered.")
+                                                       : ngTr("They do not go to the trash: they cannot be recovered.");
     }
     words->addWidget(ngLabel(question, dialog, 1.3, true));
     QLabel *meaningLabel = ngLabel(meaning, dialog, 1.0, false, 0.75);
@@ -448,7 +445,7 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
             line->addWidget(name, 1);
             QString what;
             if (url.isLocalFile() && info.isDir()) {
-                what = ngTr("folder", "cartella");
+                what = ngTrc("what it is", "folder");
             } else if (url.isLocalFile() && info.exists()) {
                 what = KIO::convertSize(info.size());
             }
@@ -456,7 +453,7 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
             layout->addWidget(row);
         }
         if (count > 5) {
-            layout->addWidget(ngLabel(ngTrn(count - 5, "and %1 more", "and %1 more", "e altro %1", "e altri %1").arg(count - 5), dialog, 0.95, false, 0.7));
+            layout->addWidget(ngLabel(ngTrn(count - 5, "and %1 more", "and %1 more").arg(count - 5), dialog, 0.95, false, 0.7));
         }
     }
 
@@ -468,7 +465,7 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
     });
     if (deletionType == Delete && allLocal) {
         // the way back: the trash, as a link more than a button
-        toTrash = ngButton(ngTr("Move to the trash instead", "Sposta nel cestino invece"), QStringLiteral("user-trash"), dialog);
+        toTrash = ngButton(ngTr("Move to the trash instead"), QStringLiteral("user-trash"), dialog);
         toTrash->setFlat(true);
         QPalette palette = toTrash->palette();
         palette.setColor(QPalette::ButtonText, ngAccent());
@@ -476,10 +473,10 @@ void NgAskUserAction::askUserDelete(const QList<QUrl> &urls, DeletionType deleti
         buttons->addWidget(toTrash);
     }
     buttons->addStretch(1);
-    QPushButton *cancel = ngButton(ngTr("Cancel", "Annulla"), QStringLiteral("dialog-cancel"), dialog);
+    QPushButton *cancel = ngButton(ngTr("Cancel"), QStringLiteral("dialog-cancel"), dialog);
     cancel->setDefault(true); // (the safe one is what Enter does)
     buttons->addWidget(cancel);
-    QPushButton *remove = ngButton(deletionType == EmptyTrash ? ngTr("Empty", "Svuota") : ngTr("Delete", "Elimina"), QStringLiteral("edit-delete"), dialog);
+    QPushButton *remove = ngButton(deletionType == EmptyTrash ? ngTr("Empty") : ngTr("Delete"), QStringLiteral("edit-delete"), dialog);
     ngMarkDanger(remove);
     buttons->addWidget(remove);
     layout->addLayout(buttons);

@@ -87,8 +87,8 @@ DolphinUrlNavigator::DolphinUrlNavigator(const QUrl &url, QWidget *parent)
     root->setStyleSheet(QStringLiteral("QToolButton { background: transparent; border: none; border-radius: 6px; padding: 3px; }"
                                        "QToolButton:hover { background: rgba(128, 128, 128, 0.22); }"
                                        "QToolButton:pressed { background: rgba(128, 128, 128, 0.34); }"));
-    root->setToolTip(ngTr("Root folder (/)", "Cartella radice (/)"));
-    root->setAccessibleName(ngTr("Root folder", "Cartella radice"));
+    root->setToolTip(ngTr("Root folder (/)"));
+    root->setAccessibleName(ngTr("Root folder"));
     connect(root, &QToolButton::clicked, this, [this] {
         setLocationUrl(QUrl::fromLocalFile(QStringLiteral("/")));
     });

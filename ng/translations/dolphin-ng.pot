@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/dolphin-ng/issues\n"
-"POT-Creation-Date: 2026-12-17 14:46+0100\n"
+"POT-Creation-Date: 2027-01-02 05:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/dolphincontextmenu.cpp:321 src/dolphinviewcontainer.cpp:5798
+#: src/dolphincontextmenu.cpp:321 src/dolphinviewcontainer.cpp:6034
 msgid "Unpin from the Top"
 msgstr ""
 
@@ -26,97 +26,97 @@ msgstr ""
 msgid "Pin to the Top"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:974
-#: src/panels/information/ngrecentoverview.cpp:728
+#: src/dolphindockwidget.cpp:1051
+#: src/panels/information/ngrecentoverview.cpp:761
 msgid "Home"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:980
+#: src/dolphindockwidget.cpp:1057
 msgid "not mounted"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:1113
+#: src/dolphindockwidget.cpp:1190
 msgid "Device"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:1245 src/dolphindockwidget.cpp:1249
-#: src/dolphinviewcontainer.cpp:3196 src/panels/information/nginfoview.cpp:1990
-#: src/views/ngrecentview.cpp:1155
+#: src/dolphindockwidget.cpp:1322 src/dolphindockwidget.cpp:1326
+#: src/dolphinviewcontainer.cpp:3315 src/panels/information/nginfoview.cpp:2083
+#: src/views/ngrecentview.cpp:1287
 msgid "Open"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:1255
+#: src/dolphindockwidget.cpp:1332
 msgid "Safely Remove"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:1255
+#: src/dolphindockwidget.cpp:1332
 msgid "Unmount"
 msgstr ""
 
-#: src/dolphindockwidget.cpp:1260
+#: src/dolphindockwidget.cpp:1339
 msgid "Mount and Open"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:492 src/dolphinmainwindow.cpp:493
+#: src/dolphinmainwindow.cpp:495 src/dolphinmainwindow.cpp:496
 msgid "New Tab"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1407 src/settings/ng/ngsettingspage.cpp:1378
+#: src/dolphinmainwindow.cpp:1417 src/settings/ng/ngsettingspage.cpp:1374
 msgid "Tabs"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1464
+#: src/dolphinmainwindow.cpp:1474
 msgid "Minimize"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1468
+#: src/dolphinmainwindow.cpp:1478
 msgid "Maximize"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1474
+#: src/dolphinmainwindow.cpp:1484
 msgid "Close"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1492
+#: src/dolphinmainwindow.cpp:1502
 msgid "Show or hide the Information panel (F11)"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1620
+#: src/dolphinmainwindow.cpp:1633
 msgid "Search the jobs"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:1620 src/dolphinmainwindow.cpp:5587
-#: src/dolphinmainwindow.cpp:5730 src/dolphinviewcontainer.cpp:1178
+#: src/dolphinmainwindow.cpp:1633 src/dolphinmainwindow.cpp:5618
+#: src/dolphinmainwindow.cpp:5773 src/dolphinviewcontainer.cpp:1208
 msgid "Search in folder"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:3790 src/dolphinviewcontainer.cpp:4641
-#: src/panels/information/ngrecentoverview.cpp:859
+#: src/dolphinmainwindow.cpp:3805 src/dolphinviewcontainer.cpp:4828
+#: src/panels/information/ngrecentoverview.cpp:891
 msgid "Recent"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:4195
+#: src/dolphinmainwindow.cpp:4210
 msgid "Pin to the Top / Unpin"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:4209
+#: src/dolphinmainwindow.cpp:4224
 msgid "Jobs and History"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:5443 src/settings/ng/ngsettingspage.cpp:1259
+#: src/dolphinmainwindow.cpp:5474 src/settings/ng/ngsettingspage.cpp:1250
 msgid "Sidebar"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:5444
+#: src/dolphinmainwindow.cpp:5475
 msgid "Show or hide the sidebar (F9)"
 msgstr ""
 
-#: src/dolphinmainwindow.cpp:5588
+#: src/dolphinmainwindow.cpp:5618
 #, qt-format
 msgid "Search in folder: %1"
 msgstr ""
 
-#: src/dolphintabwidget.cpp:808
+#: src/dolphintabwidget.cpp:809
 msgid "History"
 msgstr ""
 
@@ -128,1224 +128,1424 @@ msgstr ""
 msgid "Root folder"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1123
+#: src/dolphinviewcontainer.cpp:1136
 msgid "This folder has a view of its own (look of the cards, sorting, groups). Click to go back to the default view; hold for more."
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1131
+#: src/dolphinviewcontainer.cpp:1142
 msgid "Use this view for all folders"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1139
+#: src/dolphinviewcontainer.cpp:1150
 msgid "Back to the default view"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1181
+#: src/dolphinviewcontainer.cpp:1211
 msgid "Show only the items whose name contains the text. Esc clears the field."
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/private/ngfacts.cpp:657
-#: src/settings/ng/ngsettingspage.cpp:1434
+#: src/dolphinviewcontainer.cpp:1544 src/dolphinviewcontainer.cpp:1579
+#: src/dolphinviewcontainer.cpp:2213 src/kitemviews/private/ngfacts.cpp:677
+#: src/settings/ng/ngsettingspage.cpp:1444
 msgid "Folders"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2115 src/kitemviews/kitemlistwidget.cpp:1519
+#: src/dolphinviewcontainer.cpp:1545 src/dolphinviewcontainer.cpp:1580
+#: src/dolphinviewcontainer.cpp:2214 src/kitemviews/kitemlistwidget.cpp:1963
 msgid "Images"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1512 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2115
+#: src/dolphinviewcontainer.cpp:1546 src/dolphinviewcontainer.cpp:1581
+#: src/dolphinviewcontainer.cpp:2215
 msgid "Documents"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2116
+#: src/dolphinviewcontainer.cpp:1547 src/dolphinviewcontainer.cpp:1582
+#: src/dolphinviewcontainer.cpp:2216
 msgid "Spreadsheets"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2116 src/kitemviews/kitemlistwidget.cpp:1527
+#: src/dolphinviewcontainer.cpp:1548 src/dolphinviewcontainer.cpp:1583
+#: src/dolphinviewcontainer.cpp:2217 src/kitemviews/kitemlistwidget.cpp:1971
 msgid "Archives"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1513 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2116
+#: src/dolphinviewcontainer.cpp:1549 src/dolphinviewcontainer.cpp:1584
+#: src/dolphinviewcontainer.cpp:2218
 msgid "Audio and video"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2117
+#: src/dolphinviewcontainer.cpp:1550 src/dolphinviewcontainer.cpp:1585
+#: src/dolphinviewcontainer.cpp:2219
 msgid "Code and data"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2117
+#: src/dolphinviewcontainer.cpp:1551 src/dolphinviewcontainer.cpp:1586
+#: src/dolphinviewcontainer.cpp:2220
 msgid "Packages"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1514 src/dolphinviewcontainer.cpp:1541
-#: src/dolphinviewcontainer.cpp:2117 src/kitemviews/private/ngfacts.cpp:664
+#: src/dolphinviewcontainer.cpp:1552 src/dolphinviewcontainer.cpp:1587
+#: src/dolphinviewcontainer.cpp:2221 src/kitemviews/private/ngfacts.cpp:684
 msgid "Other"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1527 src/dolphinviewcontainer.cpp:1543
-#: src/dolphinviewcontainer.cpp:2587
+#: src/dolphinviewcontainer.cpp:1565 src/dolphinviewcontainer.cpp:1589
+#: src/dolphinviewcontainer.cpp:2688
 msgid "All"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1529 src/dolphinviewcontainer.cpp:1546
+#: src/dolphinviewcontainer.cpp:1567 src/dolphinviewcontainer.cpp:1592
 msgid "Files"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1560
+#: src/dolphinviewcontainer.cpp:1608
 msgctxt "files written by programs on their own"
 msgid "Automatic"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1560 src/settings/ng/ngsettingspage.cpp:1548
+#: src/dolphinviewcontainer.cpp:1608 src/settings/ng/ngsettingspage.cpp:1564
 msgid "Recent Files"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1609 src/dolphinviewcontainer.cpp:2140
+#: src/dolphinviewcontainer.cpp:1657 src/dolphinviewcontainer.cpp:2244
 msgid "Other kinds"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:1609 src/dolphinviewcontainer.cpp:2140
+#: src/dolphinviewcontainer.cpp:1657 src/dolphinviewcontainer.cpp:2244
 #, qt-format
 msgid "Other kinds: %1"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2091
+#: src/dolphinviewcontainer.cpp:2069
+msgid "Move here the files you cut (Ctrl+V)"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2069
+msgid "Copy here the files you copied (Ctrl+V)"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2077
+#, qt-format
+msgid "from %1"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2086 src/ngaskuser.cpp:456
+#, qt-format
+msgid "and %1 more"
+msgid_plural "and %1 more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/dolphinviewcontainer.cpp:2189
 msgid "Everything"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2098
+#: src/dolphinviewcontainer.cpp:2196
 msgctxt "files that were"
 msgid "Created"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2098
+#: src/dolphinviewcontainer.cpp:2196
 msgctxt "files that were"
 msgid "Modified"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2098
+#: src/dolphinviewcontainer.cpp:2196
 msgctxt "files that were"
 msgid "Opened"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2108
+#: src/dolphinviewcontainer.cpp:2206
 msgid "By me"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2111
+#: src/dolphinviewcontainer.cpp:2209
 msgid "By others"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2293
+#: src/dolphinviewcontainer.cpp:2397
 #, qt-format
 msgid "Sort: %1"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2314
+#: src/dolphinviewcontainer.cpp:2418
 msgid "Ascending"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2314
+#: src/dolphinviewcontainer.cpp:2418
 msgid "Descending"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2368 src/dolphinviewcontainer.cpp:2370
-#: src/settings/ng/ngsettingspage.cpp:1326
-#: src/settings/ng/ngsettingspage.cpp:1412
+#: src/dolphinviewcontainer.cpp:2472 src/dolphinviewcontainer.cpp:2474
+#: src/settings/ng/ngsettingspage.cpp:1324
+#: src/settings/ng/ngsettingspage.cpp:1414
 msgid "None"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2371
+#: src/dolphinviewcontainer.cpp:2475
 msgid "Like the sorting (dynamic)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2372
+#: src/dolphinviewcontainer.cpp:2476
 msgid "Date modified"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2373
+#: src/dolphinviewcontainer.cpp:2477
 msgid "Date created"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2374
-#: src/kitemviews/kstandarditemlistwidget.cpp:4982
+#: src/dolphinviewcontainer.cpp:2478
+#: src/kitemviews/kstandarditemlistwidget.cpp:5024
 msgid "Type"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2375 src/settings/ng/ngsettingspage.cpp:1538
+#: src/dolphinviewcontainer.cpp:2479 src/settings/ng/ngsettingspage.cpp:1554
 msgid "Size"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2385
+#: src/dolphinviewcontainer.cpp:2489
 msgid "dynamic"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2388
+#: src/dolphinviewcontainer.cpp:2492
 msgid "The groups follow the sorting: periods by date, letters by name, kinds by type, sizes by size"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2416
+#: src/dolphinviewcontainer.cpp:2519
 msgid "Folders with the files"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2420
+#: src/dolphinviewcontainer.cpp:2523
 msgid "In groups, each folder goes where its own size, date or name puts it, not first"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2428
+#: src/dolphinviewcontainer.cpp:2530
 #, qt-format
 msgid "Groups: %1"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2454
+#: src/dolphinviewcontainer.cpp:2553 src/dolphinviewcontainer.cpp:2650
+#: src/settings/ng/ngsettingspage.cpp:1426
+#: src/settings/ng/ngsettingspage.cpp:1478
+msgid "Tile"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2554 src/dolphinviewcontainer.cpp:2650
+#: src/settings/ng/ngsettingspage.cpp:1479
+msgid "Card"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2556
 msgid "List"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2456
+#: src/dolphinviewcontainer.cpp:2558
 msgid "Details"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2458
+#: src/dolphinviewcontainer.cpp:2560
 msgid "Icons"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2459
+#: src/dolphinviewcontainer.cpp:2561
 msgid "Classic icons"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2507
-#, qt-format
-msgid "View: %1"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2509
-msgid "A click goes to the next view; the arrow picks one (cards, list, Details, icons)."
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2530
-msgid "Fixed-size cards"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2530 src/settings/ng/ngsettingspage.cpp:1468
-msgid "Fill the row"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2543
-msgid "Use this look in every folder"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:2551
-#, qt-format
-msgid "Back to the default look (%1)"
 msgstr ""
 
 #: src/dolphinviewcontainer.cpp:2609
 #, qt-format
+msgid "View: %1"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2611
+msgid "A click goes to the next view; the arrow picks one (cards, list, Details, icons)."
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2631
+msgid "Fixed-size cards"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2631 src/settings/ng/ngsettingspage.cpp:1482
+msgid "Fill the row"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2644
+msgid "Use this look in every folder"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2652
+#, qt-format
+msgid "Back to the default look (%1)"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:2710
+#, qt-format
 msgid "Filters: %1"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2618
+#: src/dolphinviewcontainer.cpp:2719
 msgid "Remove the filter: show every item"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2619
+#: src/dolphinviewcontainer.cpp:2720
 msgid "Remove the filter"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2645
+#: src/dolphinviewcontainer.cpp:2746
 msgid "Rows: open"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2645
+#: src/dolphinviewcontainer.cpp:2746
 msgid "Rows: cards"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2667
+#: src/dolphinviewcontainer.cpp:2768
 msgid "Columns"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2670
+#: src/dolphinviewcontainer.cpp:2771
 msgid "Show columns"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2680
+#: src/dolphinviewcontainer.cpp:2781
 msgid "Compact rows"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2692
+#: src/dolphinviewcontainer.cpp:2793
 msgid "Tiles and coloured rows"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:2759
+#: src/dolphinviewcontainer.cpp:2860
 msgid "Attributes in columns after the name: dates, size, owner, permissions, tags…"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3086 src/panels/information/nginfoview.cpp:237
+#: src/dolphinviewcontainer.cpp:3205 src/panels/information/nginfoview.cpp:270
 msgid "Zoom out"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3089
+#: src/dolphinviewcontainer.cpp:3208
 msgid "Zoom in (also with the mouse wheel)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3092
+#: src/dolphinviewcontainer.cpp:3211
 msgid "Fit"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3199
+#: src/dolphinviewcontainer.cpp:3318
 msgid "Open with"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3205
+#: src/dolphinviewcontainer.cpp:3324
 msgid "Rename"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3208
+#: src/dolphinviewcontainer.cpp:3327
 msgid "Path"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3635
+#: src/dolphinviewcontainer.cpp:3772
 #, qt-format
 msgid "Modified %1 · %2"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3643 src/views/dolphinview.cpp:3073
+#: src/dolphinviewcontainer.cpp:3781 src/views/dolphinview.cpp:3274
 #, qt-format
 msgid "This needs the program “%1”, which is not installed."
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3723
-msgid "Resize…"
+#: src/dolphinviewcontainer.cpp:3786 src/views/dolphinview.cpp:3279
+#, qt-format
+msgid "“%1” could not be started."
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3728 src/kitemviews/kitemlistwidget.cpp:1793
-msgid "Width 1920"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:3729 src/kitemviews/kitemlistwidget.cpp:1794
-msgid "Width 1280"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:3730 src/kitemviews/kitemlistwidget.cpp:1795
-msgid "Width 800"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:3737
-msgid "Convert to…"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:3739 src/kitemviews/kitemlistwidget.cpp:1572
-#: src/kitemviews/kitemlistwidget.cpp:1800
-#: src/kitemviews/kitemlistwidget.cpp:1824
-#: src/kitemviews/kitemlistwidget.cpp:1841
-#: src/kitemviews/kitemlistwidget.cpp:1864
-msgid "To MP4"
-msgstr ""
-
-#: src/dolphinviewcontainer.cpp:3744
+#: src/dolphinviewcontainer.cpp:3865
 msgid "Extract here into a subfolder"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3754 src/kitemviews/kitemlistwidget.cpp:1566
-#: src/kitemviews/kitemlistwidget.cpp:1811
-#: src/kitemviews/kitemlistwidget.cpp:1844
-#: src/kitemviews/kitemlistwidget.cpp:1855
+#: src/dolphinviewcontainer.cpp:3874
+msgid "Resize…"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3879 src/kitemviews/kitemlistwidget.cpp:2260
+msgid "Width 1920"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3880 src/kitemviews/kitemlistwidget.cpp:2261
+msgid "Width 1280"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3881 src/kitemviews/kitemlistwidget.cpp:2262
+msgid "Width 800"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3888
+msgid "Convert to…"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3890 src/kitemviews/kitemlistwidget.cpp:2016
+#: src/kitemviews/kitemlistwidget.cpp:2267
+#: src/kitemviews/kitemlistwidget.cpp:2296
+#: src/kitemviews/kitemlistwidget.cpp:2338
+#: src/kitemviews/kitemlistwidget.cpp:2364
+msgid "To MP4"
+msgstr ""
+
+#: src/dolphinviewcontainer.cpp:3895 src/kitemviews/kitemlistwidget.cpp:2010
+#: src/kitemviews/kitemlistwidget.cpp:2281
+#: src/kitemviews/kitemlistwidget.cpp:2341
+#: src/kitemviews/kitemlistwidget.cpp:2355
 msgid "Extract the text"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3757
+#: src/dolphinviewcontainer.cpp:3898
 msgid "Pages to PNG"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3762 src/kitemviews/kitemlistwidget.cpp:1569
-#: src/kitemviews/kitemlistwidget.cpp:1818
-#: src/kitemviews/kitemlistwidget.cpp:1845
-#: src/kitemviews/kitemlistwidget.cpp:1856
+#: src/dolphinviewcontainer.cpp:3903 src/kitemviews/kitemlistwidget.cpp:2013
+#: src/kitemviews/kitemlistwidget.cpp:2288
+#: src/kitemviews/kitemlistwidget.cpp:2342
+#: src/kitemviews/kitemlistwidget.cpp:2356
 msgid "To MP3"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3766 src/kitemviews/kitemlistwidget.cpp:1570
-#: src/kitemviews/kitemlistwidget.cpp:1821
-#: src/kitemviews/kitemlistwidget.cpp:1846
-#: src/kitemviews/kitemlistwidget.cpp:1857
+#: src/dolphinviewcontainer.cpp:3907 src/kitemviews/kitemlistwidget.cpp:2014
+#: src/kitemviews/kitemlistwidget.cpp:2293
+#: src/kitemviews/kitemlistwidget.cpp:2343
+#: src/kitemviews/kitemlistwidget.cpp:2357
 msgid "To FLAC"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3770
+#: src/dolphinviewcontainer.cpp:3911
 msgid "To MP4 (H.264)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3773 src/kitemviews/kitemlistwidget.cpp:1573
-#: src/kitemviews/kitemlistwidget.cpp:1825
-#: src/kitemviews/kitemlistwidget.cpp:1847
-#: src/kitemviews/kitemlistwidget.cpp:1858
+#: src/dolphinviewcontainer.cpp:3914 src/kitemviews/kitemlistwidget.cpp:2017
+#: src/kitemviews/kitemlistwidget.cpp:2307
+#: src/kitemviews/kitemlistwidget.cpp:2344
+#: src/kitemviews/kitemlistwidget.cpp:2358
 msgid "Extract the audio (MP3)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3776 src/kitemviews/kitemlistwidget.cpp:1576
-#: src/kitemviews/kitemlistwidget.cpp:1837
-#: src/kitemviews/kitemlistwidget.cpp:1848
-#: src/kitemviews/kitemlistwidget.cpp:1859
+#: src/dolphinviewcontainer.cpp:3918 src/kitemviews/kitemlistwidget.cpp:2023
+#: src/kitemviews/kitemlistwidget.cpp:2326
+#: src/kitemviews/kitemlistwidget.cpp:2345
+#: src/kitemviews/kitemlistwidget.cpp:2359
 msgid "Frame to PNG"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3883
+#: src/dolphinviewcontainer.cpp:4045
 #, qt-format
 msgid "… %1 more"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:3885
+#: src/dolphinviewcontainer.cpp:4047
 msgid "(empty folder)"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:5570 src/dolphinviewcontainer.cpp:5673
-#: src/kitemviews/kfileitemmodel.cpp:749
+#: src/dolphinviewcontainer.cpp:5806 src/dolphinviewcontainer.cpp:5909
+#: src/kitemviews/kfileitemmodel.cpp:827
 msgid "Pinned"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:5574 src/dolphinviewcontainer.cpp:5695
+#: src/dolphinviewcontainer.cpp:5810 src/dolphinviewcontainer.cpp:5931
 msgid "Filters"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:5752 src/panels/places/placespanel.cpp:950
+#: src/dolphinviewcontainer.cpp:5988 src/panels/places/placespanel.cpp:958
 msgid "Click to show this section"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:5752 src/panels/places/placespanel.cpp:951
+#: src/dolphinviewcontainer.cpp:5988 src/panels/places/placespanel.cpp:958
 msgid "Click to fold this section"
 msgstr ""
 
-#: src/dolphinviewcontainer.cpp:5794
+#: src/dolphinviewcontainer.cpp:6030
 msgid "Show in its folder"
 msgstr ""
 
-#: src/kitemviews/kfileitemmodel.cpp:684 src/kitemviews/kfileitemmodel.cpp:1298
+#: src/kitemviews/kfileitemmodel.cpp:762 src/kitemviews/kfileitemmodel.cpp:1456
 msgid "Content"
 msgstr ""
 
-#: src/kitemviews/kfileitemmodel.cpp:1311
+#: src/kitemviews/kfileitemmodel.cpp:1469
 msgid "Pages, duration, size in pixels or what a folder holds, read from the file itself: no search index needed"
 msgstr ""
 
-#: src/kitemviews/kfileitemmodel.cpp:3016
+#: src/kitemviews/kfileitemmodel.cpp:3240
 msgid "Under 1 KB"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:724
+#: src/kitemviews/kitemlistwidget.cpp:1036
 msgid "Download"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:725
-#: src/kitemviews/kstandarditemlistwidget.cpp:4688
-#: src/kitemviews/kstandarditemlistwidget.cpp:5268
+#: src/kitemviews/kitemlistwidget.cpp:1037
+#: src/kitemviews/kstandarditemlistwidget.cpp:4730
+#: src/kitemviews/kstandarditemlistwidget.cpp:5310
 msgid "from "
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:818 src/views/dolphinview.cpp:150
+#: src/kitemviews/kitemlistwidget.cpp:1130 src/views/dolphinview.cpp:152
 msgid "On its way…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1177 src/ngjobs.cpp:285
+#: src/kitemviews/kitemlistwidget.cpp:1535 src/ngjobs.cpp:293
 msgid "Queued"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1202
+#: src/kitemviews/kitemlistwidget.cpp:1547
 msgid " (could not start)"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1300
+#: src/kitemviews/kitemlistwidget.cpp:1547
+msgid " (closed while it was in the queue)"
+msgstr ""
+
+#: src/kitemviews/kitemlistwidget.cpp:1726
 msgid "Stopping…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1451
+#: src/kitemviews/kitemlistwidget.cpp:1895
 msgid "Pin to the top / Unpin"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1529
+#: src/kitemviews/kitemlistwidget.cpp:1973
 msgid "Every file"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1562
-#: src/kitemviews/kitemlistwidget.cpp:1788
-#: src/kitemviews/kitemlistwidget.cpp:1840
-#: src/kitemviews/kitemlistwidget.cpp:1852
+#: src/kitemviews/kitemlistwidget.cpp:2006
+#: src/kitemviews/kitemlistwidget.cpp:2255
+#: src/kitemviews/kitemlistwidget.cpp:2337
+#: src/kitemviews/kitemlistwidget.cpp:2352
 msgid "Resize"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1563
+#: src/kitemviews/kitemlistwidget.cpp:2007
 msgid "To MP4 (GIF)"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1565
-#: src/kitemviews/kitemlistwidget.cpp:1810
-#: src/kitemviews/kitemlistwidget.cpp:1843
-#: src/kitemviews/kitemlistwidget.cpp:1854
+#: src/kitemviews/kitemlistwidget.cpp:2009
+#: src/kitemviews/kitemlistwidget.cpp:2280
+#: src/kitemviews/kitemlistwidget.cpp:2340
+#: src/kitemviews/kitemlistwidget.cpp:2354
 msgid "To PNG"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1568
-#: src/kitemviews/kitemlistwidget.cpp:1575
-#: src/kitemviews/kitemlistwidget.cpp:1815
-#: src/kitemviews/kitemlistwidget.cpp:1835
-#: src/kitemviews/kitemlistwidget.cpp:1850
-#: src/kitemviews/kitemlistwidget.cpp:1861
+#: src/kitemviews/kitemlistwidget.cpp:2012
+#: src/kitemviews/kitemlistwidget.cpp:2022
+#: src/kitemviews/kitemlistwidget.cpp:2285
+#: src/kitemviews/kitemlistwidget.cpp:2324
+#: src/kitemviews/kitemlistwidget.cpp:2347
+#: src/kitemviews/kitemlistwidget.cpp:2361
 msgid "Transcribe"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1574
-#: src/kitemviews/kitemlistwidget.cpp:1829
-#: src/kitemviews/kitemlistwidget.cpp:1849
-#: src/kitemviews/kitemlistwidget.cpp:1860
+#: src/kitemviews/kitemlistwidget.cpp:2019
+#: src/kitemviews/kitemlistwidget.cpp:2313
+#: src/kitemviews/kitemlistwidget.cpp:2346
+#: src/kitemviews/kitemlistwidget.cpp:2360
 msgid "Separate audio and video"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1578
-#: src/kitemviews/kitemlistwidget.cpp:1805
-#: src/kitemviews/kitemlistwidget.cpp:1807
-#: src/kitemviews/kitemlistwidget.cpp:1842
-#: src/kitemviews/kitemlistwidget.cpp:1853
+#: src/kitemviews/kitemlistwidget.cpp:2025
+#: src/kitemviews/kitemlistwidget.cpp:2241
+#: src/kitemviews/kitemlistwidget.cpp:2339
+#: src/kitemviews/kitemlistwidget.cpp:2353
 msgid "Extract here"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1580
+#: src/kitemviews/kitemlistwidget.cpp:2027
 msgid "The other application for the type"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1581
-#: src/kitemviews/kitemlistwidget.cpp:1935
+#: src/kitemviews/kitemlistwidget.cpp:2028
+#: src/kitemviews/kitemlistwidget.cpp:2450
 msgid "Open with…"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1582
-#: src/kitemviews/kitemlistwidget.cpp:1761
-#: src/kitemviews/kitemlistwidget.cpp:1941
+#: src/kitemviews/kitemlistwidget.cpp:2029
+#: src/kitemviews/kitemlistwidget.cpp:2209
+#: src/kitemviews/kitemlistwidget.cpp:2456
 msgid "Cut"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1583
-#: src/kitemviews/kitemlistwidget.cpp:1766
-#: src/kitemviews/kitemlistwidget.cpp:1947 src/views/dolphinview.cpp:214
+#: src/kitemviews/kitemlistwidget.cpp:2030
+#: src/kitemviews/kitemlistwidget.cpp:2214
+#: src/kitemviews/kitemlistwidget.cpp:2462 src/views/dolphinview.cpp:218
 msgid "Copy"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1584
-#: src/panels/information/nginfoview.cpp:2136 src/views/dolphinview.cpp:491
+#: src/kitemviews/kitemlistwidget.cpp:2031
+#: src/panels/information/nginfoview.cpp:2228 src/views/dolphinview.cpp:480
 msgid "Pin to the top"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:1927
-#: src/settings/ng/ngactionspage.cpp:821
+#: src/kitemviews/kitemlistwidget.cpp:2442
+#: src/settings/ng/ngactionspage.cpp:818
 #, qt-format
 msgid "Open with %1"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2125
+#: src/kitemviews/kitemlistwidget.cpp:3079
 msgid "today"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2128
+#: src/kitemviews/kitemlistwidget.cpp:3082
 msgid "yesterday"
 msgstr ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2131
+#: src/kitemviews/kitemlistwidget.cpp:3085
 #, qt-format
 msgid "%1 day ago"
 msgid_plural "%1 days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/kitemlistwidget.cpp:2134
+#: src/kitemviews/kitemlistwidget.cpp:3088
 #, qt-format
 msgid "%1 year ago"
 msgid_plural "%1 years ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:3312
-#: src/kitemviews/kstandarditemlistwidget.cpp:4589
-#: src/kitemviews/kstandarditemlistwidget.cpp:4635
+#: src/kitemviews/kstandarditemlistwidget.cpp:3329
+#: src/kitemviews/kstandarditemlistwidget.cpp:4622
+#: src/kitemviews/kstandarditemlistwidget.cpp:4671
 msgid "Folder"
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:3327
-#: src/kitemviews/private/ngfacts.cpp:615
-#: src/kitemviews/private/ngfacts.cpp:704 src/views/ngrecentview.cpp:713
+#: src/kitemviews/kstandarditemlistwidget.cpp:3344
+#: src/kitemviews/private/ngfacts.cpp:635
+#: src/kitemviews/private/ngfacts.cpp:724 src/views/ngrecentview.cpp:841
 msgid "file"
 msgid_plural "files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:3344
+#: src/kitemviews/kstandarditemlistwidget.cpp:3361
 #, qt-format
 msgid "modified %1"
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:3347
+#: src/kitemviews/kstandarditemlistwidget.cpp:3364
 #, qt-format
 msgid "created %1"
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:4024
-#: src/panels/information/nginfoview.cpp:1585
+#: src/kitemviews/kstandarditemlistwidget.cpp:4054
+#: src/panels/information/nginfoview.cpp:1624
 msgid "item"
 msgid_plural "items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:4971
+#: src/kitemviews/kstandarditemlistwidget.cpp:5013
 msgid "Event"
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:4984
+#: src/kitemviews/kstandarditemlistwidget.cpp:5026
 msgid "Permissions"
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:5263
+#: src/kitemviews/kstandarditemlistwidget.cpp:5305
 msgid "Last changed: "
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:5272
+#: src/kitemviews/kstandarditemlistwidget.cpp:5314
 msgid "Downloaded from "
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:5275
+#: src/kitemviews/kstandarditemlistwidget.cpp:5317
 msgid "By "
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:5275
+#: src/kitemviews/kstandarditemlistwidget.cpp:5318
 msgid "Made with "
 msgstr ""
 
-#: src/kitemviews/kstandarditemlistwidget.cpp:6436
+#: src/kitemviews/kstandarditemlistwidget.cpp:6483
 #, qt-format
 msgid "+ %1 more"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:236
-#: src/kitemviews/private/ngfacts.cpp:623
-#: src/panels/information/nginfoview.cpp:2878
+#: src/kitemviews/private/ngfacts.cpp:232
+#: src/kitemviews/private/ngfacts.cpp:643
+#: src/panels/information/nginfoview.cpp:3058
 msgid "folder"
 msgid_plural "folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:238
-#: src/panels/information/nginfoview.cpp:2879
+#: src/kitemviews/private/ngfacts.cpp:234
+#: src/panels/information/nginfoview.cpp:3059
 msgid "image"
 msgid_plural "images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:240
-#: src/panels/information/nginfoview.cpp:2880
+#: src/kitemviews/private/ngfacts.cpp:236
+#: src/panels/information/nginfoview.cpp:3060
 msgid "document"
 msgid_plural "documents"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:242
-#: src/kitemviews/private/ngfacts.cpp:524
-#: src/kitemviews/private/ngfacts.cpp:702
-#: src/panels/information/nginfoview.cpp:2881
+#: src/kitemviews/private/ngfacts.cpp:238
+#: src/kitemviews/private/ngfacts.cpp:544
+#: src/kitemviews/private/ngfacts.cpp:722
+#: src/panels/information/nginfoview.cpp:3061
 msgid "sheet"
 msgid_plural "sheets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:244
-#: src/panels/information/nginfoview.cpp:2882
+#: src/kitemviews/private/ngfacts.cpp:240
+#: src/panels/information/nginfoview.cpp:3062
 msgid "archive"
 msgid_plural "archives"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:248
-#: src/panels/information/nginfoview.cpp:2884
+#: src/kitemviews/private/ngfacts.cpp:244
+#: src/panels/information/nginfoview.cpp:3064
 msgid "code file"
 msgid_plural "code files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:250
-#: src/panels/information/nginfoview.cpp:2885
+#: src/kitemviews/private/ngfacts.cpp:246
+#: src/panels/information/nginfoview.cpp:3065
 msgid "package"
 msgid_plural "packages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:252
-#: src/panels/information/nginfoview.cpp:2886
+#: src/kitemviews/private/ngfacts.cpp:248
+#: src/panels/information/nginfoview.cpp:3066
 msgid "other"
 msgid_plural "others"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:400
+#: src/kitemviews/private/ngfacts.cpp:417
 #, qt-format
 msgid "%1 megapixel"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:400
+#: src/kitemviews/private/ngfacts.cpp:417
 msgid "pixels"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:407
+#: src/kitemviews/private/ngfacts.cpp:424
 msgid "taken"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:419
+#: src/kitemviews/private/ngfacts.cpp:436
 msgid "aperture"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:421
-#: src/kitemviews/private/ngfacts.cpp:479
+#: src/kitemviews/private/ngfacts.cpp:438
+#: src/kitemviews/private/ngfacts.cpp:496
 msgid "aspect ratio"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:453
+#: src/kitemviews/private/ngfacts.cpp:470
 msgid "duration"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:477
+#: src/kitemviews/private/ngfacts.cpp:494
 msgid "bit rate"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:488
-#: src/panels/information/nginfoview.cpp:1254
+#: src/kitemviews/private/ngfacts.cpp:505
+#: src/panels/information/nginfoview.cpp:1323
 msgid "mono"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:488
-#: src/panels/information/nginfoview.cpp:1254
+#: src/kitemviews/private/ngfacts.cpp:506
+#: src/panels/information/nginfoview.cpp:1323
 msgid "stereo"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:488
+#: src/kitemviews/private/ngfacts.cpp:507
 #, qt-format
 msgid "%1 channel"
 msgid_plural "%1 channels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:495
+#: src/kitemviews/private/ngfacts.cpp:515
 msgid "track"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:499
+#: src/kitemviews/private/ngfacts.cpp:519
 msgid "year"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:529
-#: src/kitemviews/private/ngfacts.cpp:700
-#: src/panels/information/nginfoview.cpp:1169
+#: src/kitemviews/private/ngfacts.cpp:549
+#: src/kitemviews/private/ngfacts.cpp:720
+#: src/panels/information/nginfoview.cpp:1238
 msgid "page"
 msgid_plural "pages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:538
-#: src/kitemviews/private/ngfacts.cpp:701
+#: src/kitemviews/private/ngfacts.cpp:558
+#: src/kitemviews/private/ngfacts.cpp:721
 msgid "word"
 msgid_plural "words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:540 src/ngjobs.cpp:51
-#: src/panels/information/nginfoview.cpp:1175
+#: src/kitemviews/private/ngfacts.cpp:560 src/ngcopypill.cpp:92
+#: src/ngjobs.cpp:51 src/panels/information/nginfoview.cpp:1244
 #, qt-format
 msgid "%1 min"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:540
-#: src/panels/information/nginfoview.cpp:1175
+#: src/kitemviews/private/ngfacts.cpp:560
+#: src/panels/information/nginfoview.cpp:1244
 msgid "to read"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:547
-#: src/kitemviews/private/ngfacts.cpp:568
-#: src/kitemviews/private/ngfacts.cpp:703
+#: src/kitemviews/private/ngfacts.cpp:567
+#: src/kitemviews/private/ngfacts.cpp:588
+#: src/kitemviews/private/ngfacts.cpp:723
 msgid "line"
 msgid_plural "lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/kitemviews/private/ngfacts.cpp:571
-#: src/panels/information/nginfoview.cpp:1172
+#: src/kitemviews/private/ngfacts.cpp:591
+#: src/panels/information/nginfoview.cpp:1241
 msgid "words"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:579
+#: src/kitemviews/private/ngfacts.cpp:599
 msgid "encoding"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:596
+#: src/kitemviews/private/ngfacts.cpp:616
 msgid "tabs"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:596
+#: src/kitemviews/private/ngfacts.cpp:616
 msgid "4 spaces"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:596
+#: src/kitemviews/private/ngfacts.cpp:616
 msgid "2 spaces"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:617
+#: src/kitemviews/private/ngfacts.cpp:637
 msgid "unpacked"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:619
+#: src/kitemviews/private/ngfacts.cpp:639
 msgid "saved"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:629
-#: src/panels/information/nginfoview.cpp:1178
+#: src/kitemviews/private/ngfacts.cpp:649
+#: src/panels/information/nginfoview.cpp:1247
 msgid "size"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:630
+#: src/kitemviews/private/ngfacts.cpp:650
 msgid "format"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:680
+#: src/kitemviews/private/ngfacts.cpp:700
 msgid "Duration"
 msgstr ""
 
-#: src/kitemviews/private/ngfacts.cpp:687
-#: src/kitemviews/private/ngfacts.cpp:693
+#: src/kitemviews/private/ngfacts.cpp:707
+#: src/kitemviews/private/ngfacts.cpp:713
 msgid "Pixels"
 msgstr ""
 
-#: src/ngjobs.cpp:51
+#: src/ngaskuser.cpp:260
+msgid "The folder is already there"
+msgstr ""
+
+#: src/ngaskuser.cpp:260
+msgid "The file is already there"
+msgstr ""
+
+#: src/ngaskuser.cpp:265
+#, qt-format
+msgid "The folder “%1” is already there"
+msgstr ""
+
+#: src/ngaskuser.cpp:265
+#, qt-format
+msgid "“%1” is already there"
+msgstr ""
+
+#: src/ngaskuser.cpp:266
+#, qt-format
+msgid "in %1"
+msgstr ""
+
+#: src/ngaskuser.cpp:293
+msgid "Already here · newer"
+msgstr ""
+
+#: src/ngaskuser.cpp:293
+msgid "Already here"
+msgstr ""
+
+#: src/ngaskuser.cpp:294
+msgid "Arriving · newer"
+msgstr ""
+
+#: src/ngaskuser.cpp:294
+msgid "Arriving"
+msgstr ""
+
+#: src/ngaskuser.cpp:299
+msgid "Do the same for the others"
+msgstr ""
+
+#: src/ngaskuser.cpp:305 src/ngaskuser.cpp:476 src/ngcopypill.cpp:479
+msgid "Cancel"
+msgstr ""
+
+#: src/ngaskuser.cpp:310
+msgid "Skip"
+msgstr ""
+
+#: src/ngaskuser.cpp:315
+msgid "Keep both"
+msgstr ""
+
+#: src/ngaskuser.cpp:318
+msgid "Merge"
+msgstr ""
+
+#: src/ngaskuser.cpp:318
+msgid "Replace"
+msgstr ""
+
+#: src/ngaskuser.cpp:392
+msgid "Empty the trash"
+msgstr ""
+
+#: src/ngaskuser.cpp:392
+msgid "Delete for good"
+msgstr ""
+
+#: src/ngaskuser.cpp:414
+msgid "Empty the trash?"
+msgstr ""
+
+#: src/ngaskuser.cpp:415
+msgid "Everything in it is deleted for good."
+msgstr ""
+
+#: src/ngaskuser.cpp:417
+#, qt-format
+msgid "Delete “%1”?"
+msgstr ""
+
+#: src/ngaskuser.cpp:417
+#, qt-format
+msgid "Delete %1 item?"
+msgid_plural "Delete %1 items?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ngaskuser.cpp:418
+msgid "They are too large for the trash: they cannot be recovered."
+msgstr ""
+
+#: src/ngaskuser.cpp:419
+msgid "There is no trash here: they cannot be recovered."
+msgstr ""
+
+#: src/ngaskuser.cpp:420
+msgid "They do not go to the trash: they cannot be recovered."
+msgstr ""
+
+#: src/ngaskuser.cpp:448 src/panels/information/nginfoview.cpp:2374
+msgctxt "what it is"
+msgid "folder"
+msgstr ""
+
+#: src/ngaskuser.cpp:468
+msgid "Move to the trash instead"
+msgstr ""
+
+#: src/ngaskuser.cpp:479
+msgid "Empty"
+msgstr ""
+
+#: src/ngaskuser.cpp:479 src/settings/ng/ngactionspage.cpp:355
+#: src/views/dolphinview.cpp:229
+msgid "Delete"
+msgstr ""
+
+#: src/ngcopypill.cpp:91 src/ngjobs.cpp:51
 #, qt-format
 msgid "%1 s"
 msgstr ""
 
-#: src/ngjobs.cpp:51
+#: src/ngcopypill.cpp:93 src/ngjobs.cpp:51
 #, qt-format
 msgid "%1 h %2 min"
 msgstr ""
 
-#: src/ngjobs.cpp:76
+#: src/ngcopypill.cpp:343
+#, qt-format
+msgid "%1 of %2"
+msgstr ""
+
+#: src/ngcopypill.cpp:348 src/ngcopypill.cpp:543 src/ngcopypill.cpp:593
+msgid "paused"
+msgstr ""
+
+#: src/ngcopypill.cpp:351
+#, qt-format
+msgid "%1/s"
+msgstr ""
+
+#: src/ngcopypill.cpp:359 src/ngcopypill.cpp:542 src/ngcopypill.cpp:590
+#, qt-format
+msgid "%1%"
+msgstr ""
+
+#: src/ngcopypill.cpp:363
+msgid "Resume"
+msgstr ""
+
+#: src/ngcopypill.cpp:363
+msgid "Pause"
+msgstr ""
+
+#: src/ngcopypill.cpp:459
+msgid "Click the pill: the notification"
+msgstr ""
+
+#: src/ngjobs.cpp:56
+msgid "Failed"
+msgstr ""
+
+#: src/ngjobs.cpp:57
+msgid "Ended, not known how"
+msgstr ""
+
+#: src/ngjobs.cpp:58
+msgid "Stopped"
+msgstr ""
+
+#: src/ngjobs.cpp:84
 msgid "Work in progress and history (middle click: the jobs tab)"
 msgstr ""
 
-#: src/ngjobs.cpp:95
+#: src/ngjobs.cpp:103
 #, qt-format
 msgid "%1 job"
 msgid_plural "%1 jobs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ngjobs.cpp:262 src/ngjobs.cpp:676
+#: src/ngjobs.cpp:270 src/ngjobs.cpp:688
 msgid "Jobs"
 msgstr ""
 
-#: src/ngjobs.cpp:267
+#: src/ngjobs.cpp:275
 msgid "History and details"
 msgstr ""
 
-#: src/ngjobs.cpp:281 src/ngjobs.cpp:807
+#: src/ngjobs.cpp:289 src/ngjobs.cpp:819
 msgid "At work"
 msgstr ""
 
-#: src/ngjobs.cpp:306 src/ngjobs.cpp:827
+#: src/ngjobs.cpp:314 src/ngjobs.cpp:839
 msgid "Take off the queue"
 msgstr ""
 
-#: src/ngjobs.cpp:306 src/ngjobs.cpp:827
+#: src/ngjobs.cpp:314 src/ngjobs.cpp:839
 msgid "Stop"
 msgstr ""
 
-#: src/ngjobs.cpp:314
+#: src/ngjobs.cpp:322
 msgid "Nothing at work"
 msgstr ""
 
-#: src/ngjobs.cpp:320
+#: src/ngjobs.cpp:328
 msgid "Ended today"
 msgstr ""
 
-#: src/ngjobs.cpp:326 src/ngjobs.cpp:625
-msgid "Stopped"
-msgstr ""
-
-#: src/ngjobs.cpp:534
+#: src/ngjobs.cpp:542
 msgid "queued: it starts when the work before it has ended"
 msgstr ""
 
-#: src/ngjobs.cpp:564
+#: src/ngjobs.cpp:573
 msgid "queued"
 msgstr ""
 
-#: src/ngjobs.cpp:571
+#: src/ngjobs.cpp:581
 #, qt-format
 msgid "%1:%2 left"
 msgstr ""
 
-#: src/ngjobs.cpp:633
+#: src/ngjobs.cpp:645
 msgid "nothing made"
 msgstr ""
 
-#: src/ngjobs.cpp:686 src/settings/ng/ngactionspage.cpp:212
+#: src/ngjobs.cpp:698 src/settings/ng/ngactionspage.cpp:212
 msgid "One at a time"
 msgstr ""
 
-#: src/ngjobs.cpp:687
+#: src/ngjobs.cpp:699
 msgid "On: a new quick action waits in the queue until the one at work has ended. Off: every action starts at once, side by side."
 msgstr ""
 
-#: src/ngjobs.cpp:699
+#: src/ngjobs.cpp:710
 msgid "By day"
 msgstr ""
 
-#: src/ngjobs.cpp:700
+#: src/ngjobs.cpp:711
 msgid "By action"
 msgstr ""
 
-#: src/ngjobs.cpp:703
+#: src/ngjobs.cpp:714
 msgid "Clear history"
 msgstr ""
 
-#: src/ngjobs.cpp:788
+#: src/ngjobs.cpp:799
 msgid "nothing at work"
 msgstr ""
 
-#: src/ngjobs.cpp:789
+#: src/ngjobs.cpp:800
 #, qt-format
 msgid "%1 at work"
 msgstr ""
 
-#: src/ngjobs.cpp:789
+#: src/ngjobs.cpp:801
 #, qt-format
 msgid "%1 at work · %2 queued"
 msgstr ""
 
-#: src/ngjobs.cpp:822 src/ngjobs.cpp:872
+#: src/ngjobs.cpp:834 src/ngjobs.cpp:886
 msgid "Show in Dolphin NG"
 msgstr ""
 
-#: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:549
+#: src/ngjobs.cpp:867 src/panels/information/ngrecentoverview.cpp:690
+#: src/views/ngrecentview.cpp:677
 msgid "Today"
 msgstr ""
 
-#: src/ngjobs.cpp:855 src/panels/information/ngrecentoverview.cpp:659
-#: src/views/ngrecentview.cpp:549
+#: src/ngjobs.cpp:868 src/panels/information/ngrecentoverview.cpp:691
+#: src/views/ngrecentview.cpp:677
 msgid "Yesterday"
 msgstr ""
 
-#: src/ngjobs.cpp:892
+#: src/ngjobs.cpp:906
 msgid "No quick action has ended yet: they will be listed here."
 msgstr ""
 
-#: src/ngjobs.cpp:893
+#: src/ngjobs.cpp:906
 msgid "Nothing in the history matches."
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:216
+#: src/panels/information/nginfoview.cpp:249
 msgid "Open large"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:238
+#: src/panels/information/nginfoview.cpp:271
 msgid "Zoom in (or the wheel)"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:775
+#: src/panels/information/nginfoview.cpp:816
 msgid "empty"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:775
+#: src/panels/information/nginfoview.cpp:816
 #, qt-format
 msgid "%1 item"
 msgid_plural "%1 items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:776
-#: src/panels/information/nginfoview.cpp:1335
-#: src/panels/information/nginfoview.cpp:2551
-#: src/panels/information/ngrecentoverview.cpp:720
+#: src/panels/information/nginfoview.cpp:817
+#: src/panels/information/nginfoview.cpp:1404
+#: src/panels/information/nginfoview.cpp:2710
+#: src/panels/information/ngrecentoverview.cpp:753
 #, qt-format
 msgid "%1 file"
 msgid_plural "%1 files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:1284
+#: src/panels/information/nginfoview.cpp:1353
 #, qt-format
 msgid "%1 line"
 msgid_plural "%1 lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:1337
-#: src/panels/information/nginfoview.cpp:2553
-#: src/panels/information/nginfoview.cpp:2869
+#: src/panels/information/nginfoview.cpp:1406
+#: src/panels/information/nginfoview.cpp:2712
+#: src/panels/information/nginfoview.cpp:3049
 #, qt-format
 msgid "%1 folder"
 msgid_plural "%1 folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:1346
+#: src/panels/information/nginfoview.cpp:1415
 #, qt-format
 msgid " · %1% less"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1597
+#: src/panels/information/nginfoview.cpp:1636
 #, qt-format
 msgid "%1 other kinds"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1754
-#: src/panels/information/nginfoview.cpp:2154
+#: src/panels/information/nginfoview.cpp:1844
+#: src/panels/information/nginfoview.cpp:2246
 msgid "Quick actions"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1822
-#: src/panels/information/nginfoview.cpp:1832
+#: src/panels/information/nginfoview.cpp:1913
+#: src/panels/information/nginfoview.cpp:1923
 msgid "Copy the name"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1829
+#: src/panels/information/nginfoview.cpp:1920
 msgid "Copied"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1923
-#: src/panels/information/nginfoview.cpp:2681
+#: src/panels/information/nginfoview.cpp:2014
+#: src/panels/information/nginfoview.cpp:2841
 msgid "Downloaded from"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1938
+#: src/panels/information/nginfoview.cpp:2031
 #, qt-format
 msgid "%1 of 5"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1973
+#: src/panels/information/nginfoview.cpp:2066
 msgid "Select it in the folder"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:1996
+#: src/panels/information/nginfoview.cpp:2089
 msgid "Open this folder"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2011
+#: src/panels/information/nginfoview.cpp:2104
 msgid "Rating"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2013
+#: src/panels/information/nginfoview.cpp:2106
 msgid "Tags"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2016
+#: src/panels/information/nginfoview.cpp:2109
 msgid "Tagged inside"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2134
+#: src/panels/information/nginfoview.cpp:2227
 msgid "Pinned to the top: click to unpin them"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2135
+#: src/panels/information/nginfoview.cpp:2227
 msgid "Pinned to the top: click to unpin it"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2185
+#: src/panels/information/nginfoview.cpp:2277
 msgid "More actions"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2541
+#: src/panels/information/nginfoview.cpp:2369
+#, qt-format
+msgid "changed %1"
+msgstr ""
+
+#: src/panels/information/nginfoview.cpp:2374
+#, qt-format
+msgid "folder · changed %1"
+msgstr ""
+
+#: src/panels/information/nginfoview.cpp:2380
+#, qt-format
+msgctxt "modification time of a folder"
+msgid "changed %1"
+msgstr ""
+
+#: src/panels/information/nginfoview.cpp:2700
 msgid "Folder · counting…"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2587
+#: src/panels/information/nginfoview.cpp:2746
 msgctxt "date of a file"
 msgid "Created"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2590
+#: src/panels/information/nginfoview.cpp:2749
 msgctxt "date of a file"
 msgid "Modified"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2593
+#: src/panels/information/nginfoview.cpp:2752
 msgctxt "date of a file"
 msgid "Opened"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2660
+#: src/panels/information/nginfoview.cpp:2821
 #, qt-format
 msgid "%1 item inside has this tag"
 msgid_plural "%1 items inside have this tag"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:2674
-#: src/panels/information/nginfoview.cpp:2680
+#: src/panels/information/nginfoview.cpp:2835
+#: src/panels/information/nginfoview.cpp:2841
 msgid "Made from"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2674
-#: src/panels/information/nginfoview.cpp:2680
+#: src/panels/information/nginfoview.cpp:2835
+#: src/panels/information/nginfoview.cpp:2841
 msgid " · from"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2675
-#: src/panels/information/nginfoview.cpp:2682
+#: src/panels/information/nginfoview.cpp:2836
+#: src/panels/information/nginfoview.cpp:2842
 msgid " (no longer there)"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2677
+#: src/panels/information/nginfoview.cpp:2838
 #, qt-format
 msgid ""
 "%1\n"
 "Click to select it"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2687
+#: src/panels/information/nginfoview.cpp:2846
 msgid "Camera"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2688
+#: src/panels/information/nginfoview.cpp:2847
 msgid "Artist"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2689
+#: src/panels/information/nginfoview.cpp:2848
 msgid "Author"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2690
+#: src/panels/information/nginfoview.cpp:2849
 msgid "Made with"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2700
+#: src/panels/information/nginfoview.cpp:2860
 msgid "Changed last"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2723
-msgctxt "what it is"
-msgid "folder"
-msgstr ""
-
-#: src/panels/information/nginfoview.cpp:2724
-#, qt-format
-msgid "folder · changed %1"
-msgstr ""
-
-#: src/panels/information/nginfoview.cpp:2724
-#, qt-format
-msgid "changed %1"
-msgstr ""
-
-#: src/panels/information/nginfoview.cpp:2764
+#: src/panels/information/nginfoview.cpp:2921
 #, qt-format
 msgid "Remove the tag “%1”"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2783
+#: src/panels/information/nginfoview.cpp:2940
 msgid "+ tag"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2798
-msgid "New tag"
-msgstr ""
-
-#: src/panels/information/nginfoview.cpp:2798
-msgid "Tag:"
-msgstr ""
-
-#: src/panels/information/nginfoview.cpp:2814
+#: src/panels/information/nginfoview.cpp:2955
 msgid "Tags cannot be kept on this file: its file system does not hold them."
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2829
+#: src/panels/information/nginfoview.cpp:2972
+msgid "New tag"
+msgstr ""
+
+#: src/panels/information/nginfoview.cpp:2972
+msgid "Tag:"
+msgstr ""
+
+#: src/panels/information/nginfoview.cpp:3004
 msgid "Working on it…"
 msgstr ""
 
-#: src/panels/information/nginfoview.cpp:2865
+#: src/panels/information/nginfoview.cpp:3043
 #, qt-format
 msgid "%1 item selected"
 msgid_plural "%1 items selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:2870
+#: src/panels/information/nginfoview.cpp:3050
 #, qt-format
 msgid " and %1 folder"
 msgid_plural " and %1 folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:2883
+#: src/panels/information/nginfoview.cpp:3063
 msgid "audio or video"
 msgid_plural "audio and video"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/nginfoview.cpp:2897
+#: src/panels/information/nginfoview.cpp:3077
 msgid "items"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:631
+#: src/panels/information/ngrecentoverview.cpp:662
 msgid "Nothing in the list for this day."
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:635
+#: src/panels/information/ngrecentoverview.cpp:666
 #, qt-format
 msgid "%1 file changed"
 msgid_plural "%1 files changed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/ngrecentoverview.cpp:637
+#: src/panels/information/ngrecentoverview.cpp:668
 #, qt-format
 msgid "%1 new, %2 modified"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:647
+#: src/panels/information/ngrecentoverview.cpp:678
 #, qt-format
 msgid "Mostly in %1 and %2"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:648
+#: src/panels/information/ngrecentoverview.cpp:678
 #, qt-format
 msgid "In %1"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:675
+#: src/panels/information/ngrecentoverview.cpp:708
 msgid "You were working on"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:719
+#: src/panels/information/ngrecentoverview.cpp:752
 #, qt-format
 msgid "%1 file today"
 msgid_plural "%1 files today"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/ngrecentoverview.cpp:809
+#: src/panels/information/ngrecentoverview.cpp:842
 msgid "The files you came back to most, in 7 days"
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:822
+#: src/panels/information/ngrecentoverview.cpp:855
 #, qt-format
 msgid "%1 time"
 msgid_plural "%1 times"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/panels/information/ngrecentoverview.cpp:846
+#: src/panels/information/ngrecentoverview.cpp:880
 msgid "These figures come from the list. With the real-time service (ng-fsevents) the calendar counts every file of two weeks and says which ones you came back to most."
 msgstr ""
 
-#: src/panels/information/ngrecentoverview.cpp:864
+#: src/panels/information/ngrecentoverview.cpp:897
 #, qt-format
 msgid "%1 change today"
 msgid_plural "%1 changes today"
@@ -1364,210 +1564,206 @@ msgstr ""
 msgid "The others wait in the queue."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:213
+#: src/settings/ng/ngactionspage.cpp:214
 msgid "Off: every action starts at once, side by side. On: a new action waits until the one at work has ended; the title bar's jobs button shows the queue."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:217
+#: src/settings/ng/ngactionspage.cpp:218
 msgid "Day"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:217
+#: src/settings/ng/ngactionspage.cpp:218
 msgid "Action"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:223
+#: src/settings/ng/ngactionspage.cpp:225
 msgid "Job history grouped by"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:224
+#: src/settings/ng/ngactionspage.cpp:226
 msgid "How the jobs view (the title bar's jobs button) groups the jobs that ended. The same choice is in that view."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:235
+#: src/settings/ng/ngactionspage.cpp:238
 msgid "On a card:"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:241
+#: src/settings/ng/ngactionspage.cpp:244
 msgid "The pill shows the first action with its name, then the applications and “Open with”, then the other actions of the kind, then cut, copy and pin. Drag to change the order; the check switches one off."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:256
+#: src/settings/ng/ngactionspage.cpp:257
 msgid "Kinds"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:262
+#: src/settings/ng/ngactionspage.cpp:263
 msgid "Custom kind…"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:263
+#: src/settings/ng/ngactionspage.cpp:264
 msgid "By extension or type: *.md, text/markdown"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:279
+#: src/settings/ng/ngactionspage.cpp:280
 msgid "Add"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:281
+#: src/settings/ng/ngactionspage.cpp:282
 msgid "A command…"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:282
+#: src/settings/ng/ngactionspage.cpp:283
 msgid "From a service menu…"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:283
+#: src/settings/ng/ngactionspage.cpp:284
 msgid "An application…"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:300
+#: src/settings/ng/ngactionspage.cpp:301
 msgid "Name:"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:304
+#: src/settings/ng/ngactionspage.cpp:305
 msgid "Icon:"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:310
+#: src/settings/ng/ngactionspage.cpp:311
 msgid "Command:"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:315
+#: src/settings/ng/ngactionspage.cpp:316
 msgid "the file"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:316
+#: src/settings/ng/ngactionspage.cpp:317
 msgid "its name without the extension"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:317
+#: src/settings/ng/ngactionspage.cpp:318
 msgid "the extension"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:318
+#: src/settings/ng/ngactionspage.cpp:319
 msgid "its folder"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:319
+#: src/settings/ng/ngactionspage.cpp:320
 msgid "what was picked in the menu below"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:335
+#: src/settings/ng/ngactionspage.cpp:336
 msgid "Optional: a small menu on the pill; what is picked goes in {choice}"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:337
+#: src/settings/ng/ngactionspage.cpp:338
 msgid "Menu:"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:339
+#: src/settings/ng/ngactionspage.cpp:340
 msgid "Main (first, with its name)"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:341
+#: src/settings/ng/ngactionspage.cpp:342
 msgid "Ask before running it"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:343
+#: src/settings/ng/ngactionspage.cpp:344
 msgid "Runs with sh, without a terminal, in the folder of the file. What it makes next to the file, named after it, appears beside it with the work's progress, as for the built-in actions."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:351
+#: src/settings/ng/ngactionspage.cpp:350
 msgid "A built-in action: it can be moved and switched off. To change it, make a copy of your own."
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:357
+#: src/settings/ng/ngactionspage.cpp:354
 msgid "Make a copy to change"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:358 src/views/dolphinview.cpp:225
-msgid "Delete"
-msgstr ""
-
-#: src/settings/ng/ngactionspage.cpp:409
+#: src/settings/ng/ngactionspage.cpp:406
 msgid "New action"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:592
+#: src/settings/ng/ngactionspage.cpp:589
 #, qt-format
 msgid "Actions: %1"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:612
+#: src/settings/ng/ngactionspage.cpp:609
 msgid "main"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:615
+#: src/settings/ng/ngactionspage.cpp:612
 msgid "yours"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:643
+#: src/settings/ng/ngactionspage.cpp:640
 msgid "Your action"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:643
+#: src/settings/ng/ngactionspage.cpp:640
 msgid "Built-in action"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:800
+#: src/settings/ng/ngactionspage.cpp:797
 msgid "No service menu is installed"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:834
+#: src/settings/ng/ngactionspage.cpp:831
 msgid "Custom kind"
 msgstr ""
 
-#: src/settings/ng/ngactionspage.cpp:835
+#: src/settings/ng/ngactionspage.cpp:832
 msgid ""
 "Files by extension or by type, several separated by “;”:\n"
 "*.md; *.markdown   or   text/markdown"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1028
+#: src/settings/ng/ngsettingspage.cpp:1026
 msgid "A sketch of the window with the choices of the page. Nothing changes until you apply."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1056
+#: src/settings/ng/ngsettingspage.cpp:1053
 msgid "Breeze NG settings…"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1057
+#: src/settings/ng/ngsettingspage.cpp:1054
 msgid "Widget style, window decoration and the Aurora lights"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1191
+#: src/settings/ng/ngsettingspage.cpp:1190
 msgid "Getting started"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1192
+#: src/settings/ng/ngsettingspage.cpp:1191
 msgid "Three starting points. A look changes only what is listed under its tile: everything else on these pages stays as it is."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1194
+#: src/settings/ng/ngsettingspage.cpp:1192
 msgid "Start from a look"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1194
+#: src/settings/ng/ngsettingspage.cpp:1192
 msgid "You can adjust anything before applying."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1201
+#: src/settings/ng/ngsettingspage.cpp:1199
 msgid "Classic"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1201
+#: src/settings/ng/ngsettingspage.cpp:1199
 msgid "Close to Dolphin: columns, stripes, icons"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1202
+#: src/settings/ng/ngsettingspage.cpp:1200
 msgid "Card rows, sidebar without glass"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1203
+#: src/settings/ng/ngsettingspage.cpp:1201
 msgid "Glass sidebar, type as card background"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1215
+#: src/settings/ng/ngsettingspage.cpp:1213
 msgid ""
 "Sidebar: plain, disks as a classic section, no filters\n"
 "Rows: columns, stripes, classic icons\n"
@@ -1575,7 +1771,7 @@ msgid ""
 "Cards: type icon"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1217
+#: src/settings/ng/ngsettingspage.cpp:1214
 msgid ""
 "Sidebar: plain, disks as a classic section, filters\n"
 "Rows: two lines, cards, type marks\n"
@@ -1583,7 +1779,7 @@ msgid ""
 "Cards: type icon"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1219
+#: src/settings/ng/ngsettingspage.cpp:1215
 msgid ""
 "Sidebar: glass, disks as boxes, filters\n"
 "Rows: two lines, cards, type marks\n"
@@ -1591,405 +1787,405 @@ msgid ""
 "Cards: type as background"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1233
+#: src/settings/ng/ngsettingspage.cpp:1228
 msgid "Default view"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1234
+#: src/settings/ng/ngsettingspage.cpp:1229
 msgid "Every folder remembers its own view"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1235
+#: src/settings/ng/ngsettingspage.cpp:1230
 msgid "Sorting, groups, look of the cards."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1236
+#: src/settings/ng/ngsettingspage.cpp:1231
 msgid "A folder with a view of its own shows \"This folder's view\" in the bar: a click goes back to the default view."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1241
+#: src/settings/ng/ngsettingspage.cpp:1235
 msgid "At start-up"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1242
+#: src/settings/ng/ngsettingspage.cpp:1235
 msgid "Folders and tabs of last time"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1242
+#: src/settings/ng/ngsettingspage.cpp:1235
 msgid "The home folder"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1243
+#: src/settings/ng/ngsettingspage.cpp:1236
 msgid "…and the files that were selected"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1244
+#: src/settings/ng/ngsettingspage.cpp:1237
 msgid "General look"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1244
+#: src/settings/ng/ngsettingspage.cpp:1237
 msgid "Transparency, lights and colours are set in Breeze NG."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1246
+#: src/settings/ng/ngsettingspage.cpp:1239
 msgid "Open…"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1248
+#: src/settings/ng/ngsettingspage.cpp:1241
 msgid "Breeze NG settings"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1249
+#: src/settings/ng/ngsettingspage.cpp:1242
 msgid "Breeze NG is not installed."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1250
+#: src/settings/ng/ngsettingspage.cpp:1242
 msgid "Widget style, window decoration and the Aurora lights."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1254
+#: src/settings/ng/ngsettingspage.cpp:1246
 msgid "Changes take effect as soon as they are applied. A DOLPHIN_NG_… variable set at start-up wins: the matching choice is disabled."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1260
+#: src/settings/ng/ngsettingspage.cpp:1250
 msgid "Backdrop, edge and sections of the panel on the left."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1264
+#: src/settings/ng/ngsettingspage.cpp:1254
 msgid "Backdrop of the panel"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1268
+#: src/settings/ng/ngsettingspage.cpp:1258
 msgid "Plain"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1269
+#: src/settings/ng/ngsettingspage.cpp:1259
 msgid "Blurred image"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1270
+#: src/settings/ng/ngsettingspage.cpp:1260
 msgid "Animated gradient"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1271
+#: src/settings/ng/ngsettingspage.cpp:1261
 msgid "Real desktop blur"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1290
+#: src/settings/ng/ngsettingspage.cpp:1280
 msgid "How much shows"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1290
+#: src/settings/ng/ngsettingspage.cpp:1281
 msgid "With any glass backdrop."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1291
+#: src/settings/ng/ngsettingspage.cpp:1285
 msgid "How much of what is behind the panel shows through it."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1292
+#: src/settings/ng/ngsettingspage.cpp:1287
 msgid "Blur (whole desktop)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1293
+#: src/settings/ng/ngsettingspage.cpp:1288
 msgid "The compositor's own: every blurred window changes with it."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1294
+#: src/settings/ng/ngsettingspage.cpp:1292
 msgid "The blur strength of the compositor (KWin's Blur or Better Blur effect). It is a desktop setting: every blurred window changes with it."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1297
+#: src/settings/ng/ngsettingspage.cpp:1294
 msgid "Image and gradient"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1297
+#: src/settings/ng/ngsettingspage.cpp:1294
 msgid "What the chosen backdrop is made of."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1300
+#: src/settings/ng/ngsettingspage.cpp:1297
 msgid "Desktop wallpaper"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1302
+#: src/settings/ng/ngsettingspage.cpp:1299
 msgid "Image"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1302
+#: src/settings/ng/ngsettingspage.cpp:1299
 msgid "Empty: the wallpaper of each screen."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1303
+#: src/settings/ng/ngsettingspage.cpp:1299
 msgid "Image shown, blurred, behind the sidebar."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1304
+#: src/settings/ng/ngsettingspage.cpp:1300
 msgid "Blur of the image"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1305
+#: src/settings/ng/ngsettingspage.cpp:1301
 msgid "The image moves slowly"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1305
+#: src/settings/ng/ngsettingspage.cpp:1301
 msgid "Zoom and pan."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1307
+#: src/settings/ng/ngsettingspage.cpp:1303
 msgid "Animation"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1307
+#: src/settings/ng/ngsettingspage.cpp:1303
 msgid "Flowing gradient"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1307
+#: src/settings/ng/ngsettingspage.cpp:1303
 msgid "Blobs (lava lamp)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1309
+#: src/settings/ng/ngsettingspage.cpp:1305
 msgid "Colours"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1310
+#: src/settings/ng/ngsettingspage.cpp:1305
 msgid "Teal, amber, indigo"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1310
+#: src/settings/ng/ngsettingspage.cpp:1305
 msgid "From the wallpaper"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1310
+#: src/settings/ng/ngsettingspage.cpp:1305
 msgid "Custom"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1319
+#: src/settings/ng/ngsettingspage.cpp:1314
 msgid "Custom colours"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1320
+#: src/settings/ng/ngsettingspage.cpp:1315
 msgid "Size of the colour areas"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1321
+#: src/settings/ng/ngsettingspage.cpp:1316
 msgid "Speed of the motion"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1323
+#: src/settings/ng/ngsettingspage.cpp:1318
 msgid "Edge of the panel"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1323
+#: src/settings/ng/ngsettingspage.cpp:1318
 msgid "The edge is not drawn with Breeze NG Aurora."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1326
+#: src/settings/ng/ngsettingspage.cpp:1324
 msgid "Diagonal"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1326
+#: src/settings/ng/ngsettingspage.cpp:1324
 msgid "Thin line"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1326
+#: src/settings/ng/ngsettingspage.cpp:1324
 msgid "Bevel"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1327
+#: src/settings/ng/ngsettingspage.cpp:1324
 msgid "Glow"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1327
+#: src/settings/ng/ngsettingspage.cpp:1324
 msgid "Light from above"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1328
+#: src/settings/ng/ngsettingspage.cpp:1325
 msgid "Sidebar and Information panel against the window's edges"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1329
+#: src/settings/ng/ngsettingspage.cpp:1326
 msgid "An opaque card in place of the glass"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1330
+#: src/settings/ng/ngsettingspage.cpp:1327
 msgid "In place of the real desktop blur; the image and the gradient stay."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1331
+#: src/settings/ng/ngsettingspage.cpp:1328
 msgid "The panel keeps its rounded card, in the colour of the fields, with nothing showing through (as with Breeze NG Soft)."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1333
+#: src/settings/ng/ngsettingspage.cpp:1329
 msgid "Sections"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1334
+#: src/settings/ng/ngsettingspage.cpp:1330
 msgid "Drag them into their order: what is above the places stays at the top of the panel, what is below at its foot. The check shows or hides a section."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1356
+#: src/settings/ng/ngsettingspage.cpp:1352
 msgid "The sections below the places come right after them"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1357
+#: src/settings/ng/ngsettingspage.cpp:1352
 msgid "Off: they are at the foot of the panel."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1362
+#: src/settings/ng/ngsettingspage.cpp:1357
 msgid "Disks and partitions"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1364
+#: src/settings/ng/ngsettingspage.cpp:1360
 msgid "How they are shown"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1364
+#: src/settings/ng/ngsettingspage.cpp:1361
 msgid "Hidden: the removable ones stay."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1365
+#: src/settings/ng/ngsettingspage.cpp:1362
 msgid "Boxes with their usage"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1365
+#: src/settings/ng/ngsettingspage.cpp:1362
 msgid "Classic section"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1365
+#: src/settings/ng/ngsettingspage.cpp:1362
 msgid "Hidden"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1372
+#: src/settings/ng/ngsettingspage.cpp:1369
 msgid "Which ones to show"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1372
+#: src/settings/ng/ngsettingspage.cpp:1369
 msgid "It holds for the Open/Save window too."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1376
+#: src/settings/ng/ngsettingspage.cpp:1373
 msgid "Window and tabs"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1377
+#: src/settings/ng/ngsettingspage.cpp:1373
 msgid "Where the tabs and the window's buttons are."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1381
+#: src/settings/ng/ngsettingspage.cpp:1380
 msgid "In the title bar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1381
+#: src/settings/ng/ngsettingspage.cpp:1380
 msgid "After the sidebar button"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1382
+#: src/settings/ng/ngsettingspage.cpp:1381
 msgid "Above the location bar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1382
+#: src/settings/ng/ngsettingspage.cpp:1381
 msgid "Under the system's title bar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1383
+#: src/settings/ng/ngsettingspage.cpp:1382
 msgid "Above the files"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1383
+#: src/settings/ng/ngsettingspage.cpp:1382
 msgid "As in Dolphin"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1384
+#: src/settings/ng/ngsettingspage.cpp:1383
 msgid "Bar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1384
+#: src/settings/ng/ngsettingspage.cpp:1383
 msgid "For the windows opened from now on."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1385
+#: src/settings/ng/ngsettingspage.cpp:1384
 msgid "Window buttons on the left"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1386
+#: src/settings/ng/ngsettingspage.cpp:1384
 msgid "As on macOS; with the tabs in the title bar."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1387
+#: src/settings/ng/ngsettingspage.cpp:1385
 msgid "Names beside New Folder and Split"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1388
+#: src/settings/ng/ngsettingspage.cpp:1385
 msgid "On the right of the sort bar."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1391
+#: src/settings/ng/ngsettingspage.cpp:1389
 msgid "Window buttons in the style of the theme"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1392
+#: src/settings/ng/ngsettingspage.cpp:1390
 msgid "Automatic: with every decoration but Breeze NG. Never: Dolphin NG's own buttons."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1394
+#: src/settings/ng/ngsettingspage.cpp:1391
 msgctxt "when it is shown"
 msgid "Automatic"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1394
+#: src/settings/ng/ngsettingspage.cpp:1391
 msgid "Always"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1394
+#: src/settings/ng/ngsettingspage.cpp:1391
 msgid "Never"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1395
+#: src/settings/ng/ngsettingspage.cpp:1392
 msgid "Information panel"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1396
+#: src/settings/ng/ngsettingspage.cpp:1393
 msgid "Follows the item under the mouse"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1397
+#: src/settings/ng/ngsettingspage.cpp:1393
 msgid "Also in the panel's context menu. Off: the panel is about the selected item."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1399
+#: src/settings/ng/ngsettingspage.cpp:1395
 msgid "Dolphin's Information panel"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1400
+#: src/settings/ng/ngsettingspage.cpp:1395
 msgid "The classic one in place of the NG one; it then follows the mouse by Dolphin's own setting."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1405
+#: src/settings/ng/ngsettingspage.cpp:1401
 msgid "Rows"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1406
+#: src/settings/ng/ngsettingspage.cpp:1402
 msgid "The list view: the shape of a row, the mark of the file type and what is written in it."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1408
+#: src/settings/ng/ngsettingspage.cpp:1403
 msgid "Shape"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1409
+#: src/settings/ng/ngsettingspage.cpp:1404
 msgid "Two-line rows, without columns"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1411
+#: src/settings/ng/ngsettingspage.cpp:1408
 msgid "Row background"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1412
+#: src/settings/ng/ngsettingspage.cpp:1410
 msgctxt "background of the rows"
 msgid "Cards"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1412
+#: src/settings/ng/ngsettingspage.cpp:1411
 msgctxt "background of the rows: open, without a frame"
 msgid "Open"
 msgstr ""
@@ -1998,20 +2194,20 @@ msgstr ""
 msgid "Line"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1412
+#: src/settings/ng/ngsettingspage.cpp:1413
 msgid "Stripes"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1413
+#: src/settings/ng/ngsettingspage.cpp:1415
 msgid "Compact rows in the Details view"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1414
+#: src/settings/ng/ngsettingspage.cpp:1415
 #: src/settings/ng/ngsettingspage.cpp:1416
 msgid "Also in the Columns menu of the bar."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1415
+#: src/settings/ng/ngsettingspage.cpp:1416
 msgid "Details view with tiles and coloured rows"
 msgstr ""
 
@@ -2023,452 +2219,448 @@ msgstr ""
 msgid "File type mark"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1421
+#: src/settings/ng/ngsettingspage.cpp:1424
 msgid "Drawing, as on the cards"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1421
+#: src/settings/ng/ngsettingspage.cpp:1425
 msgid "Watermark"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1421
-msgid "Tile"
-msgstr ""
-
-#: src/settings/ng/ngsettingspage.cpp:1421
+#: src/settings/ng/ngsettingspage.cpp:1427
 msgid "Pill"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1422
+#: src/settings/ng/ngsettingspage.cpp:1428
 msgid "Marks only"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1422
+#: src/settings/ng/ngsettingspage.cpp:1429
 msgid "Header"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1424
+#: src/settings/ng/ngsettingspage.cpp:1433
 msgid "Watermark letters"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1425
+#: src/settings/ng/ngsettingspage.cpp:1435
 msgid "Filled and faint"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1425
+#: src/settings/ng/ngsettingspage.cpp:1435
 msgid "Outline only"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1425
+#: src/settings/ng/ngsettingspage.cpp:1435
 msgid "Small label"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1426
+#: src/settings/ng/ngsettingspage.cpp:1436
 msgid "Classic icon instead of the mark"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1427
+#: src/settings/ng/ngsettingspage.cpp:1437
 msgid "The colour of the type fades into the row"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1428
+#: src/settings/ng/ngsettingspage.cpp:1438
 msgid "Folders take the accent colour"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1429
+#: src/settings/ng/ngsettingspage.cpp:1439
 msgid "What each row shows"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1430
+#: src/settings/ng/ngsettingspage.cpp:1440
 msgid "Days elapsed, under the date"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1431
+#: src/settings/ng/ngsettingspage.cpp:1441
 msgid "Created and modified, with the days elapsed"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1432
+#: src/settings/ng/ngsettingspage.cpp:1442
 msgid "Quick actions on the row under the mouse"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1433
+#: src/settings/ng/ngsettingspage.cpp:1443
 msgid "A round check mark on the selected items"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1435
+#: src/settings/ng/ngsettingspage.cpp:1446
 msgid "Sorted by date: by the newest thing inside them"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1436
+#: src/settings/ng/ngsettingspage.cpp:1449
 msgid ""
 "Sorted by date modified, a folder counts as modified when something inside it was (its own date changes only when files are added or removed).\n"
 "\n"
 "It reuses the walk that measures folder sizes, so it goes only as deep as that (Dolphin's depth limit), on local folders only. Changes made by Dolphin or other KDE applications are taken into account at once; changes made by other programs when the folder is shown again, a few seconds later."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1442
+#: src/settings/ng/ngsettingspage.cpp:1454
 msgid "Size: space used by the contents"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1443
+#: src/settings/ng/ngsettingspage.cpp:1455
 msgid "Slower in large folders: every folder you open is measured down to its subfolders, which keeps the disk busy for a while (longer on network or slow disks). The window stays usable meanwhile; the sizes appear one by one."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1447
+#: src/settings/ng/ngsettingspage.cpp:1458
 msgid "Measures the contents of folders (Dolphin's setting “Folder size: size of contents”, with its depth limit). Otherwise only the number of items."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1450
+#: src/settings/ng/ngsettingspage.cpp:1461
 msgid "In groups, folders go"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1450
+#: src/settings/ng/ngsettingspage.cpp:1462
 msgid "Also in the Groups menu of the bar."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1451
+#: src/settings/ng/ngsettingspage.cpp:1463
 msgid "With the files"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1451
+#: src/settings/ng/ngsettingspage.cpp:1463
 msgid "First"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1452
+#: src/settings/ng/ngsettingspage.cpp:1464
 msgid "With the files: each folder goes where its own size, date or name puts it."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1456
+#: src/settings/ng/ngsettingspage.cpp:1470
 msgctxt "page of the settings"
 msgid "Cards"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1457
-msgid "The cards view. \"Tessera\", \"Scheda\" and \"Dossier\" are the three kinds; the rest holds for all of them."
+#: src/settings/ng/ngsettingspage.cpp:1471
+msgid "The cards view. \"Tile\", \"Card\" and \"Dossier\" are the three kinds; the rest holds for all of them."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1459
+#: src/settings/ng/ngsettingspage.cpp:1472
 msgid "Default kind"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1460
+#: src/settings/ng/ngsettingspage.cpp:1472
 msgid "For every folder without a look of its own: the Cards button in the bar gives the folder it shows a look of its own."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1464
+#: src/settings/ng/ngsettingspage.cpp:1478
 msgid "Preview on top, details below"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1465
+#: src/settings/ng/ngsettingspage.cpp:1479
 msgid "Icon on the left, everything in three lines"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1466
+#: src/settings/ng/ngsettingspage.cpp:1480
 msgid "The days elapsed, large"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1468
+#: src/settings/ng/ngsettingspage.cpp:1482
 msgid "Grid"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1468
+#: src/settings/ng/ngsettingspage.cpp:1482
 msgid "Fixed size"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1470
+#: src/settings/ng/ngsettingspage.cpp:1484
 msgid "Icons view with dark tiles and rounded previews"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1471
+#: src/settings/ng/ngsettingspage.cpp:1485
 msgid "Type and size of the file"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1474
+#: src/settings/ng/ngsettingspage.cpp:1491
 msgid "Solid badge"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1474
+#: src/settings/ng/ngsettingspage.cpp:1492
 msgid "Glass badge"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1474
+#: src/settings/ng/ngsettingspage.cpp:1493
 msgid "A row of their own"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1475
+#: src/settings/ng/ngsettingspage.cpp:1494
 msgid "Folded corner"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1475
+#: src/settings/ng/ngsettingspage.cpp:1494
 msgid "In glass; larger for heavier files"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1476
+#: src/settings/ng/ngsettingspage.cpp:1495
 msgid "Pill in the middle"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1476
+#: src/settings/ng/ngsettingspage.cpp:1495
 msgid "Glass, flat, at the foot of the picture"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1477
+#: src/settings/ng/ngsettingspage.cpp:1496
 msgid "In the drawing"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1477
+#: src/settings/ng/ngsettingspage.cpp:1496
 msgid "Written on the box, the page, the folder"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1478
+#: src/settings/ng/ngsettingspage.cpp:1497
 msgid "Glass band (Scheda)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1479
+#: src/settings/ng/ngsettingspage.cpp:1498
 msgid "Frosted glass over the foot of the picture, the type in a pill of its colour; the card also tells what the file holds and shows the program that opens it"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1482
+#: src/settings/ng/ngsettingspage.cpp:1501
 msgid "Type mark"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1483
+#: src/settings/ng/ngsettingspage.cpp:1501
 msgid "Type icon"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1483
+#: src/settings/ng/ngsettingspage.cpp:1501
 msgid "Type as background"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1485
+#: src/settings/ng/ngsettingspage.cpp:1503
 msgid "Details in the card"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1486
+#: src/settings/ng/ngsettingspage.cpp:1503
 msgid "Created and modified"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1486
+#: src/settings/ng/ngsettingspage.cpp:1503
 msgid "Type and permissions too"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1487
+#: src/settings/ng/ngsettingspage.cpp:1504
 msgid "On the card"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1489
+#: src/settings/ng/ngsettingspage.cpp:1508
 msgid "Work in progress"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1490
+#: src/settings/ng/ngsettingspage.cpp:1509
 msgid "The size of the mark of a quick action at work."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1491
-#: src/settings/ng/ngsettingspage.cpp:1538
+#: src/settings/ng/ngsettingspage.cpp:1510
+#: src/settings/ng/ngsettingspage.cpp:1554
 msgid "Small"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1491
-#: src/settings/ng/ngsettingspage.cpp:1538
+#: src/settings/ng/ngsettingspage.cpp:1510
+#: src/settings/ng/ngsettingspage.cpp:1554
 msgid "Medium"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1491
-#: src/settings/ng/ngsettingspage.cpp:1538
+#: src/settings/ng/ngsettingspage.cpp:1510
+#: src/settings/ng/ngsettingspage.cpp:1554
 msgid "Large"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1492
+#: src/settings/ng/ngsettingspage.cpp:1511
 msgid "Small folders list their first items"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1493
+#: src/settings/ng/ngsettingspage.cpp:1512
 msgid "The eye on a picture opens the full screen view"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1494
+#: src/settings/ng/ngsettingspage.cpp:1512
 msgid "Off: it opens the preview card, as for the other files."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1496
+#: src/settings/ng/ngsettingspage.cpp:1514
 msgid "Font of the cards"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1496
+#: src/settings/ng/ngsettingspage.cpp:1514
 msgid "The system's, or one of your choice."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1498
+#: src/settings/ng/ngsettingspage.cpp:1517
 msgid "Switch to the view from the View menu (Cards, Ctrl+4) or with the “Cards” button in the filter bar; zooming changes the size of the cards."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1503
+#: src/settings/ng/ngsettingspage.cpp:1523
 msgid "Previews"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1504
+#: src/settings/ng/ngsettingspage.cpp:1524
 msgid "Two different things: the quick view when the mouse passes over a file, and the preview card that opens from the eye."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1512
+#: src/settings/ng/ngsettingspage.cpp:1531
 msgid "At once"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1516
-#: src/settings/ng/ngsettingspage.cpp:1534
+#: src/settings/ng/ngsettingspage.cpp:1535
+#: src/settings/ng/ngsettingspage.cpp:1550
 msgid "Quick view"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1517
+#: src/settings/ng/ngsettingspage.cpp:1535
 msgid "Shown when the pointer rests on the small picture of an image, a GIF, a video or a PDF, on cards and rows."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1519
+#: src/settings/ng/ngsettingspage.cpp:1536
 msgid "On in Dolphin NG"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1521
-#: src/settings/ng/ngsettingspage.cpp:1536
+#: src/settings/ng/ngsettingspage.cpp:1538
+#: src/settings/ng/ngsettingspage.cpp:1552
 msgid "Shows after"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1523
+#: src/settings/ng/ngsettingspage.cpp:1541
 msgid "Where it shows"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1524
+#: src/settings/ng/ngsettingspage.cpp:1541
 msgid "Left of the cursor"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1524
+#: src/settings/ng/ngsettingspage.cpp:1541
 msgid "Right of the cursor"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1524
+#: src/settings/ng/ngsettingspage.cpp:1541
 msgid "Next to the card"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1525
+#: src/settings/ng/ngsettingspage.cpp:1542
 msgid "Preview card (the eye)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1526
+#: src/settings/ng/ngsettingspage.cpp:1543
 msgid "Opens when the mouse rests on the eye"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1528
+#: src/settings/ng/ngsettingspage.cpp:1545
 msgid "After"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1529
+#: src/settings/ng/ngsettingspage.cpp:1546
 msgid "Floats above the window"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1529
+#: src/settings/ng/ngsettingspage.cpp:1546
 msgid "It can leave the pane."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1531
+#: src/settings/ng/ngsettingspage.cpp:1548
 msgid "Open/Save window (Dialog NG)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1532
+#: src/settings/ng/ngsettingspage.cpp:1549
 msgid "The file window of every application, when Dialog NG is installed. The same options are in the window's View menu."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1539
+#: src/settings/ng/ngsettingspage.cpp:1555
 msgid "Glass sidebar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1540
+#: src/settings/ng/ngsettingspage.cpp:1555
 msgid "For the windows opened from now on. With Breeze NG Aurora the whole window is glass already."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1549
+#: src/settings/ng/ngsettingspage.cpp:1565
 msgid "One page for everything about \"Recent Files\": the list, what it holds and what the service records."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1557
+#: src/settings/ng/ngsettingspage.cpp:1573
 msgid "The ng-recent component is not installed: \"Recent Files\" is the desktop's own list, only what applications opened, and has nothing to set here."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1561
+#: src/settings/ng/ngsettingspage.cpp:1577
 msgid "Look"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1563
+#: src/settings/ng/ngsettingspage.cpp:1579
 msgid "Cards by day"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1563
+#: src/settings/ng/ngsettingspage.cpp:1579
 msgid "Plain list"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1564
+#: src/settings/ng/ngsettingspage.cpp:1580
 msgid "Things done in one go are one line until clicked"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1565
+#: src/settings/ng/ngsettingspage.cpp:1580
 msgid "Off: they are open on their first files."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1566
+#: src/settings/ng/ngsettingspage.cpp:1581
 msgid "What to list"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1567
+#: src/settings/ng/ngsettingspage.cpp:1582
 msgid "The files that were only opened too"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1568
+#: src/settings/ng/ngsettingspage.cpp:1583
 msgid "Off: only what was created, downloaded, moved or changed. Also in the options of the tray icon."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1570
+#: src/settings/ng/ngsettingspage.cpp:1584
 msgid "Only the files applications opened, as in Dolphin"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1571
+#: src/settings/ng/ngsettingspage.cpp:1585
 msgid "The desktop's own list, in place of what was created, downloaded, moved or made."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1573
+#: src/settings/ng/ngsettingspage.cpp:1586
 msgid "Show \"Recent Locations\" in the places"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1580
+#: src/settings/ng/ngsettingspage.cpp:1593
 msgid "Show them again"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1583
+#: src/settings/ng/ngsettingspage.cpp:1596
 msgid "Hidden operations"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1584
+#: src/settings/ng/ngsettingspage.cpp:1596
 msgid "Those taken off the list with \"Hide this operation\". They come back at once."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1594
+#: src/settings/ng/ngsettingspage.cpp:1605
 msgid "In real time (ng-fsevents)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1595
+#: src/settings/ng/ngsettingspage.cpp:1606
 msgid "What the file change service records for you: three text files, opened in the editor and read again as soon as they are saved."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1603
+#: src/settings/ng/ngsettingspage.cpp:1613
 msgid "Edit…"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1614
+#: src/settings/ng/ngsettingspage.cpp:1631
 msgid "Left out"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1615
+#: src/settings/ng/ngsettingspage.cpp:1632
 msgid "One per line: a name with * (\"*.iso\") or a folder (\"KVM/\"). Hidden things and the disks of virtual machines are left out already, for everyone."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1618
+#: src/settings/ng/ngsettingspage.cpp:1635
 msgid ""
 "# What the file change service (ng-fsevents) leaves out for you, one entry per line.\n"
 "#\n"
@@ -2484,15 +2676,15 @@ msgid ""
 "#   a folder's name, wherever it is:    temp-*/\n"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1642
+#: src/settings/ng/ngsettingspage.cpp:1647
 msgid "Only these"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1643
+#: src/settings/ng/ngsettingspage.cpp:1648
 msgid "Empty: everything is recorded. With entries (\"*.docx\", \"Documents/\"), only those are."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1646
+#: src/settings/ng/ngsettingspage.cpp:1650
 msgid ""
 "# The only things the file change service (ng-fsevents) records, one entry per line.\n"
 "# While this file has no entries, everything is recorded. What the other file leaves out\n"
@@ -2503,15 +2695,15 @@ msgid ""
 "# With names and folders together, a file must match one of each.\n"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1658
+#: src/settings/ng/ngsettingspage.cpp:1656
 msgid "Recorded all the same"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1659
+#: src/settings/ng/ngsettingspage.cpp:1657
 msgid "Folders recorded even though hidden or left out, where programs keep files of yours (\"~/.var/app/*/Downloads/\"). Telegram's downloads are there already, for everyone."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1664
+#: src/settings/ng/ngsettingspage.cpp:1660
 msgid ""
 "# Folders the file change service (ng-fsevents) records for you all the same, even though they\n"
 "# are hidden or left out: places where programs keep files that are your own.\n"
@@ -2526,159 +2718,154 @@ msgid ""
 "#   ~/.local/share/*/attachments/\n"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1689
+#: src/settings/ng/ngsettingspage.cpp:1674
 msgid "Icon in the tray only when something is wrong"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1690
+#: src/settings/ng/ngsettingspage.cpp:1675
 msgid "The icon reads this when it starts: it holds from the next login (its own Options window changes it at once)."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1696
+#: src/settings/ng/ngsettingspage.cpp:1682
 msgid "Advanced"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1697
+#: src/settings/ng/ngsettingspage.cpp:1683
 msgid "Options that were only environment variables or keys written by hand. They are seldom needed."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1699
+#: src/settings/ng/ngsettingspage.cpp:1684
 msgid "Performance"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1699
+#: src/settings/ng/ngsettingspage.cpp:1684
 msgid "Read when Dolphin NG starts: they need a restart."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1700
+#: src/settings/ng/ngsettingspage.cpp:1685
 msgid "Keep the pictures of the items in memory"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1701
+#: src/settings/ng/ngsettingspage.cpp:1686
 msgid "An item that does not change is drawn once and copied. Off: drawn again at every repaint."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1703
+#: src/settings/ng/ngsettingspage.cpp:1687
 msgid "Light redrawing of the cards while the window is resized"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1704
+#: src/settings/ng/ngsettingspage.cpp:1688
 msgid "Glass of the sidebar"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1705
+#: src/settings/ng/ngsettingspage.cpp:1688
 msgid "The veil over the glass, with any glass backdrop and not with Breeze NG Aurora."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1706
+#: src/settings/ng/ngsettingspage.cpp:1689
 msgid "Frost"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1706
+#: src/settings/ng/ngsettingspage.cpp:1689
 msgid "The white veil, on a light colour scheme."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1707
+#: src/settings/ng/ngsettingspage.cpp:1690
 msgid "Smoke"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1707
+#: src/settings/ng/ngsettingspage.cpp:1690
 msgid "The veil of the window's colour, on a dark scheme."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1709
+#: src/settings/ng/ngsettingspage.cpp:1691
 msgid "Real desktop blur, on X11"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1710
+#: src/settings/ng/ngsettingspage.cpp:1691
 msgid "The darkening of the glass follows what is behind the window, between these two values."
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1712
+#: src/settings/ng/ngsettingspage.cpp:1692
 msgid "Over a dark backdrop"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1713
+#: src/settings/ng/ngsettingspage.cpp:1693
 msgid "Over a light backdrop"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1914
+#: src/settings/ng/ngsettingspage.cpp:1894
 msgctxt "no hidden actions"
 msgid "None"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1926
+#: src/settings/ng/ngsettingspage.cpp:1906
 msgid "Places (KDE's places, always shown)"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1936
+#: src/settings/ng/ngsettingspage.cpp:1916
 msgid "Pinned folders and files"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1940
+#: src/settings/ng/ngsettingspage.cpp:1920
 msgid "Filters, with their counts"
 msgstr ""
 
-#: src/settings/ng/ngsettingspage.cpp:1944
+#: src/settings/ng/ngsettingspage.cpp:1924
 msgid "Disks, with their usage"
 msgstr ""
 
-#: src/settings/viewpropertiesdialog.cpp:75
+#: src/settings/viewpropertiesdialog.cpp:76
 #: src/views/dolphinviewactionhandler.cpp:822
 msgctxt "view mode"
 msgid "Cards"
 msgstr ""
 
-#: src/views/dolphinview.cpp:114
+#: src/views/dolphinview.cpp:116
 msgid "Deleting"
 msgstr ""
 
-#: src/views/dolphinview.cpp:132 src/views/dolphinview.cpp:214
+#: src/views/dolphinview.cpp:135 src/views/dolphinview.cpp:218
 msgid "To the trash"
 msgstr ""
 
-#: src/views/dolphinview.cpp:133
+#: src/views/dolphinview.cpp:135
 msgid "Moving"
 msgstr ""
 
-#: src/views/dolphinview.cpp:133
+#: src/views/dolphinview.cpp:135
 msgid "Copying"
 msgstr ""
 
-#: src/views/dolphinview.cpp:214
+#: src/views/dolphinview.cpp:218
 msgid "Move"
 msgstr ""
 
-#: src/views/dolphinview.cpp:234
+#: src/views/dolphinview.cpp:238
 #, qt-format
 msgid " (%1 item)"
 msgid_plural " (%1 items)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/dolphinview.cpp:491
+#: src/views/dolphinview.cpp:480
 msgid "Unpin from the top"
 msgstr ""
 
-#: src/views/dolphinview.cpp:3078
-#, qt-format
-msgid "“%1” could not be started."
-msgstr ""
-
-#: src/views/dolphinview.cpp:3130
+#: src/views/dolphinview.cpp:3332
 msgid "Other application…"
 msgstr ""
 
-#: src/views/dolphinview.cpp:3138
+#: src/views/dolphinview.cpp:3340
 #, qt-format
 msgid "Run “%1” on “%2”?"
 msgstr ""
 
-#: src/views/dolphinview.cpp:3140
+#: src/views/dolphinview.cpp:3342
 msgid "Run"
 msgstr ""
 
-#: src/views/dolphinview.cpp:3447
+#: src/views/dolphinview.cpp:3649
 msgid "Nothing new in the last two weeks"
 msgstr ""
 
@@ -2686,110 +2873,110 @@ msgstr ""
 msgid "Cards view: every item is a card with all its details"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:690
+#: src/views/ngrecentview.cpp:818
 msgid "DIR"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:751
+#: src/views/ngrecentview.cpp:879
 #, qt-format
 msgid "New files in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:751
+#: src/views/ngrecentview.cpp:879
 #, qt-format
 msgid "Files added to %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:751
+#: src/views/ngrecentview.cpp:879
 #, qt-format
 msgid "Files modified in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:754
+#: src/views/ngrecentview.cpp:881
 msgid "automatic"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:756
+#: src/views/ngrecentview.cpp:883
 #, qt-format
 msgid "with %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:788
+#: src/views/ngrecentview.cpp:915
 msgid "Reading…"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:790
+#: src/views/ngrecentview.cpp:917
 #, qt-format
 msgid "and %1 more of this kind"
 msgid_plural "and %1 more of this kind"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:791
+#: src/views/ngrecentview.cpp:918
 #, qt-format
 msgid "and %1 more file"
 msgid_plural "and %1 more files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:794
+#: src/views/ngrecentview.cpp:921
 #, qt-format
 msgid "looked for among the first %1 file"
 msgid_plural "looked for among the first %1 files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/ngrecentview.cpp:808
+#: src/views/ngrecentview.cpp:935
 #, qt-format
 msgid "Show the first %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:808
+#: src/views/ngrecentview.cpp:935
 msgid "Show all"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:810 src/views/ngrecentview.cpp:1159
+#: src/views/ngrecentview.cpp:937 src/views/ngrecentview.cpp:1292
 msgid "Open the folder"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:811
+#: src/views/ngrecentview.cpp:938
 msgid "Hide this operation"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:812 src/views/ngrecentview.cpp:1172
+#: src/views/ngrecentview.cpp:939 src/views/ngrecentview.cpp:1306
 msgid "Always leave this folder out"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:843
+#: src/views/ngrecentview.cpp:971
 msgid "Reading what happened lately…"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:844
+#: src/views/ngrecentview.cpp:972
 msgid "Nothing happened lately"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:845
+#: src/views/ngrecentview.cpp:973
 msgid "Nothing of this kind lately"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:870
+#: src/views/ngrecentview.cpp:998
 #, qt-format
 msgid "Only what is in %1"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:871
+#: src/views/ngrecentview.cpp:999
 msgid "Show everything"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1159
+#: src/views/ngrecentview.cpp:1292
 msgid "Open the folder it is in"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1163
+#: src/views/ngrecentview.cpp:1297
 msgid "Copy the path"
 msgstr ""
 
-#: src/views/ngrecentview.cpp:1180
+#: src/views/ngrecentview.cpp:1314
 #, qt-format
 msgid "Always leave this type of file out (*.%1)"
 msgstr ""
