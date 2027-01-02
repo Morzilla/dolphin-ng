@@ -78,6 +78,8 @@
 >   ([#37](https://github.com/Morzilla/dolphin-ng/pull/37))
 > - [@vasaan2k](https://github.com/vasaan2k): a crash at start in the zoom slider
 >   ([#22](https://github.com/Morzilla/dolphin-ng/pull/22))
+> - [@ihprokinguni2042-crypto](https://github.com/ihprokinguni2042-crypto): the Italian texts in a translation file of
+>   their own ([#53](https://github.com/Morzilla/dolphin-ng/pull/53))
 >
 > Dolphin's own authors, many over many years, are in this repository's history and on
 > [KDE Invent](https://invent.kde.org/system/dolphin).
